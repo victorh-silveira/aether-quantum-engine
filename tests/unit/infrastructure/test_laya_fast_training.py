@@ -300,6 +300,7 @@ def test_collect_calibration_records_uses_amp_and_emits_progress(monkeypatch):
         return torch.tensor([[0.8, 0.2, 0.0] for _ in batch], dtype=torch.float32)
 
     monkeypatch.setattr("laya.train._forward", fake_forward)
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda: False)
 
     model = _TinyHeadModel()
     tok = SimpleNamespace(pad_token_id=0)

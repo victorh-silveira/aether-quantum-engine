@@ -23,12 +23,26 @@ def configure_model(model, config, device) -> None:
         model.encoder.eval()
 
 
+def resolve_amp_dtype(device, *, amp: bool):
+    """Seleciona bfloat16 nativo em GPUs Ada/Ampere (RTX 4060) ou float16 legado."""
+    if not amp or getattr(device, "type", "") != "cuda":
+        return None
+    if torch.cuda.is_bf16_supported():
+        return torch.bfloat16
+    return torch.float16
+
+
 def batch_loss(model, encoded, config, device, *, epoch: int):
     """Reutiliza forward e objetivo RLCD da versao fixada de Laya."""
     from laya.train import _forward, collate_items, rlcd_loss, sigma_at, soft_ce_loss  # noqa: PLC0415
 
     batch = collate_items([encoded], getattr(config, "pad_token_id", 0))
-    logits = _forward(model, batch, device, bool(config.amp), config.freeze_encoder)
+    amp_dtype = resolve_amp_dtype(device, amp=bool(config.amp))
+    if amp_dtype is torch.bfloat16:
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+            logits = _forward(model, batch, device, amp=False, detach_encoder=config.freeze_encoder)
+    else:
+        logits = _forward(model, batch, device, amp=amp_dtype is torch.float16, detach_encoder=config.freeze_encoder)
     mask, target = batch["marker_mask"].to(device), batch["target"].to(device)
     if config.loss == "rlcd":
         return rlcd_loss(
@@ -109,7 +123,8 @@ def run_training(
     first_epoch = state["origin_epoch"] if state else start_epoch
     updates = math.ceil(len(encoded) / 64) * (config.epochs - first_epoch)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, updates), eta_min=config.min_lr)
-    scaler = torch.amp.GradScaler("cuda", enabled=bool(config.amp) and device.type == "cuda")
+    amp_dtype = resolve_amp_dtype(device, amp=bool(config.amp))
+    scaler = torch.amp.GradScaler("cuda", enabled=amp_dtype is torch.float16)
     history = list(state["history"]) if state else []
     current_epoch = state["epoch"] if state else start_epoch
     position = state["position"] if state else 0
@@ -214,12 +229,16 @@ def collect_calibration_records(
     model.eval()
     records = []
     started = last = clock()
-    use_amp = bool(amp) and device.type == "cuda"
+    amp_dtype = resolve_amp_dtype(device, amp=bool(amp))
     pad_id = getattr(tok, "pad_token_id", 0)
     for start in range(0, len(items), batch_size):
         chunk = items[start : start + batch_size]
         batch = collate_items([[encode_item(tok, it, max_len, head_max_len) for it in chunk]], pad_id)
-        logits = _forward(model, batch, device, amp=use_amp, detach_encoder=False).cpu().numpy()
+        if amp_dtype is torch.bfloat16:
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                logits = _forward(model, batch, device, amp=False, detach_encoder=False).float().cpu().numpy()
+        else:
+            logits = _forward(model, batch, device, amp=amp_dtype is torch.float16, detach_encoder=False).cpu().numpy()
         for row, it in zip(logits, chunk, strict=True):
             records.append((it["qtype"], row[: it["k"]], it["target"], it["k"]))
         now = clock()

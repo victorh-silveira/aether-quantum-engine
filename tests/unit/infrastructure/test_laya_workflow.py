@@ -159,14 +159,24 @@ def test_test_partition_consumed_once_and_promotion_rechecks_integrity(prepared,
         },
     )
 
-    def score(agent, rows, *, batch_size=1):
+    def score(agent, rows, *, batch_size=1, tau=None):
+        is_base = agent == "base"
         return {
             "n": len(rows),
-            "accuracy": 0.7 if agent == "base" else 0.8,
-            "majority": 0.5,
-            "balanced_accuracy": 0.8,
-            "recall": {"CALL": 0.8, "PUT": 0.8},
-            "brier": 0.15,
+            "accuracy": 0.50 if is_base else 0.62,
+            "majority": 0.50,
+            "balanced_accuracy": 0.50 if is_base else 0.62,
+            "recall": {"CALL": 0.50 if is_base else 0.62, "PUT": 0.50 if is_base else 0.62},
+            "brier": 0.25 if is_base else 0.22,
+            "log_loss": 0.69 if is_base else 0.65,
+            "ece": 0.03 if is_base else 0.01,
+            "predicted_call_fraction": 0.50,
+            "selected_tau": 0.54 if tau is None else tau,
+            "selective_n": len(rows) // 2,
+            "selective_coverage": 0.50,
+            "selective_accuracy": 0.50 if is_base else 0.65,
+            "selective_ev": -0.125 if is_base else 0.1375,
+            "binomial_p_value": 0.90 if is_base else 0.001,
         }
 
     monkeypatch.setattr(evaluation, "score_rows", score)
@@ -273,9 +283,14 @@ def test_three_seeds_use_only_train_and_reserved_calibration(prepared, tmp_path,
     monkeypatch.setattr(laya.train, "save_checkpoint", save)
     monkeypatch.setattr(laya, "load", lambda path, **kwargs: path)
 
-    def score(agent, rows, *, batch_size=1):
+    def score(agent, rows, *, batch_size=1, tau=None):
         assert rows == artifacts.read_rows(prepared / "selection.jsonl")
-        return {"accuracy": 0.7 if str(agent).endswith("seed-42") else 0.6, "brier": 0.2}
+        return {
+            "accuracy": 0.7 if str(agent).endswith("seed-42") else 0.6,
+            "brier": 0.2,
+            "selected_tau": 0.54,
+            "selective_ev": 0.12 if str(agent).endswith("seed-42") else 0.02,
+        }
 
     monkeypatch.setattr(training_run, "score_rows", score)
     output = tmp_path / "run"

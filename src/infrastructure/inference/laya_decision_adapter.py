@@ -143,6 +143,40 @@ def _extract_choice_probs(
     return direction, p_call, p_put, conf
 
 
+def reverse_direction_questions(questions: dict[str, Any]) -> dict[str, Any]:
+    """Inverte a ordem das opcoes em criteria para inferencia simetrica."""
+    reversed_q: dict[str, Any] = {}
+    for q_name, q_body in questions.items():
+        if isinstance(q_body, dict) and isinstance(q_body.get("criteria"), dict):
+            crit_items = list(q_body["criteria"].items())
+            reversed_q[q_name] = {**q_body, "criteria": dict(reversed(crit_items))}
+        else:
+            reversed_q[q_name] = q_body
+    return reversed_q
+
+
+def average_symmetric_probs(
+    raw_cp: dict[str, Any],
+    raw_pc: dict[str, Any],
+    indicators: dict[str, float],
+) -> tuple[TradeDirection, float, float, float]:
+    """Combina passadas CALL/PUT e PUT/CALL pela media exata com desempate deterministico."""
+    _, pc1, pp1, c1 = _extract_choice_probs(raw_cp if isinstance(raw_cp, dict) else {}, indicators)
+    _, pc2, pp2, c2 = _extract_choice_probs(raw_pc if isinstance(raw_pc, dict) else {}, indicators)
+    p_call = (pc1 + pc2) / 2.0
+    p_put = (pp1 + pp2) / 2.0
+    conf = (c1 + c2) / 2.0
+    if p_call == p_put:
+        direction = (
+            TradeDirection.CALL
+            if float(indicators.get("ema_20", 0.0)) >= float(indicators.get("ema_50", 0.0))
+            else TradeDirection.PUT
+        )
+    else:
+        direction = TradeDirection.CALL if p_call > p_put else TradeDirection.PUT
+    return direction, p_call, p_put, conf
+
+
 class LayaDecisionAdapter:
     """Adapter de decisao binaria continua usando laya.load(..., vegaml=False)."""
 
@@ -207,19 +241,7 @@ class LayaDecisionAdapter:
             usage.get("state_tokens_dropped", 0),
             max_len,
         )
-        _, pc1, pp1, c1 = _extract_choice_probs(raw_cp if isinstance(raw_cp, dict) else {}, indicators)
-        _, pc2, pp2, c2 = _extract_choice_probs(raw_pc if isinstance(raw_pc, dict) else {}, indicators)
-        p_call = (pc1 + pc2) / 2.0
-        p_put = (pp1 + pp2) / 2.0
-        conf = (c1 + c2) / 2.0
-        if p_call == p_put:
-            direction = (
-                TradeDirection.CALL
-                if float(indicators.get("ema_20", 0.0)) >= float(indicators.get("ema_50", 0.0))
-                else TradeDirection.PUT
-            )
-        else:
-            direction = TradeDirection.CALL if p_call > p_put else TradeDirection.PUT
+        direction, p_call, p_put, conf = average_symmetric_probs(raw_cp, raw_pc, indicators)
         win_prob = p_call if direction is TradeDirection.CALL else p_put
         return LayaDecision(
             symbol=symbol,

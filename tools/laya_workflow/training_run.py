@@ -239,9 +239,13 @@ def execute_run(
         del agent
         gc.collect()
         torch.cuda.empty_cache()
-    selected = max(candidates, key=lambda item: (item["metrics"]["accuracy"], -item["metrics"]["brier"]))
+    selected = max(
+        candidates,
+        key=lambda item: (item["metrics"].get("selective_ev", item["metrics"]["accuracy"]), -item["metrics"]["brier"]),
+    )
     result = {
         **selected,
+        "selected_tau": selected["metrics"].get("selected_tau", 0.50),
         "candidates": candidates,
         "batches": manifest["batches"],
         "resume_modes": {item["candidate"]: item["resume_mode"] for item in candidates},

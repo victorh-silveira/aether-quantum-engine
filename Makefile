@@ -49,7 +49,7 @@ RESET  := \033[0m
 .DEFAULT_GOAL := help
 
 .PHONY: app-run app-test app-lint app-workflows-lint app-validate app-security app-build app-clean app-install \
-	app-prepare app-train app-train-dry-run app-evaluate app-promote app-cuda-install app-cuda-check app-cuda-runtime-check app-cuda-train-check \
+	app-prepare app-train app-train-dry-run app-evaluate app-promote app-benchmark app-cuda-install app-cuda-check app-cuda-runtime-check app-cuda-train-check \
 	app-pre-commit app-pre-commit-run app-commit app-setup-wsl help docker-up docker-down \
 	docker-restart docker-reset docker-clean docker-ps docker-logs \
 	docker-smoke docker-bash docker-hydrate docker-timescale-lifecycle lint test
@@ -192,6 +192,9 @@ app-evaluate:
 
 app-promote:
 	$(PYTHON) -m tools.laya_workflow promote --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" $(LAYA_ARGS)
+
+app-benchmark:
+	$(PYTHON) -m tools.laya_workflow benchmark --data "$(LAYA_DATA)" $(LAYA_ARGS)
 
 app-run: app-cuda-runtime-check
 	$(PYTHON) run.py
