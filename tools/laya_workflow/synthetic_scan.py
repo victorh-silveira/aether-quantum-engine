@@ -56,18 +56,23 @@ async def download_symbol_history(
     *,
     target_bars: int = 10000,
     period: int = 300,
+    force_refresh: bool = False,
 ) -> int:
     """Baixa historico M5 fechado de um simbolo e grava em candles.parquet."""
     out_dir.mkdir(parents=True, exist_ok=True)
     parquet_path = out_dir / "candles.parquet"
-    if parquet_path.exists():
-        existing = pl.read_parquet(parquet_path)
-        if len(existing) >= 500:
-            return int(len(existing))
-    cursor = (int(time.time()) // period) * period - period
     history: dict[int, dict] = {}
-    pages = max(1, math.ceil(target_bars / 5000))
+    if parquet_path.exists() and not force_refresh:
+        existing = pl.read_parquet(parquet_path)
+        if len(existing) >= max(500, int(target_bars * 0.9)):
+            return int(len(existing))
+        for row in existing.to_dicts():
+            history[int(row["epoch"])] = row
+    cursor = min(history) - period if history else (int(time.time()) // period) * period - period
+    pages = max(2, math.ceil(target_bars / 1500) + 2)
     for page in range(pages):
+        if len(history) >= target_bars:
+            break
         batch = await _fetch_candles_page(ws, symbol, cursor + period - 1, 5000, period, page + 1)
         if not batch:
             break
@@ -97,7 +102,7 @@ async def download_symbol_history(
         await asyncio.sleep(0.25)
     if not history:
         return 0
-    ordered = [history[ep] for ep in sorted(history)]
+    ordered = [history[ep] for ep in sorted(history)[-target_bars:]]
     pl.DataFrame(ordered).write_parquet(parquet_path)
     return len(ordered)
 
