@@ -107,9 +107,20 @@ def controlled_stop():
 
 
 def run_training(
-    model, tok, encoded, config, device, *, target, cfg: dict, start_epoch: int = 0, state: dict | None = None
+    model,
+    tok,
+    encoded,
+    config,
+    device,
+    *,
+    target,
+    cfg: dict,
+    start_epoch: int = 0,
+    state: dict | None = None,
+    val_loss_fn=None,
+    patience: int = 3,
 ):
-    """Treina exemplos pre-encodificados e retoma exatamente em fronteiras de 64 amostras."""
+    """Treina exemplos pre-encodificados com early stopping opcional em val_train."""
     configure_model(model, config, device)
     groups = [
         {
@@ -167,6 +178,9 @@ def run_training(
         )
 
     with controlled_stop() as stopped:
+        best_val = math.inf
+        best_weights = None
+        stale_epochs = 0
         for epoch in range(current_epoch, config.epochs):
             order = list(range(len(encoded)))
             random.Random(config.seed + epoch).shuffle(order)  # noqa: S311
@@ -205,6 +219,19 @@ def run_training(
             history.append(mean)
             checkpoint(epoch + 1, 0, 0.0)
             print(f"TRAIN_EPOCH | epoch={epoch + 1}/{config.epochs} mean_loss={mean:.2f}", flush=True)
+            if callable(val_loss_fn):
+                val_loss = float(val_loss_fn(model))
+                if val_loss < best_val:
+                    best_val = val_loss
+                    best_weights = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                    stale_epochs = 0
+                else:
+                    stale_epochs += 1
+                    if stale_epochs >= patience:
+                        print(f"EARLY_STOP | epoch={epoch + 1} best_val_loss={best_val:.4f}", flush=True)
+                        break
+        if best_weights is not None:
+            model.load_state_dict(best_weights)
     model.eval()
     return history
 

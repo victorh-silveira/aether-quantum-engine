@@ -91,10 +91,10 @@ def test_business_metrics_instrumentor_is_otel_sdk_available():
 
 def test_business_metrics_instrumentor_sliding_window_pop():
     instrumentor = BusinessMetricsInstrumentor()
-    for i in range(25):
+    for i in range(55):
         instrumentor.record_trade("1HZ75V", "CALL", is_win=(i % 2 == 0), profit_usd=10.0, predicted_prob=0.55)
-    assert len(instrumentor._recent_probs) == 20
-    assert len(instrumentor._recent_outcomes) == 20
+    assert len(instrumentor._recent_probs) == 50
+    assert len(instrumentor._recent_outcomes) == 50
 
 
 def test_business_metrics_instrumentor_with_mock_otel(monkeypatch):

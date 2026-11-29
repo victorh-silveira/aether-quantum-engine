@@ -32,6 +32,7 @@ class BusinessMetricsInstrumentor:
         self._session_stop_win_time: float | None = None
         self._active_contracts_count: int = 0
         self._recent_probs, self._recent_outcomes = [], []
+        self._recent_directions: list[str] = []
         self._contract_counts: dict[tuple[str, str, str], int] = {}
         self._contract_predictions: dict[int, float] = {}
         self._indicator_contracts: dict[int, tuple[str, float, float | None, int]] = {}
@@ -212,16 +213,65 @@ class BusinessMetricsInstrumentor:
         if sample is not None and math.isfinite(float(sample)) and 0.0 <= float(sample) <= 1.0:
             self._recent_probs.append(float(sample))
             self._recent_outcomes.append(1 if win else 0)
-            if len(self._recent_outcomes) > 20:
+            self._recent_directions.append(dir_name)
+            if len(self._recent_outcomes) > 50:
                 self._recent_probs.pop(0)
                 self._recent_outcomes.pop(0)
+                self._recent_directions.pop(0)
 
     def compute_rolling_brier_score(self) -> float | None:
-        """Calcula o Brier Score de calibracao sobre os ultimos 20 contratos."""
+        """Calcula o Brier Score de calibracao sobre os ultimos 50 contratos."""
         if not self._recent_outcomes:
             return None
         sq_errors = [(p - y) ** 2 for p, y in zip(self._recent_probs, self._recent_outcomes, strict=False)]
         return float(sum(sq_errors) / len(sq_errors))
+
+    def compute_rolling_ece(self, bins: int = 10) -> float | None:
+        """Calcula o Expected Calibration Error (ECE) sobre os ultimos 50 contratos."""
+        n = len(self._recent_outcomes)
+        if not n:
+            return None
+        ece = 0.0
+        for idx in range(bins):
+            lo, hi = idx / bins, (idx + 1) / bins
+            members = [
+                i for i, p in enumerate(self._recent_probs) if (lo <= p <= hi if idx == bins - 1 else lo <= p < hi)
+            ]
+            if members:
+                acc = sum(self._recent_outcomes[i] for i in members) / len(members)
+                conf = sum(self._recent_probs[i] for i in members) / len(members)
+                ece += (len(members) / n) * abs(acc - conf)
+        return float(ece)
+
+    def compute_win_rate_zscore(self) -> float | None:
+        """Calcula Z-score do win rate observado vs media das probabilidades previstas."""
+        n = len(self._recent_outcomes)
+        if not n:
+            return None
+        p_bar = min(1.0 - 1e-6, max(1e-6, sum(self._recent_probs) / n))
+        obs = sum(self._recent_outcomes) / n
+        se = math.sqrt(p_bar * (1.0 - p_bar) / n)
+        return float((obs - p_bar) / se)
+
+    def compute_predicted_call_fraction(self) -> float | None:
+        """Retorna proporcao de entradas CALL nos ultimos 50 contratos."""
+        n = len(self._recent_directions)
+        if not n:
+            return None
+        return float(sum(1 for d in self._recent_directions if d == "CALL") / n)
+
+    def is_calibration_drift_alert(self) -> bool:
+        """Dispara alerta quando ha colapso de classe ou degradacao severa de calibracao."""
+        if len(self._recent_outcomes) < 20:
+            return False
+        brier = self.compute_rolling_brier_score()
+        z_wr = self.compute_win_rate_zscore()
+        call_frac = self.compute_predicted_call_fraction()
+        return bool(
+            (brier is not None and brier > 0.27)
+            or (z_wr is not None and z_wr < -2.5)
+            or (call_frac is not None and (call_frac < 0.30 or call_frac > 0.70))
+        )
 
     def format_prometheus_metrics(self) -> str:
         """Serializa todas as metricas de negocio no formato OpenMetrics com labels semanticos."""

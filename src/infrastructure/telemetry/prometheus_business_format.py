@@ -26,6 +26,13 @@ def format_business_prometheus_metrics(inst: Any) -> str:
             f"aether_trading_brier_score {round(brier, 4)}",
             f"aether_trading_brier_samples {len(inst._recent_outcomes)}",
         ]
+    if (ece := inst.compute_rolling_ece()) is not None:
+        lines.append(f"aether_trading_ece_score {round(ece, 4)}")
+    if (z_wr := inst.compute_win_rate_zscore()) is not None:
+        lines.append(f"aether_trading_wr_zscore {round(z_wr, 4)}")
+    if (call_frac := inst.compute_predicted_call_fraction()) is not None:
+        lines.append(f"aether_trading_predicted_call_fraction {round(call_frac, 4)}")
+    lines.append(f"aether_trading_drift_alert {1 if inst.is_calibration_drift_alert() else 0}")
     if inst._session_start_balance > 0.0 and inst._session_target_win > 0.0:
         lines += [
             f"aether_session_balance_usd {round(inst._current_balance, 2)}",

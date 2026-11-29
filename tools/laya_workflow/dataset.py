@@ -87,10 +87,10 @@ async def complete_history(path: Path, start: int, end: int, config: dict) -> li
 
 
 def build_splits(bars: list[Candle], config: dict, start: int, cutoff: int) -> tuple[dict, dict]:
-    """Purga horizontes de fronteira e exclui empates sem misturar particoes."""
+    """Purga horizontes de fronteira em 5 particoes (train, val_train, calibration, selection, test)."""
     span = cutoff - start
-    edges = [start, *[start + int(span * frac // 300) * 300 for frac in (0.6, 0.7, 0.8)], cutoff]
-    names = ("train", "calibration", "selection", "test")
+    edges = [start, *[start + int(span * frac // 300) * 300 for frac in (0.5, 0.6, 0.7, 0.8)], cutoff]
+    names = ("train", "val_train", "calibration", "selection", "test")
     splits = {name: [] for name in names}
     stats = {"ties": 0, "purged": 0, "gaps": 0}
     for index in range(119, len(bars) - 1):
@@ -102,7 +102,7 @@ def build_splits(bars: list[Candle], config: dict, start: int, cutoff: int) -> t
         if any(b.epoch - a.epoch != 300 for a, b in zip(window, [*window[1:], future], strict=True)):
             stats["gaps"] += 1
             continue
-        part = next(i for i in range(4) if edges[i] <= observation < edges[i + 1])
+        part = next(i for i in range(5) if edges[i] <= observation < edges[i + 1])
         if future.epoch + 300 >= edges[part + 1]:
             stats["purged"] += 1
             continue
