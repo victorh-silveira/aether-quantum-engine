@@ -36,6 +36,30 @@ def test_kelly_floor_positive_and_recovery():
     assert rec_over_base.base_stake == 20 and rec_over_base.stake == 41.67 and rec_over_base.source == "RECOVERY"
     from_cfg = sizing_from_config(1000, 0.9, 0.8, 0, {"kelly": {"fraction": 0.08, "max_base_pct": 0.02}})
     assert from_cfg.stake == 20 and from_cfg.source == "KELLY"
+    selective_skip = sizing_from_config(
+        1000,
+        0.52,
+        0.78,
+        100,
+        {
+            "params": {"min_stake_pct": 0.0, "max_stake_pct": 0.05},
+            "kelly": {"mode": "kelly_selective", "floor_enabled": False, "fraction": 0.05, "max_base_pct": 0.0125},
+            "recovery": {"enabled": False},
+        },
+    )
+    assert selective_skip.stake == 0.0 and selective_skip.source == "SKIP" and selective_skip.base_stake == 0.0
+    selective_hit = size_kelly_recovery(
+        1000,
+        0.65,
+        0.78,
+        0.0,
+        min_pct=0.0,
+        fraction=0.05,
+        max_base_pct=0.0125,
+        recovery_enabled=False,
+        floor_enabled=False,
+    )
+    assert selective_hit.stake > 0.0 and selective_hit.source == "KELLY"
 
 
 @pytest.mark.parametrize(

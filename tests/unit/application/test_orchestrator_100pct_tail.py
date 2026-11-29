@@ -638,11 +638,16 @@ async def test_tail_final_40_lines_for_100_percent():
         ),
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.quote_laya_sizing",
-            AsyncMock(return_value=SimpleNamespace(stake=0.0)),
+            AsyncMock(return_value=SimpleNamespace(stake=0.0, edge=-0.10)),
         ),
         patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
     ):
+        o_tce.business_instrumentor = MagicMock()
         assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
+        o_tce.business_instrumentor.record_cycle.assert_called_once_with(
+            "R_10", is_execution=False, reason="sem_edge_kelly"
+        )
+        delattr(o_tce, "business_instrumentor")
 
     o_tce.executor = SimpleNamespace(execute_laya_order=AsyncMock(side_effect=RuntimeError("order err")))
     with (
@@ -664,6 +669,33 @@ async def test_tail_final_40_lines_for_100_percent():
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.quote_laya_sizing",
             AsyncMock(return_value=SimpleNamespace(stake=10.0)),
+        ),
+        patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
+    ):
+        assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
+    with (
+        patch(
+            "src.application.services.orchestrator.trading_cycle_entry.compute_indicators",
+            return_value=SimpleNamespace(
+                to_dict=lambda: {},
+                rsi_14=50.0,
+                adx_14=20.0,
+                ema_20=1.0,
+                ema_50=1.0,
+                atr_14=0.1,
+                macd_hist=0.0,
+                stoch_k=50.0,
+                hurst_14=0.5,
+                session_zscore=0.0,
+            ),
+        ),
+        patch(
+            "src.application.services.orchestrator.trading_cycle_entry.quote_laya_sizing",
+            AsyncMock(return_value=SimpleNamespace(stake=10.0, payout_rate=0.80)),
+        ),
+        patch(
+            "src.application.services.orchestrator.trading_cycle_entry.session_persistence_blocks_trading_cycle",
+            return_value=True,
         ),
         patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
     ):

@@ -102,7 +102,18 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
             inst.record_cycle(str(symbol), is_execution=False, reason="payout_baixo")
         return False
-    if stake <= 0.0 or session_persistence_blocks_trading_cycle(orch):
+    if stake <= 0.0:
+        orch.logger.info(
+            "SKIP | %s M5 | dir=%s | prob=%.2f%% | motivo=sem_edge_kelly(edge=%.2f)",
+            decision.symbol,
+            decision.direction.name,
+            decision.probability * 100.0,
+            float(getattr(sizing, "edge", 0.0)),
+        )
+        if (inst := getattr(orch, "business_instrumentor", None)) is not None:
+            inst.record_cycle(str(symbol), is_execution=False, reason="sem_edge_kelly")
+        return False
+    if session_persistence_blocks_trading_cycle(orch):
         return False
     try:
         executed = await orch.executor.execute_laya_order(decision, stake, candles[-1].epoch)

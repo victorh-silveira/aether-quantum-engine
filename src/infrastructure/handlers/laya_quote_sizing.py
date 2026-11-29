@@ -28,6 +28,8 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
         sizing = sizing_from_config(
             balance, float(context["probability"]), rate, float(context["pending"]), context["config"]
         )
+        if sizing.stake <= 0.0:
+            raise RuntimeError("LAYA_SIZING sem edge positivo (kelly_selective)")
         if abs(ask - sizing.stake) < 0.005 and abs(stake - sizing.stake) < 0.005:
             logger = logging.getLogger("AETH")
             logger.info(

@@ -9,6 +9,7 @@ from pathlib import Path
 from tools.laya_workflow.artifacts import read_json
 from tools.laya_workflow.dataset import prepare
 from tools.laya_workflow.evaluation import evaluate, promote
+from tools.laya_workflow.synthetic_scan import run_synthetic_scan
 from tools.laya_workflow.tabular_baseline import run_walk_forward_benchmark
 from tools.laya_workflow.training import train
 
@@ -16,7 +17,7 @@ from tools.laya_workflow.training import train
 def main() -> None:
     """Executa uma etapa explicita sem ativar modelos automaticamente."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "train", "evaluate", "promote", "benchmark"))
+    parser.add_argument("command", choices=("prepare", "train", "evaluate", "promote", "benchmark", "scan-synthetics"))
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--run", type=Path, default=Path(".cache/laya-r10-gpu-run-fast"))
     parser.add_argument("--settings", type=Path, default=Path("config/settings.json"))
@@ -51,6 +52,8 @@ def main() -> None:
         result = evaluate(args.data, args.run, args.device)
     elif args.command == "benchmark":
         result = run_walk_forward_benchmark(args.data)
+    elif args.command == "scan-synthetics":
+        result = run_synthetic_scan(args.data, read_json(args.settings))
     else:
         result = promote(args.data, args.run, allow_unapproved_override=args.allow_unapproved_override)
     print(json.dumps(result, ensure_ascii=False, indent=2))
