@@ -39,9 +39,12 @@ def main() -> None:
     parser.add_argument("--interval", type=int, default=60)
     parser.add_argument("--duration-hours", type=float, default=4.0)
     parser.add_argument("--max-samples", type=int, default=0)
+    parser.add_argument("--symbol", default="R_10")
     args = parser.parse_args()
     if args.command == "prepare":
-        result = asyncio.run(prepare(args.data, read_json(args.settings), args.cutoff or int(time.time())))
+        result = asyncio.run(
+            prepare(args.data, read_json(args.settings), args.cutoff or int(time.time()), symbol=args.symbol)
+        )
     elif args.command == "train":
         warm = args.warm_start
         if warm is None and args.preset == "fast" and args.warm_start_auto and args.warm_start_auto.exists():

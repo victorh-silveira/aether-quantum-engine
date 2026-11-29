@@ -59,6 +59,7 @@ class ExecutionManager:
                     "laya_latency_ms": decision.latency_ms,
                     "laya_model_version": decision.model_version,
                     "_order_candle_epoch": candle_epoch,
+                    "candle_close": getattr(self.orch, "_last_candle_close", None),
                 },
             )
             if contract is None:

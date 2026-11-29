@@ -117,6 +117,16 @@ def _benchmark_one_symbol(args: tuple[str, Path]) -> tuple[str, dict]:
         return symbol, {"status": "error", "error": str(exc)}
 
 
+async def supports_rise_fall(ws, symbol: str) -> bool:
+    """Verifica via contracts_for se o ativo oferece contratos CALL/PUT reais."""
+    await ws.send(json.dumps({"contracts_for": symbol}))
+    resp = json.loads(await asyncio.wait_for(ws.recv(), timeout=30))
+    if "error" in resp:
+        return False
+    avail = resp.get("contracts_for", {}).get("available", [])
+    return any(c.get("contract_type") in ("CALL", "PUT") and c.get("contract_category") == "callput" for c in avail)
+
+
 async def _download_all_synthetics(
     cache_root: Path,
     config: dict,
@@ -124,7 +134,7 @@ async def _download_all_synthetics(
     *,
     target_bars: int,
 ) -> dict[str, int]:
-    """Baixa velas M5 de todos os simbolos sinteticos com reconexao automatica."""
+    """Baixa velas M5 dos simbolos sinteticos que realmente oferecem CALL/PUT."""
     url = resolve_public_ws_url(config)
     counts: dict[str, int] = {}
     ws = None
@@ -135,6 +145,10 @@ async def _download_all_synthetics(
                 try:
                     if ws is None:
                         ws = await connect(url, open_timeout=30)
+                    if not await supports_rise_fall(ws, sym):
+                        counts[sym] = 0
+                        print(f"SCAN_SKIP [{idx}/{len(symbols)}] {sym}: sem callput em contracts_for", flush=True)
+                        break
                     bars = await download_symbol_history(ws, sym, cache_root / sym, target_bars=target_bars)
                     counts[sym] = bars
                     print(f"SCAN_DL [{idx}/{len(symbols)}] {sym}: {bars} barras", flush=True)

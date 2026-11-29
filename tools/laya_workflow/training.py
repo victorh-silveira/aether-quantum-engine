@@ -52,8 +52,11 @@ def token_preflight(directory: Path, base: str = "convaiinnovations/laya") -> di
     )
     budget = 0
     counts = {}
-    for name in ("train", "calibration", "selection", "test"):
-        rows = read_rows(directory / f"{name}.jsonl")
+    for name in ("train", "val_train", "calibration", "selection", "test"):
+        split_path = directory / f"{name}.jsonl"
+        if not split_path.exists():
+            continue
+        rows = read_rows(split_path)
         counts[name] = len(rows)
         for row in rows:
             _, required, _ = encode_laya_context(agent, json.loads(row["state"]), row["questions"])

@@ -152,9 +152,10 @@ def run_walk_forward_benchmark(
     n_folds: int = 5,
     embargo: int = 12,
     payout_rate: float = 0.75,
+    period: int = 300,
 ) -> dict:
     """Executa Purged Walk-Forward (5 folds, embargo=12) e decide GO / NO-GO."""
-    x, y = load_tabular_features(directory)
+    x, y = load_tabular_features(directory, period=period)
     total = len(y)
     if total < 500:
         raise ValueError("Amostras insuficientes para benchmark Walk-Forward")

@@ -37,6 +37,7 @@ from src.infrastructure.factories.infra_factory import create_infra_services
 from src.infrastructure.handlers.stream_handler import StreamHandler
 from src.infrastructure.handlers.trade_handler import TradeHandler
 from src.infrastructure.inference.laya_decision_adapter import LayaDecisionAdapter
+from src.infrastructure.inference.tabular_gbdt_adapter import TabularGbdtDecisionAdapter
 from src.infrastructure.state.json_state_store import JsonStateStore
 from src.infrastructure.state.persistence_manager import PersistenceManager
 from src.infrastructure.state.state_manager import StateManager
@@ -69,16 +70,19 @@ class Orchestrator:
         )
         self.trade_handler = TradeHandler(self.ws, config, auth=self.auth, market_writer=self.market_writer)
         laya_cfg = config.get("laya") if isinstance(config.get("laya"), dict) else {}
-        self.laya: LayaDecisionPort = (
-            laya
-            if laya is not None
-            else LayaDecisionAdapter(
+        if laya is not None:
+            self.laya: LayaDecisionPort = laya
+        elif str(laya_cfg.get("engine", "laya")).lower() == "hist_gbdt":
+            self.laya = TabularGbdtDecisionAdapter(
+                parquet_path=str(laya_cfg.get("tabular_parquet", ".cache/rb200-90d/candles.parquet")),
+            )
+        else:
+            self.laya = LayaDecisionAdapter(
                 model_id=str(laya_cfg.get("model_id", "convaiinnovations/laya")),
                 device=str(laya_cfg.get("device", "auto")),
                 context_candles=int(laya_cfg.get("context_candles", 12)),
                 approved_checkpoint=str(laya_cfg.get("approved_checkpoint", "")),
             )
-        )
         self.trading_transport = "ws"
         self.deriv_account_id = ""
         self.risk_manager = RiskManager(config.get("risk_management"), logger=logging.getLogger("AETH"))

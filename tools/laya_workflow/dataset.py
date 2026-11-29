@@ -20,12 +20,12 @@ from src.infrastructure.inference.laya_decision_adapter import (
 from tools.laya_workflow.artifacts import file_digest, write_json
 
 
-async def complete_history(path: Path, start: int, end: int, config: dict) -> list[Candle]:
-    """Reutiliza parquet R_10 e completa paginas faltantes com market data publico."""
+async def complete_history(path: Path, start: int, end: int, config: dict, *, symbol: str = "R_10") -> list[Candle]:
+    """Reutiliza parquet e completa paginas faltantes com market data publico."""
     from websockets.asyncio.client import connect  # noqa: PLC0415
 
     rows = pl.read_parquet(path).to_dicts() if path.exists() else []
-    history = {int(row["epoch"]): row for row in rows if row.get("symbol") == "R_10" and row.get("granularity") == 300}
+    history = {int(row["epoch"]): row for row in rows if row.get("symbol") == symbol and row.get("granularity") == 300}
     expected = set(range(start, end, 300))
     missing = expected - history.keys()
     unavailable = set()
@@ -38,7 +38,7 @@ async def complete_history(path: Path, start: int, end: int, config: dict) -> li
                 await ws.send(
                     json.dumps(
                         {
-                            "ticks_history": "R_10",
+                            "ticks_history": symbol,
                             "style": "candles",
                             "granularity": 300,
                             "end": cursor + 299,
@@ -55,7 +55,7 @@ async def complete_history(path: Path, start: int, end: int, config: dict) -> li
                 for row in batch:
                     epoch = int(row["epoch"])
                     if epoch in expected:
-                        history[epoch] = dict(row, symbol="R_10", granularity=300)
+                        history[epoch] = dict(row, symbol=symbol, granularity=300)
                 missing = expected - history.keys()
                 missing -= unavailable
                 pl.DataFrame(list(history.values())).write_parquet(path)
@@ -81,12 +81,14 @@ async def complete_history(path: Path, start: int, end: int, config: dict) -> li
             or not low <= min(o, c) <= max(o, c) <= h
         ):
             raise ValueError("Historico com OHLC ou epoch invalido")
-        bars.append(Candle("R_10", o, h, low, c, datetime.fromtimestamp(epoch, tz=UTC), epoch))
+        bars.append(Candle(symbol, o, h, low, c, datetime.fromtimestamp(epoch, tz=UTC), epoch))
     pl.DataFrame(selected).write_parquet(path)
     return bars
 
 
-def build_splits(bars: list[Candle], config: dict, start: int, cutoff: int) -> tuple[dict, dict]:
+def build_splits(
+    bars: list[Candle], config: dict, start: int, cutoff: int, *, symbol: str = "R_10"
+) -> tuple[dict, dict]:
     """Purga horizontes de fronteira em 5 particoes (train, val_train, calibration, selection, test)."""
     span = cutoff - start
     edges = [start, *[start + int(span * frac // 300) * 300 for frac in (0.5, 0.6, 0.7, 0.8)], cutoff]
@@ -109,7 +111,7 @@ def build_splits(bars: list[Candle], config: dict, start: int, cutoff: int) -> t
         if current.close == future.close:
             stats["ties"] += 1
             continue
-        state = build_laya_state("R_10", window, compute_indicators(window).to_dict(), config)
+        state = build_laya_state(symbol, window, compute_indicators(window).to_dict(), config)
         splits[names[part]].append(
             {
                 "state": serialize_laya_state(state),
@@ -122,7 +124,7 @@ def build_splits(bars: list[Candle], config: dict, start: int, cutoff: int) -> t
     return splits, dict(stats, edges=edges)
 
 
-async def prepare(directory: Path, config: dict, cutoff: int, days: int = 90) -> dict:
+async def prepare(directory: Path, config: dict, cutoff: int, days: int = 90, *, symbol: str = "R_10") -> dict:
     """Fixa corte e grava dados, contextos e manifesto sem carregar pesos."""
     if (directory / "manifest.json").exists():
         raise ValueError("Dataset ja fixado; use outro diretorio")
@@ -135,9 +137,10 @@ async def prepare(directory: Path, config: dict, cutoff: int, days: int = 90) ->
     else:
         write_json(request_path, {"cutoff": cutoff, "days": days})
     start = cutoff - days * 86400
-    bars = await complete_history(directory / "candles.parquet", start - 120 * 300, cutoff, config)
+    sym_kw = {"symbol": symbol} if symbol != "R_10" else {}
+    bars = await complete_history(directory / "candles.parquet", start - 120 * 300, cutoff, config, **sym_kw)
     sanitized = sanitize_settings_context(config)
-    splits, stats = build_splits(bars, sanitized, start, cutoff)
+    splits, stats = build_splits(bars, sanitized, start, cutoff, **sym_kw)
     for name, rows in splits.items():
         if not rows:
             raise ValueError(f"Particao vazia: {name}")
@@ -150,7 +153,7 @@ async def prepare(directory: Path, config: dict, cutoff: int, days: int = 90) ->
     manifest = {
         "schema": 1,
         "context_version": 1,
-        "symbol": "R_10",
+        "symbol": symbol,
         "period": 300,
         "cutoff": cutoff,
         "days": days,

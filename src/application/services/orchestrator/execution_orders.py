@@ -84,6 +84,19 @@ async def place_order(
         float(contract.payout or 0.0),
         int(contract.contract_id),
     )
+    if metrics and metrics.get("candle_close") is not None:
+        close_t = float(metrics["candle_close"])
+        spot = getattr(contract, "entry_spot", None)
+        spot_txt = f"{float(spot):.4f}" if spot is not None else "pending"
+        diff_txt = f"{float(spot) - close_t:+.4f}" if spot is not None else "n/a"
+        logger.info(
+            "EXEC_SPOT | %s %s | close_t=%.4f | entry_spot=%s | diff=%s",
+            symbol,
+            direction.name,
+            close_t,
+            spot_txt,
+            diff_txt,
+        )
     inst = getattr(executor.orch, "business_instrumentor", None)
     if inst is not None:
         inst.record_cycle(str(symbol), is_execution=True, reason="laya_continuo")
