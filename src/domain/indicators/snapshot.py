@@ -48,6 +48,8 @@ class IndicatorSnapshot:
     candle_dir: int
     streak: int
     session_zscore: float
+    plus_di_20: float = 0.0
+    minus_di_20: float = 0.0
 
     def to_dict(self) -> dict[str, float]:
         """Converte todos os indicadores para dicionario serializavel."""

@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import random
 from enum import StrEnum
 from typing import Any
 
 from src.application.services.orchestrator.engine_supervisor import spawn_background
+from src.application.services.orchestrator.ws_bootstrap import reconnect_broker
 
 
 logger = logging.getLogger("AETH")
@@ -51,6 +53,10 @@ class AetherWatchdog:
         self._task: asyncio.Task[None] | None = None
         self._recovering = asyncio.Lock()
         self._last_reconnect_mono = 0.0
+        self._broker_recovery = None
+        self._market_retry_at = 0.0
+        self._market_retry_delay = 1.0
+        self._incidents: dict[str, tuple[float, int]] = {}
 
     @property
     def state(self) -> WatchdogState:
@@ -88,7 +94,24 @@ class AetherWatchdog:
         if not getattr(orch, "running", False):
             return
         stream = getattr(orch, "stream", None)
-        if stream is None or not stream.is_synchronized or not orch.ws.is_running:
+        if stream is None:
+            return
+        market = vars(orch).get("market_ws", orch.ws)
+        if (
+            market is not orch.ws
+            and not orch.ws.is_running
+            and (self._broker_recovery is None or self._broker_recovery.done())
+        ):
+            self._broker_recovery = spawn_background(orch, self._recover_broker(), name="deriv-broker-recovery")
+        if not market.is_running:
+            if (
+                stream.candle_callback is not None
+                and not self._recovering.locked()
+                and asyncio.get_running_loop().time() >= self._market_retry_at
+            ):
+                await self._recover_stale_stream(0.0)
+            return
+        if not stream.is_synchronized:
             return
         buffer = stream.tick_buffer
         now = asyncio.get_running_loop().time()
@@ -115,20 +138,50 @@ class AetherWatchdog:
         self._state = WatchdogState.STALE_DATA
         await self._recover_stale_stream(now - max(last_tick, 0.0))
 
+    async def _recover_broker(self) -> None:
+        """Restaura o broker em paralelo ao watchdog de mercado."""
+        orch = self._orch
+        delay = 1.0
+        while orch.running and not orch.ws.is_running:
+            self._log_incident(
+                "broker",
+                "canal desconectado",
+                vars(orch).get("_broker_reconnect_error", vars(orch.ws).get("last_disconnect", "offline")),
+            )
+            try:
+                await reconnect_broker(orch)
+                self._log_restored("broker")
+                return
+            except Exception as exc:
+                error = exc.__cause__ or exc
+                status = getattr(error, "code", None) or getattr(getattr(error, "response", None), "status_code", None)
+                detail = f"HTTP {status}" if isinstance(status, int) else type(exc).__name__
+                if status in (401, 403) and vars(orch).get("_broker_reconnect_error") != detail:
+                    logger.warning("DERIV | canal=broker | falha de autenticação | %s", detail)
+                orch._broker_reconnect_error = detail
+                logger.debug("AUTH: reconexao Deriv falhou (%s)", detail)
+                await asyncio.sleep(random.SystemRandom().uniform(delay / 2, delay))
+                delay = min(30.0, delay * 2)
+
     async def _recover_stale_stream(self, stale_age: float) -> None:
         """Salva risco e reconecta WebSocket sem encerrar o motor."""
         async with self._recovering:
             orch = self._orch
             now = asyncio.get_running_loop().time()
             if (
-                self._reconnect_cooldown > 0.0
+                stale_age > 0.0
+                and self._reconnect_cooldown > 0.0
                 and self._last_reconnect_mono > 0.0
                 and (now - self._last_reconnect_mono) < self._reconnect_cooldown
             ):
                 return
-            logger.warning(
-                "WATCHDOG: STALE_DATA | ultimo tick ha %.2fs | reconectando stream",
-                stale_age,
+            self._log_incident(
+                "market",
+                f"STALE_DATA | ultimo tick ha {stale_age:.2f}s" if stale_age > 0 else "canal desconectado",
+                vars(orch).get(
+                    "_market_reconnect_error",
+                    vars(vars(orch).get("market_ws", orch.ws)).get("last_disconnect", "offline"),
+                ),
             )
             try:
                 await orch._save_full_state()
@@ -137,8 +190,29 @@ class AetherWatchdog:
             ok = await stream_reconnect(orch)
             self._last_reconnect_mono = asyncio.get_running_loop().time()
             if ok:
+                self._market_retry_delay = 1.0
+                self._market_retry_at = 0.0
                 self._state = WatchdogState.HEALTHY
-                logger.info("WATCHDOG: ingestao restaurada apos reconnect")
+                self._log_restored("market")
+            else:
+                delay = self._market_retry_delay
+                self._market_retry_at = self._last_reconnect_mono + random.SystemRandom().uniform(delay / 2, delay)
+                self._market_retry_delay = min(30.0, delay * 2)
+
+    def _log_incident(self, channel: str, reason: str, error: str) -> None:
+        """Emite o primeiro aviso e um resumo a cada minuto por canal."""
+        now = asyncio.get_running_loop().time()
+        last, attempts = self._incidents.get(channel, (-float("inf"), 0))
+        if now - last >= 60.0:
+            logger.warning("DERIV | canal=%s | %s | tentativas=%d | ultimo_erro=%s", channel, reason, attempts, error)
+            last = now
+        self._incidents[channel] = (last, attempts + 1)
+
+    def _log_restored(self, channel: str) -> None:
+        """Resume a recuperacao e encerra a deduplicacao do incidente."""
+        _, attempts = self._incidents.pop(channel)
+        vars(self._orch).pop(f"_{channel}_reconnect_error", None)
+        logger.info("DERIV | canal=%s | restaurado | tentativas=%d", channel, attempts)
 
 
 async def stream_reconnect(orch: Any) -> bool:

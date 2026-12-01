@@ -19,7 +19,7 @@ async def test_deriv_pat_session_bootstrap_success(monkeypatch, tmp_path):
     monkeypatch.setattr("src.infrastructure.api.deriv_pat_session.REPO_ROOT", tmp_path)
     session = DerivPatSession("pat_live|app-1", app_id="app-1")
     session.health_check = MagicMock(return_value='{"ok":true}')
-    account = DerivAccount("DOT1", 100.0, "demo", "open", "USD")
+    account = DerivAccount("DOT1", 100.0, "demo", "active", "USD")
     mock_client = MagicMock()
     mock_client.list_accounts = AsyncMock(return_value=[account])
     mock_client.request_otp_ws_url = AsyncMock(return_value="wss://ws/demo")
@@ -125,7 +125,7 @@ async def test_deriv_pat_session_bootstrap_continues_when_health_502(monkeypatch
     monkeypatch.setattr("src.infrastructure.api.deriv_pat_session.read_http_response", always_502)
     with patch("src.infrastructure.api.deriv_pat_session.time.sleep", return_value=None):
         session = DerivPatSession("pat_live|app-1", app_id="app-1")
-        account = DerivAccount("DOT1", 100.0, "demo", "open", "USD")
+        account = DerivAccount("DOT1", 100.0, "demo", "active", "USD")
         mock_client = MagicMock()
         mock_client.list_accounts = AsyncMock(return_value=[account])
         mock_client.request_otp_ws_url = AsyncMock(return_value="wss://ws/demo")

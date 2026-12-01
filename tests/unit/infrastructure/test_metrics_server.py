@@ -1,6 +1,7 @@
 """Testes unitarios para o mini-servidor assincrono de metricas."""
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,14 +15,15 @@ async def test_metrics_server_start_request_and_stop():
     collector = QuantMetricsCollector(initial_balance=5000.0)
     collector.record_cycle(is_execution=True)
 
-    server = MetricsServer(collector, host="127.0.0.1", port=9199)
+    socket = SimpleNamespace(is_running=True, generation=2, last_rtt_seconds=0.15, callbacks={1: object()})
+    server = MetricsServer(collector, deriv_sockets={"market": socket}, host="127.0.0.1", port=9199)
     await server.start()
 
     reader, writer = await asyncio.open_connection("127.0.0.1", 9199)
     writer.write(b"GET /metrics HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
     await writer.drain()
 
-    data = await reader.read(4096)
+    data = await reader.read()
     writer.close()
     await writer.wait_closed()
     await server.stop()
@@ -29,6 +31,10 @@ async def test_metrics_server_start_request_and_stop():
     resp = data.decode("utf-8")
     assert "HTTP/1.1 200 OK" in resp
     assert "aether_current_balance_usd 5000.0" in resp
+    assert 'aether_deriv_ws_up{channel="market"} 1' in resp
+    assert 'aether_deriv_ws_connections_total{channel="market"} 2' in resp
+    assert 'aether_deriv_ws_last_rtt_seconds{channel="market"} 0.15' in resp
+    assert 'aether_deriv_ws_pending_requests{channel="market"} 1' in resp
 
 
 @pytest.mark.asyncio

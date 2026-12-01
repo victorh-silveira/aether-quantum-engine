@@ -45,18 +45,28 @@ def check_and_clear_boundary_cooldown(orch: Any) -> bool:
     return False
 
 
-def trading_cycle_entry_allowed(orch: Any) -> bool:
-    """Libera entrada continua quando ha nova vela M5 fechada e nenhum contrato ativo."""
-    if not getattr(orch, "running", True) or getattr(orch, "is_trading", False):
-        return False
+def trading_cycle_block_reason(orch: Any) -> str | None:
+    """Identifica o motivo que impede uma nova avaliação M5."""
+    if not getattr(orch, "running", True):
+        return "motor_parado"
+    if getattr(orch, "is_trading", False):
+        return "ciclo_em_andamento"
     if getattr(orch, "_reconciliation_pending", False):
-        return False
-    if api_maintenance_blocks_trading_cycle(orch) or session_persistence_blocks_trading_cycle(orch):
-        return False
+        return "reconciliacao_pendente"
+    if api_maintenance_blocks_trading_cycle(orch):
+        return "manutencao"
+    if session_persistence_blocks_trading_cycle(orch):
+        return "persistencia_pendente"
     if getattr(orch.state, "active_contracts", None):
-        return False
+        return "contrato_ativo"
     boundary = m5_boundary_epoch(orch)
     if int(getattr(orch, "_last_evaluated_boundary_epoch", 0) or 0) == boundary:
-        return False
+        return "fronteira_avaliada"
     sig = get_data_state_signature(orch)
-    return not (sig and sig == getattr(orch, "last_data_signature", ""))
+    return "fronteira_avaliada" if sig and sig == getattr(orch, "last_data_signature", "") else None
+
+
+def trading_cycle_entry_allowed(orch: Any) -> bool:
+    """Libera entrada quando nenhuma guarda está ativa."""
+    orch._cycle_block_reason = trading_cycle_block_reason(orch)
+    return orch._cycle_block_reason is None

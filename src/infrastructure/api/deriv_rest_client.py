@@ -16,7 +16,7 @@ class DerivRestError(Exception):
     """Falha em chamada REST Deriv."""
 
 
-_TRANSIENT_HTTP = frozenset({502, 503, 504})
+_TRANSIENT_HTTP = frozenset({429, 502, 503, 504})
 
 
 @dataclass(frozen=True)
@@ -53,15 +53,15 @@ def select_account(
     account_id_override: str | None = None,
 ) -> DerivAccount:
     """Escolhe conta ativa por modo ou ID explicito."""
+    want = _account_type_for_mode(mode)
     if account_id_override:
         for acc in accounts:
             if acc.account_id == account_id_override:
+                if acc.status != "active" or acc.account_type != want:
+                    raise DerivRestError("Conta Deriv inativa ou incompativel com o modo configurado")
                 return acc
         raise DerivRestError(f"Conta nao encontrada: {account_id_override}")
-    want = _account_type_for_mode(mode)
     active = [a for a in accounts if a.status == "active" and a.account_type == want]
-    if not active:
-        active = [a for a in accounts if a.account_type == want]
     if not active:
         tipos = sorted({a.account_type for a in accounts})
         raise DerivRestError(f"Nenhuma conta Deriv tipo={want} (disponiveis: {tipos})")
@@ -120,27 +120,40 @@ class DerivRestClient:
             data = json.dumps(body).encode("utf-8")
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
-        last_error = DerivRestError(f"{method} {path} falhou")
-        detail = ""
-        for attempt in range(self.max_retries):
+        return self._send_http(req, retry_safe=method == "GET" or path.endswith("/otp"))
+
+    def _send_http(self, req: urllib.request.Request, *, retry_safe: bool) -> dict[str, Any]:
+        """Executa REST com retries apenas para operações que admitem repetição."""
+        method = req.get_method()
+        attempts = self.max_retries if retry_safe else 1
+        last_error = DerivRestError(f"Deriv REST {method} falhou")
+        for attempt in range(attempts):
+            detail = ""
+            retry_after = None
             try:
-                raw = read_http_response(req, float(self.timeout_seconds)).decode("utf-8")
+                raw = read_http_response(req, float(self.timeout_seconds))
             except urllib.error.HTTPError as exc:
-                detail = exc.read().decode("utf-8", errors="replace")
-                last_error = DerivRestError(f"{method} {path} HTTP {exc.code}: {detail}")
                 if int(exc.code) not in _TRANSIENT_HTTP:
-                    raise last_error from exc
-            except urllib.error.URLError as exc:
-                detail = ""
-                last_error = DerivRestError(f"{method} {path} falhou: {exc}")
+                    raise DerivRestError(f"Deriv REST {method} HTTP {exc.code}") from exc
+                detail = exc.read().decode("utf-8", errors="replace")
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                last_error = DerivRestError(f"Deriv REST {method} HTTP {exc.code}")
+            except urllib.error.URLError:
+                last_error = DerivRestError(f"Deriv REST {method}: transporte indisponível")
             else:
-                parsed = json.loads(raw)
+                try:
+                    parsed = json.loads(raw)
+                except (ValueError, UnicodeError) as exc:
+                    raise DerivRestError(f"Deriv REST {method}: JSON inválido") from exc
                 if not isinstance(parsed, dict):
-                    raise DerivRestError(f"Resposta JSON invalida em {path}")
+                    raise DerivRestError(f"Deriv REST {method}: envelope inválido")
                 return parsed
-            if attempt + 1 >= self.max_retries:
-                break
-            time.sleep(_retry_after_seconds(detail, attempt=attempt))
+            if attempt + 1 < attempts:
+                time.sleep(
+                    _retry_after_seconds(
+                        json.dumps({"retry_after": retry_after}) if retry_after else detail, attempt=attempt
+                    )
+                )
         raise last_error
 
     async def list_accounts(self) -> list[DerivAccount]:
@@ -183,6 +196,15 @@ class DerivRestClient:
         url = data.get("url")
         if not url or not isinstance(url, str):
             raise DerivRestError("URL WebSocket OTP ausente na resposta")
+        gateway = urllib.parse.urlsplit(url)
+        if (
+            gateway.scheme != "wss"
+            or gateway.hostname != "api.derivws.com"
+            or gateway.username is not None
+            or gateway.path not in {"/trading/v1/options/ws/demo", "/trading/v1/options/ws/real"}
+            or not urllib.parse.parse_qs(gateway.query).get("otp")
+        ):
+            raise DerivRestError("URL WebSocket OTP fora do gateway autorizado")
         return url
 
     async def post_otp(self, account_id: str) -> str:
@@ -209,28 +231,7 @@ class DerivRestClient:
             method=method,
             headers=headers,
         )
-        last_error = DerivRestError(f"{method} {path} falhou")
-        detail = ""
-        for attempt in range(self.max_retries):
-            try:
-                raw = read_http_response(req, float(self.timeout_seconds)).decode("utf-8")
-            except urllib.error.HTTPError as exc:
-                detail = exc.read().decode("utf-8", errors="replace")
-                last_error = DerivRestError(f"{method} {path} HTTP {exc.code}: {detail}")
-                if int(exc.code) not in _TRANSIENT_HTTP:
-                    raise last_error from exc
-            except urllib.error.URLError as exc:
-                detail = ""
-                last_error = DerivRestError(f"{method} {path} falhou: {exc}")
-            else:
-                parsed = json.loads(raw)
-                if not isinstance(parsed, dict):
-                    raise DerivRestError(f"Resposta JSON invalida em {path}")
-                return parsed
-            if attempt + 1 >= self.max_retries:
-                break
-            time.sleep(_retry_after_seconds(detail, attempt=attempt))
-        raise last_error
+        return self._send_http(req, retry_safe=False)
 
     async def bulk_purchase(
         self,
@@ -258,7 +259,7 @@ class DerivRestClient:
         if not isinstance(first, dict):
             raise DerivRestError("transaction bulk-purchase invalida")
         if first.get("error") or first.get("code"):
-            raise DerivRestError(f"bulk-purchase conta falhou: {first}")
+            raise DerivRestError("bulk-purchase conta rejeitada")
         return first
 
     async def open_trading_session(

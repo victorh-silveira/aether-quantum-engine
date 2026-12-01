@@ -111,6 +111,20 @@ async def test_main_returns_1_when_loop_ends_before_running():
         assert await run.main() == 1
 
 
+@pytest.mark.asyncio
+async def test_main_records_terminal_failure_as_critical():
+    logger = MagicMock()
+    orch = MagicMock(run=AsyncMock(side_effect=RuntimeError("private detail")), stop=AsyncMock())
+    with (
+        patch("run.load_engine_config", return_value=({}, logger)),
+        patch("run.create_authenticated_auth", return_value=MagicMock()),
+        patch("run.Orchestrator", return_value=orch),
+    ):
+        assert await run.main() == 1
+    logger.critical.assert_called_once_with("Motor interrompido por erro inesperado (%s).", "RuntimeError")
+    orch.stop.assert_awaited_once()
+
+
 def test_load_engine_config_reads_settings():
     payload = json.dumps(_MIN_CONFIG)
     with (
@@ -146,3 +160,77 @@ def test_create_authenticated_auth_returns_manager_when_pat_valid():
     auth.get_pat.return_value = "pat_token"
     with patch("src.application.services.orchestrator.engine_session.AuthManager", return_value=auth):
         assert create_authenticated_auth(_MIN_CONFIG, MagicMock()) is auth
+
+
+def test_engine_instance_lock_rejects_second_instance_and_allows_restart(tmp_path):
+    """Impede dois motores simultâneos e libera a trava ao sair."""
+    lock = tmp_path / "engine.lock"
+    with (
+        run.engine_instance_lock(lock),
+        pytest.raises(RuntimeError, match="trava do motor"),
+        run.engine_instance_lock(lock),
+    ):
+        pytest.fail("Segunda instância adquiriu a trava")
+    with run.engine_instance_lock(lock):
+        assert lock.is_file()
+
+
+def test_load_engine_config_rejects_inversion_outside_demo():
+    """Impede a inicialização com inversão num modo diferente de demo."""
+    payload = json.dumps({"trading": {"mode": "live"}, "laya": {"invert_direction_demo": True}})
+    with (
+        patch("src.application.services.orchestrator.engine_session.os.chdir"),
+        patch(
+            "src.application.services.orchestrator.engine_session.repo_path",
+            return_value=MagicMock(open=mock_open(read_data=payload)),
+        ),
+        pytest.raises(ValueError, match="trading.mode=demo"),
+    ):
+        load_engine_config()
+
+
+@pytest.mark.parametrize(
+    ("mode", "margin", "global_invert", "error"),
+    [("live", 0.2, False, "trading.mode=demo"), ("demo", -1, False, "valor finito"), ("demo", 0.2, True, "apenas uma")],
+)
+def test_load_engine_config_guards_minority_experiment(mode, margin, global_invert, error):
+    """Impede margem inválida, operação real e composição com inversão global."""
+    payload = json.dumps(
+        {"trading": {"mode": mode}, "laya": {"minority_margin_demo_pp": margin, "invert_direction_demo": global_invert}}
+    )
+    with (
+        patch("src.application.services.orchestrator.engine_session.os.chdir"),
+        patch(
+            "src.application.services.orchestrator.engine_session.repo_path",
+            return_value=MagicMock(open=mock_open(read_data=payload)),
+        ),
+        pytest.raises(ValueError, match=error),
+    ):
+        load_engine_config()
+
+
+@pytest.mark.parametrize(
+    ("mode", "bollinger", "global_invert", "error"),
+    [
+        ("live", 0.8612, False, "trading.mode=demo"),
+        ("demo", "inf", False, "número finito"),
+        ("demo", 0.8612, True, "apenas uma"),
+    ],
+)
+def test_load_engine_config_guards_bollinger_experiment(mode, bollinger, global_invert, error):
+    """Impede limiar inválido, modo real e combinação com outro experimento."""
+    payload = json.dumps(
+        {
+            "trading": {"mode": mode},
+            "laya": {"invert_direction_demo": global_invert, "minority_bollinger_demo_max": bollinger},
+        }
+    )
+    with (
+        patch("src.application.services.orchestrator.engine_session.os.chdir"),
+        patch(
+            "src.application.services.orchestrator.engine_session.repo_path",
+            return_value=MagicMock(open=mock_open(read_data=payload)),
+        ),
+        pytest.raises(ValueError, match=error),
+    ):
+        load_engine_config()

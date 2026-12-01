@@ -135,14 +135,20 @@ async def test_tail_settlement_queue_orders_and_post_cycle():
     # orchestrator_settlement_queue.enqueue_contract_settlement
     orch_q = SimpleNamespace(_settlement_queue=asyncio.Queue())
     await osq.enqueue_contract_settlement(orch_q, {"proposal_open_contract": {"status": "OPEN"}})
-    await osq.enqueue_contract_settlement(orch_q, {"proposal_open_contract": {"status": "WON"}})
+    await osq.enqueue_contract_settlement(orch_q, {"proposal_open_contract": {"status": "WON", "profit": 1.0}})
     orch_q._settled_contract_ids = {1}
-    await osq.enqueue_contract_settlement(orch_q, {"proposal_open_contract": {"contract_id": 1, "status": "WON"}})
+    await osq.enqueue_contract_settlement(
+        orch_q, {"proposal_open_contract": {"contract_id": 1, "status": "WON", "profit": 1.0}}
+    )
     orch_q._settlement_queued_ids = {2}
-    await osq.enqueue_contract_settlement(orch_q, {"proposal_open_contract": {"contract_id": 2, "status": "WON"}})
+    await osq.enqueue_contract_settlement(
+        orch_q, {"proposal_open_contract": {"contract_id": 2, "status": "WON", "profit": 1.0}}
+    )
     orch_q._settlement_queue = SimpleNamespace(put=AsyncMock(side_effect=RuntimeError("q full")))
     with pytest.raises(RuntimeError, match="q full"):
-        await osq.enqueue_contract_settlement(orch_q, {"proposal_open_contract": {"contract_id": 3, "status": "WON"}})
+        await osq.enqueue_contract_settlement(
+            orch_q, {"proposal_open_contract": {"contract_id": 3, "status": "WON", "profit": 1.0}}
+        )
 
     # execution_manager._run_settlement_watch & execution_orders empty attempts & retriable raise
     mgr = ExecutionManager(
@@ -552,7 +558,9 @@ async def test_tail_final_40_lines_for_100_percent():
     with (
         patch(
             "src.application.services.orchestrator.settlement_backfill.fetch_open_contract",
-            AsyncMock(side_effect=[{"contract_id": 11, "status": "WON", "is_settled": 1}, RuntimeError("api")]),
+            AsyncMock(
+                side_effect=[{"contract_id": 11, "status": "WON", "profit": 1, "is_settled": 1}, RuntimeError("api")]
+            ),
         ),
         patch(
             "src.application.services.orchestrator.settlement_logic.process_late_settlement_from_payload", AsyncMock()
@@ -568,8 +576,8 @@ async def test_tail_final_40_lines_for_100_percent():
             AsyncMock(return_value=None),
         ),
         patch(
-            "src.application.services.orchestrator.settlement_queue_ops.fetch_profit_table",
-            AsyncMock(return_value=[{"contract_id": 12}]),
+            "src.application.services.orchestrator.settlement_backfill.backfill_contract_from_profit_table",
+            AsyncMock(return_value=True),
         ),
         patch(
             "src.application.services.orchestrator.settlement_backfill.settlement_payload_from_profit_row",
@@ -583,7 +591,7 @@ async def test_tail_final_40_lines_for_100_percent():
     with (
         patch(
             "src.application.services.orchestrator.settlement_reconciliation.fetch_profit_table",
-            AsyncMock(return_value=[{"contract_id": 12}]),
+            AsyncMock(return_value=[{"contract_id": 12, "profit": 1.0}]),
         ),
         patch(
             "src.application.services.orchestrator.settlement_reconciliation.settlement_payload_from_profit_row",
@@ -641,6 +649,7 @@ async def test_tail_final_40_lines_for_100_percent():
             AsyncMock(return_value=SimpleNamespace(stake=0.0, edge=-0.10)),
         ),
         patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
+        patch.object(tce, "time", SimpleNamespace(time=lambda: 901.0, monotonic=lambda: 0.0)),
     ):
         o_tce.business_instrumentor = MagicMock()
         assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
@@ -671,8 +680,13 @@ async def test_tail_final_40_lines_for_100_percent():
             AsyncMock(return_value=SimpleNamespace(stake=10.0)),
         ),
         patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
+        patch.object(tce, "time", SimpleNamespace(time=lambda: 901.0, monotonic=lambda: 0.0)),
+        patch.object(tce, "m5_boundary_epoch", return_value=900),
     ):
         assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
+        with patch.object(tce, "m5_boundary_epoch", return_value=1200):
+            assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
+        o_tce.executor.execute_laya_order.assert_awaited_once()
     with (
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.compute_indicators",
@@ -698,6 +712,8 @@ async def test_tail_final_40_lines_for_100_percent():
             return_value=True,
         ),
         patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
+        patch.object(tce, "time", SimpleNamespace(time=lambda: 901.0, monotonic=lambda: 0.0)),
+        patch.object(tce, "m5_boundary_epoch", return_value=900),
     ):
         assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
 

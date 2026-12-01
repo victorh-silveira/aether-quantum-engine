@@ -110,7 +110,7 @@ class DerivPatSession:
         for attempt in range(attempts):
             try:
                 body = read_http_response(req, float(self.timeout_seconds)).decode("utf-8")
-                self._log_step("health", "GET", path, 200, body)
+                self._log_step("health", "GET", path, 200, "resposta recebida")
                 return body
             except urllib.error.HTTPError as exc:
                 last_exc = exc
@@ -165,7 +165,7 @@ class DerivPatSession:
             "POST",
             f"/trading/v1/options/accounts/{account.account_id}/otp",
             200,
-            json.dumps({"url": ws_url}),
+            "OTP emitido",
         )
         if persist_binding:
             save_binding(REPO_ROOT, self.pat, app_id)
@@ -185,7 +185,7 @@ class DerivPatSession:
         await ws.connect()
         try:
             payload = await ws.send({"time": 1, "req_id": 99})
-            self._log_step("ws_time", "WS", "time", 200, json.dumps(payload)[:500])
+            self._log_step("ws_time", "WS", "time", 200, "resposta recebida")
             return payload
         finally:
             await ws.close()

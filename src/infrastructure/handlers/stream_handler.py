@@ -84,7 +84,7 @@ class StreamHandler:
     ) -> int:
         """Busca historico paginado para um simbolo e retorna quantidade armazenada."""
         cfg = fetch_cfg or parse_history_fetch_config(self.config)
-        existing = store.get(symbol, [])
+        existing = [] if self.config.get("_refresh_deriv_history") else store.get(symbol, [])
         merged = await fetch_paginated_candle_history(
             self.ws,
             symbol=symbol,
@@ -165,6 +165,8 @@ class StreamHandler:
             candle,
             limit=int(self.history_limit),
         )
+        if result.event == "stale":
+            return
         if result.event == "update":
             self.tick_buffer.on_bar_update(symbol, candle.epoch)
             return
@@ -188,6 +190,8 @@ class StreamHandler:
             candle,
             limit=max(512, int(self.history_limit // 16)),
         )
+        if result.event == "stale":
+            return
         if result.closed_epoch is not None:
             await persist_closed_bar(
                 self,

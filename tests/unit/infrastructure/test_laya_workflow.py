@@ -54,6 +54,8 @@ def test_causal_states_temporal_purge_ties_and_gaps():
         assert all(row["target_end"] < stats["edges"][index + 1] for row in rows)
         state = json.loads(rows[0]["state"])
         assert max(bar["epoch"] + 300 for bar in state["recent_candles"]) <= rows[0]["observation_epoch"]
+        assert state["target_start"] == rows[0]["observation_epoch"]
+        assert state["target_end"] == rows[0]["target_end"]
     changed = bars.copy()
     changed[-1] = replace(changed[-1], close=100)
     altered, _ = dataset.build_splits(changed, {}, start, cutoff)
@@ -67,7 +69,13 @@ def test_causal_states_temporal_purge_ties_and_gaps():
 
 
 def test_manifest_tampering(prepared):
-    assert artifacts.verify_dataset(prepared)["counts"]["train"] > 0
+    manifest = artifacts.verify_dataset(prepared)
+    assert manifest["counts"]["train"] > 0
+    manifest_path = prepared / "manifest.json"
+    artifacts.write_json(manifest_path, {**manifest, "context_version": manifest["context_version"] - 1})
+    with pytest.raises(ValueError, match="contexto Laya incompativel"):
+        artifacts.verify_dataset(prepared)
+    artifacts.write_json(manifest_path, manifest)
     (prepared / "train.jsonl").write_text("changed")
     with pytest.raises(ValueError, match="alterado"):
         artifacts.verify_dataset(prepared)
@@ -184,6 +192,11 @@ def test_test_partition_consumed_once_and_promotion_rechecks_integrity(prepared,
     assert report["approved"] and report["realized_profit_claim"] is False
     with pytest.raises(FileExistsError):
         evaluation.evaluate(prepared, run, loader=lambda path: path)
+    report_path = run / "evaluation.json"
+    artifacts.write_json(report_path, {**report, "context_version": report["context_version"] - 1})
+    with pytest.raises(ValueError, match="contexto Laya incompativel"):
+        evaluation.promote(prepared, run)
+    artifacts.write_json(report_path, report)
     assert evaluation.promote(prepared, run)["approved_checkpoint"] == str(candidate.resolve())
     assert resolve_approved_checkpoint("base", str(candidate))[1] == identity
     (candidate / "model.safetensors").write_bytes(b"modified")

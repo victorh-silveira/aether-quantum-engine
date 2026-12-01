@@ -75,7 +75,9 @@ async def resolve_order_proposal(
         raise RuntimeError(f"Erro na proposta: {err.get('message', 'Erro')} (code={err.get('code', 'unknown')})")
     proposal = prop_resp.get("proposal") or {}
     prop_id = str(proposal.get("id") or "")
-    ask_price = float(proposal.get("ask_price") or stake)
+    if not prop_id or proposal.get("ask_price") is None:
+        raise RuntimeError("Erro na proposta: id ausente ou preco invalido")
+    ask_price = float(proposal["ask_price"])
     raw_payout = proposal.get("payout")
     payout_val = float(raw_payout) if raw_payout is not None else None
     logging.getLogger("AETH").debug(

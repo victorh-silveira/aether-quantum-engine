@@ -35,6 +35,7 @@ from src.application.services.orchestrator.settlement_outcome import (
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.trade import Contract, TradeDirection, TradeStatus
 from src.domain.risk.risk_manager import RiskManager
+from src.infrastructure.api.deriv_protocol import DerivRateLimitError
 from src.infrastructure.state.state_manager import StateManager
 from src.infrastructure.state.trading_state import TradingState
 
@@ -132,25 +133,9 @@ async def test_execution_orders_ws_rest_and_retry_paths():
     ):
         await place_order(mgr, "R_10", TradeDirection.PUT, 10.0)
 
-    # REST transport path + rest balance refresh error
     orch.trading_transport = "rest"
     orch.trade_handler.buy_with_parameters = AsyncMock(return_value=contract)
-    orch.auth.rest_client.return_value = SimpleNamespace(
-        list_accounts=AsyncMock(return_value=[SimpleNamespace(account_id="VRTC1", balance=990.0)])
-    )
-    with patch(
-        "src.application.services.orchestrator.execution_orders.schedule_rest_contract_settlement"
-    ) as sched_rest:
-        res_rest = await place_order(mgr, "R_10", TradeDirection.CALL, 10.0)
-    assert res_rest is contract
-    sched_rest.assert_called_once()
-
-    orch.auth.rest_client.side_effect = RuntimeError("rest down")
-    with patch(
-        "src.application.services.orchestrator.execution_orders.schedule_rest_contract_settlement"
-    ) as sched_rest2:
-        await place_order(mgr, "R_10", TradeDirection.CALL, 10.0)
-    sched_rest2.assert_called_once()
+    assert await place_order(mgr, "R_10", TradeDirection.CALL, 10.0) is contract
 
 
 @pytest.mark.asyncio
@@ -164,7 +149,9 @@ async def test_execution_settlement_and_outcome_branches():
     await _settlement_poll_delay(0.0)
     assert _settlement_grace_period(mgr, {}, 0.0) >= 0.0
     assert _settlement_timed_out(mgr, 0.0, 1) is True
-    assert orch.risk_manager.active_contract_ids == []
+    assert orch.risk_manager.active_contract_ids == [303]
+    assert 303 in orch.state.active_contracts
+    orch.risk_manager.active_contract_ids.clear()
 
     orch.risk_manager.register_open_contract(999, "R_10", 10.0)
     assert _prune_orphan_settlement_ids(mgr) is True
@@ -203,6 +190,13 @@ async def test_execution_settlement_and_outcome_branches():
     ):
         assert await reconcile_contracts(mgr) is False
     orch.ws.is_running = True
+
+    with patch(
+        "src.application.services.orchestrator.execution_settlement.reconcile_single_contract",
+        AsyncMock(side_effect=DerivRateLimitError("limite local")),
+    ):
+        assert await reconcile_contracts(mgr) is False
+        assert orch.ws.is_running is True
     with patch(
         "src.application.services.orchestrator.execution_settlement.reconcile_single_contract",
         AsyncMock(side_effect=ValueError("v")),

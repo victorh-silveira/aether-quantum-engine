@@ -17,6 +17,7 @@ from src.presentation.terminal.logger import (
 )
 from src.presentation.terminal.logging_config import resolve_logging_config
 from src.presentation.terminal.settle_log import extract_settle_channel, log_settle, settle_line
+from src.shared.log_levels import LEVEL_FILES, TRACE
 
 
 def test_aether_formatter_maps_levels_and_blank_messages():
@@ -24,7 +25,7 @@ def test_aether_formatter_maps_levels_and_blank_messages():
     record = logging.LogRecord("AETH", logging.CRITICAL, "", 0, "critico", (), None)
     assert "CRIT" in formatter.format(record)
     record.levelname = "UNKNOWN"
-    assert formatter.format(record).startswith("UNKN")
+    assert formatter.format(record).startswith("UNKNOWN")
     blank = logging.LogRecord("AETH", logging.INFO, "", 0, "   ", (), None)
     assert formatter.format(blank) == ""
 
@@ -80,6 +81,24 @@ def test_setup_logger_attaches_file_handler_when_log_file_given(tmp_path):
     assert "persistir" in buf.getvalue()
     texto = log_path.read_text(encoding="utf-8")
     assert "persistir" in texto
+
+
+def test_severity_files_are_exclusive_and_trace_stays_off_terminal(tmp_path):
+    buf = io.StringIO()
+    name = f"AETH_utest_{uuid.uuid4().hex}"
+    log_path = tmp_path / "engine.log"
+    with patch("src.presentation.terminal.logger.sys.stdout", buf):
+        log = setup_logger(name, log_file=str(log_path), file_level=TRACE)
+        for severity, suffix in LEVEL_FILES.items():
+            log.log(severity, "evento-%s", suffix)
+        for severity, suffix in LEVEL_FILES.items():
+            content = log_path.with_name(f"engine.{suffix}.log").read_text(encoding="utf-8")
+            assert f"evento-{suffix}" in content
+            assert content.count("evento-") == 1
+            assert (f"evento-{suffix}" in buf.getvalue()) == (severity >= logging.INFO)
+        assert log_path.read_text(encoding="utf-8").count("evento-") == len(LEVEL_FILES)
+        setup_logger(name)
+    assert resolve_logging_config({"logging": {"file_level": "TRACE"}})["file_level"] == TRACE
 
 
 def test_setup_logger_keeps_real_blank_line_for_empty_message():

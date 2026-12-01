@@ -10,6 +10,7 @@ from typing import Any
 from src.application.ports.outbound import LayaDecisionPort
 from src.application.services.auth_manager import AuthManager
 from src.application.services.orchestrator.config_symbols import normalize_symbols_and_anchor
+from src.application.services.orchestrator.engine_supervisor import spawn_background
 from src.application.services.orchestrator.execution_manager import ExecutionManager
 from src.application.services.orchestrator.graceful_shutdown import close_infrastructure_connections
 from src.application.services.orchestrator.orchestrator_persistence import persist_full_state_unlocked, save_full_state
@@ -60,10 +61,12 @@ class Orchestrator:
         self.auth = auth if isinstance(auth, AuthManager) else AuthManager(mode=mode, config=config)
         timeout = int(config["api_config"]["request_timeout_seconds"])
         self.ws = WebSocketManager("", request_timeout=timeout)
+        self.market_ws = WebSocketManager("", request_timeout=timeout)
+        self.market_ws._request_history = self.ws._request_history
         self.anchor, self.symbols = normalize_symbols_and_anchor(config)
         data_cfg = dict(config.get("data_handler") or {})
         self.stream = StreamHandler(
-            self.ws,
+            self.market_ws,
             self.symbols,
             data_cfg,
             market_writer=self.market_writer,
@@ -80,7 +83,7 @@ class Orchestrator:
             self.laya = LayaDecisionAdapter(
                 model_id=str(laya_cfg.get("model_id", "convaiinnovations/laya")),
                 device=str(laya_cfg.get("device", "auto")),
-                context_candles=int(laya_cfg.get("context_candles", 12)),
+                context_candles=int(laya_cfg.get("context_candles", 6)),
                 approved_checkpoint=str(laya_cfg.get("approved_checkpoint", "")),
             )
         self.trading_transport = "ws"
@@ -129,6 +132,7 @@ class Orchestrator:
             MetricsServer(
                 self.quant_collector,
                 instrumentor=self.business_metrics,
+                deriv_sockets={"market": self.market_ws, "broker": self.ws},
                 host=str(telemetry_cfg.get("host", "127.0.0.1")),
                 port=int(telemetry_cfg.get("port", 9100)),
             )
@@ -184,17 +188,19 @@ class Orchestrator:
     async def _tick_idle_cycle_watchdog(self) -> None:
         """Verifica ociosidade prolongada entre ciclos M5."""
         now = time.time()
+        last_attempt = self._last_cluster_cycle_end or vars(self).setdefault("_cycle_watch_started_at", now)
         idle_s = float((self.config.get("orchestrator") or {}).get("idle_cycle_watchdog_seconds", 1200))
-        if (
-            self._last_cluster_cycle_end > 0
-            and (now - self._last_cluster_cycle_end) >= idle_s
-            and (now - self._last_idle_watchdog_attempt) >= 60.0
-        ):
+        if (now - last_attempt) >= idle_s and (now - self._last_idle_watchdog_attempt) >= 60.0:
             self._last_idle_watchdog_attempt = now
-            self.logger.warning(
-                "WATCHDOG: ciclo ocioso ha %.2fs; verificando ciclo", now - self._last_cluster_cycle_end
-            )
-            await self._run_trading_cycle_if_ready()
+            reason = vars(self).get("_cycle_block_reason") or "sem_avaliacao"
+            repeated = vars(self).get("_idle_block_reason") == reason
+            self._idle_block_reason = reason
+            log = self.logger.debug if repeated else self.logger.warning
+            log("WATCHDOG: ciclo ocioso ha %.2fs | motivo=%s", now - last_attempt, reason)
+            if reason == "reconciliacao_pendente" and self.ws.is_running:
+                self.trade_handler.schedule_profit_table_audit(self, reason="ciclo_ocioso")
+            elif reason in {"historico_m5_incompleto", "vela_m5_ausente"}:
+                spawn_background(self, self.stream.reconnect_stream(self), name="idle-m5-resync")
 
     async def _tick_interval_cycle_if_due(self) -> None:
         """Reavalia entrada continua por cadencia de vela fechada."""

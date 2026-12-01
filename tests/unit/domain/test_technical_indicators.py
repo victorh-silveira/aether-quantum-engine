@@ -48,6 +48,11 @@ def test_compute_indicators_full_snapshot():
     assert snap.adx_14 > 0.0
     assert snap.atr_14 > 0.0
     assert 0.0 <= snap.hurst_14 <= 1.0
+    assert snap.hurst_14 == pytest.approx(compute_indicators(candles[-14:]).hurst_14)
+    _, plus_di, minus_di, di_diff = _wilder_adx(candles, 20)
+    assert plus_di > 0 and minus_di == 0
+    assert compute_indicators(_make_candles(80, step=-1.5)).minus_di_20 > 0
+    assert (snap.plus_di_20, snap.minus_di_20, snap.di_diff_20) == (plus_di, minus_di, di_diff)
     assert "session_zscore" in as_dict
     assert as_dict["candle_dir"] in (-1.0, 0.0, 1.0)
 

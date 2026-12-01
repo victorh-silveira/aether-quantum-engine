@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from src.application.services.infra_timing_config import resolve_orchestrator_timing_config
 from src.application.services.orchestrator.orchestrator_state_restore import restore_orchestrator_state
 from src.application.services.orchestrator.session_target_bootstrap import bootstrap_active_session_targets
+from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
 from src.infrastructure.api.deriv_rest_client import DerivRestError, select_account
 from src.infrastructure.factories.infra_factory import validate_infra_services
 
@@ -48,7 +49,7 @@ def ws_connect_options(orch: Orchestrator) -> dict[str, float | int]:
 async def _broker_pat_websocket_handshake(orch: Orchestrator) -> DerivTradingSession:
     """Abre sessao PAT/OTP e conecta o WebSocketManager da corretora."""
     session = await orch.auth.open_trading_session()
-    if orch.auth.mode == "demo" and session.balance <= 0.0:
+    if getattr(orch, "_is_initial_boot", True) and orch.auth.mode == "demo" and session.balance <= 0.0:
         orch.logger.warning("AUTH: Saldo da conta demo e 0.0. Tentando resetar saldo...")
         try:
             client = orch.auth.rest_client()
@@ -66,6 +67,8 @@ async def _broker_pat_websocket_handshake(orch: Orchestrator) -> DerivTradingSes
     async def _fresh_otp_uri() -> str:
         """Emite OTP novo quando o failover troca de IP Cloudflare."""
         refreshed = await orch.auth.open_trading_session()
+        if str(refreshed.account_id) != str(session.account_id):
+            raise ConnectionError("AUTH: identidade da conta alterada na renovacao de OTP")
         holder["session"] = refreshed
         return refreshed.ws_url
 
@@ -102,7 +105,7 @@ async def open_public_market_handshake(orch: Orchestrator) -> None:
     opts = ws_connect_options(orch)
     try:
         await asyncio.wait_for(
-            orch.ws.connect(url, **opts),
+            vars(orch).get("market_ws", orch.ws).connect(url, **opts),
             timeout=float(
                 resolve_orchestrator_timing_config((orch.config or {}).get("orchestrator"))[
                     "broker_handshake_timeout_seconds"
@@ -117,7 +120,7 @@ async def open_public_market_handshake(orch: Orchestrator) -> None:
 async def subscribe_account_transactions(orch: Orchestrator) -> None:
     """Inscreve no stream de transacoes da conta para liquidacao."""
     try:
-        await orch.ws.send(
+        response = await orch.ws.send(
             {"transaction": 1, "subscribe": 1},
             timeout=float(
                 resolve_orchestrator_timing_config((orch.config or {}).get("orchestrator"))["ws_connect"][
@@ -125,6 +128,8 @@ async def subscribe_account_transactions(orch: Orchestrator) -> None:
                 ]
             ),
         )
+        if isinstance(response, dict) and response.get("error"):
+            raise ConnectionError("Deriv rejeitou a inscricao de transacoes")
         orch.ws.subscribe("transaction", orch._on_transaction)
     except Exception as e:
         orch.logger.warning("SETTLE.settle_subscribe: subscribe transaction falhou: %s", e)
@@ -185,17 +190,25 @@ async def _try_optional_otp_trading_ws(orch: Orchestrator) -> bool:
 
 
 async def setup_trading_session(orch: Orchestrator) -> bool:
-    """Conecta market data publico; OTP se disponivel, senao REST bulk-purchase."""
+    """Conecta mercado publico e estabelece uma sessao autenticada para ordens."""
     try:
         await validate_infra_services(orch.infra, orch.config)
         await restore_orchestrator_state(orch)
+        market = vars(orch).get("market_ws", orch.ws)
+        if market is not orch.ws:
+            await open_public_market_handshake(orch)
         if orch.ws.ws:
             await orch.ws.close()
         account_id, balance = await _resolve_rest_account_balance(orch)
         orch.deriv_account_id = account_id
         orch.trade_handler.deriv_account_id = account_id
-        orch.state.balance = balance
-        otp_ok = await _try_optional_otp_trading_ws(orch)
+        if not orch.state.active_contracts:
+            orch.state.balance = balance
+        if market is not orch.ws:
+            await reconnect_broker(orch)
+            otp_ok = True
+        else:
+            otp_ok = await _try_optional_otp_trading_ws(orch)
         if not otp_ok:
             if orch.ws.ws:
                 await orch.ws.close()
@@ -225,7 +238,7 @@ async def start_orchestrator_streams(orch: Orchestrator) -> bool:
         for attempt in range(1, retries + 1):
             orch.logger.debug("STRM: sincronizando velas...")
             try:
-                bars = int((orch.config.get("data_handler") or {}).get("history_bars", 120))
+                bars = int((orch.config.get("data_handler") or {}).get("history_bars", 121))
                 orch.stream.config["_startup_fetch_count"] = bars
                 reconnect_quiet = bool(getattr(orch, "_streams_ever_started", False))
                 boot_log = orch.logger.debug if reconnect_quiet else orch.logger.info
@@ -241,7 +254,11 @@ async def start_orchestrator_streams(orch: Orchestrator) -> bool:
                     raise e
                 orch.logger.debug("STRM: reconexao durante startup (%s/%s): %s", attempt, retries, e)
                 await asyncio.sleep(delay)
-                if not orch.ws.is_running:
+                market = vars(orch).get("market_ws", orch.ws)
+                if market is not orch.ws:
+                    if not market.is_running:
+                        await open_public_market_handshake(orch)
+                elif not orch.ws.is_running:
                     if str(getattr(orch, "trading_transport", "ws")).lower() == "rest":
                         await open_public_market_handshake(orch)
                     else:
@@ -251,3 +268,29 @@ async def start_orchestrator_streams(orch: Orchestrator) -> bool:
         detalhe = str(e).strip() or repr(e)
         orch.logger.error("STRM: Falha [%s]: %s", type(e).__name__, detalhe, exc_info=True)
         return False
+
+
+async def reconnect_broker(orch: Orchestrator) -> None:
+    """Restaura a sessao e as subscricoes da conta mantendo o socket publico."""
+    if orch.ws.ws:
+        await orch.ws.close()
+    session = await open_broker_handshake(orch)
+    if orch.deriv_account_id and str(session.account_id) != orch.deriv_account_id:
+        await orch.ws.close()
+        raise ConnectionError("AUTH: identidade da conta alterada durante handshake")
+    orch.deriv_account_id = str(session.account_id)
+    orch.trade_handler.deriv_account_id = orch.deriv_account_id
+    if getattr(orch, "_is_initial_boot", True) and not orch.state.active_contracts:
+        orch.state.balance = float(session.balance)
+    orch.trading_transport = orch.trade_handler.trading_transport = "ws"
+    orch.ws.subscribe("proposal_open_contract", orch._on_contract_update)
+    await subscribe_account_transactions(orch)
+    for contract_id in tuple(orch.state.active_contracts):
+        try:
+            await subscribe_open_contract(orch.ws, int(contract_id), timeout=10.0)
+        except Exception as exc:
+            orch.logger.warning("SETTLE: falha ao reinscrever contrato %s (%s)", contract_id, type(exc).__name__)
+    if orch.state.active_contracts or getattr(orch, "_reconciliation_pending", False):
+        orch.trade_handler.schedule_profit_table_audit(orch, reason="broker_reconnect")
+    log = orch.logger.debug if getattr(orch, "_streams_ever_started", False) else orch.logger.info
+    log("AUTH: sessao WSS autenticada | conta=%s", orch.deriv_account_id)

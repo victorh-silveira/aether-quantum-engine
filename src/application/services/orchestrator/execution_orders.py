@@ -12,9 +12,10 @@ from src.application.services.orchestrator.execution_proposal import (
     proposal_retry_scales,
     proposal_stake_attempts,
 )
+from src.application.services.orchestrator.purchase_intent import PurchaseIntent
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
-from src.application.services.orchestrator.settlement_rest import schedule_rest_contract_settlement
 from src.domain.models.trade import Contract, TradeDirection
+from src.infrastructure.handlers.trade_handler_errors import PurchaseOutcomeUnknownError, StaleProposalSessionError
 from src.infrastructure.telemetry.otel_tracer import trace_span
 
 
@@ -54,6 +55,15 @@ async def place_order(
             "config": risk_cfg,
             "on_balance": lambda bal: setattr(executor.orch.state, "balance", float(bal)),
         }
+        params["_signal_candle_epoch"] = metrics.get("_order_candle_epoch")
+        skip_policy = executor.orch.config.get("laya", {}).get("skip_policy", {})
+        max_delay = float(skip_policy.get("max_entry_delay_seconds", 0.0) or 0.0)
+        params["entry_window_seconds"] = max_delay if skip_policy.get("enabled") and max_delay > 0 else 300
+        if "market_ws" in vars(executor.orch):
+            params["entry_window_seconds"] = min(30, params["entry_window_seconds"])
+            params["_purchase_intent"] = PurchaseIntent(
+                executor.orch, symbol, params["_signal_candle_epoch"], direction.name
+            )
         params["_indicator_model_version"] = metrics.get("laya_model_version", "convaiinnovations/laya")
     attempts = proposal_stake_attempts(float(stake), stake_min, proposal_retry_scales(exec_cfg))
     if not attempts:
@@ -63,11 +73,15 @@ async def place_order(
     with trace_span("trade.place_order", attributes={"symbol": str(symbol), "direction": direction.name}):
         for attempt_stake in attempts:
             try:
-                contract = await executor.orch.trade_handler.buy_with_parameters(
-                    symbol, direction, attempt_stake, params=params
-                )
+                buy = executor.orch.trade_handler.buy_with_parameters
+                try:
+                    contract = await buy(symbol, direction, attempt_stake, params=params)
+                except StaleProposalSessionError:
+                    contract = await buy(symbol, direction, attempt_stake, params=params)
                 stake = float(attempt_stake)
                 break
+            except PurchaseOutcomeUnknownError:
+                raise
             except RuntimeError as exc:
                 last_error = exc
                 if handle_broker_maintenance_error(executor.orch, exc):
@@ -104,26 +118,12 @@ async def place_order(
             inst.runtime.record_quote_payout(str(symbol), float(contract.buy_price), float(contract.payout))
     executor.orch.risk_manager.contract_to_symbol[contract.contract_id] = symbol
     req_timeout = float(exec_cfg.get("settlement_request_timeout_seconds", 30.0))
-    if str(getattr(executor.orch, "trading_transport", "ws")).lower() == "rest":
-        base_bal = float(getattr(executor.orch.state, "balance", 0.0) or 0.0)
-        balance_after = base_bal - float(contract.buy_price)
-        try:
-            client = executor.orch.auth.rest_client()
-            accounts = await client.list_accounts()
-            account_id = str(getattr(executor.orch, "deriv_account_id", "") or "")
-            for acc in accounts:
-                if not account_id or str(acc.account_id) == account_id:
-                    fetched = float(acc.balance)
-                    balance_after = fetched if fetched < base_bal else balance_after
-                    executor.orch.state.balance = balance_after
-                    break
-        except Exception as exc:
-            logger.warning("[%s] SETTLE_REST: refresh saldo pos-compra falhou: %s", cid, exc)
-        schedule_rest_contract_settlement(executor.orch, contract, balance_after_buy=balance_after)
-    else:
+    if str(getattr(executor.orch, "trading_transport", "ws")).lower() != "rest":
         asyncio.create_task(
             _subscribe_open_contract_background(
                 executor.orch.ws, int(contract.contract_id), timeout=req_timeout, cid=cid
             )
         )
+    if "_purchase_intent" in params:
+        executor.orch._confirmed_purchase_intent = params["_purchase_intent"]
     return contract

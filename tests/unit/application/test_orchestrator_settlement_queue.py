@@ -145,6 +145,19 @@ async def test_settlement_orphan_cleaner_skips_when_ws_missing(orch_ready):
 
 
 @pytest.mark.asyncio
+async def test_orphan_cleaner_defers_portfolio_while_tracked_contract_is_open(orch_ready, monkeypatch):
+    orch = orch_ready
+    orch.ws.is_running = True
+    orch.state.active_contracts = {42: SimpleNamespace(expiry_time=100)}
+    orch.risk_manager.active_contract_ids = [42]
+    module = "src.application.services.orchestrator.orchestrator_settlement_queue"
+    monkeypatch.setattr(f"{module}.time.time", lambda: 99)
+    with patch(f"{module}.fetch_portfolio", AsyncMock()) as portfolio:
+        assert await SettlementOrphanCleaner(orch).reconcile_stale_contracts() == 0
+    portfolio.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_settlement_orphan_cleaner_skips_when_ws_down(orch_ready):
     orch = orch_ready
     orch.ws.is_running = False
@@ -223,7 +236,7 @@ async def test_enqueue_contract_settlement_uses_queue(orch_ready):
             ),
         ):
             await enqueue_contract_settlement(
-                orch, {"proposal_open_contract": {"contract_id": 1, "is_settled": 1, "status": "won"}}
+                orch, {"proposal_open_contract": {"contract_id": 1, "is_settled": 1, "status": "won", "profit": 1}}
             )
             await asyncio.wait_for(orch._settlement_queue.join(), timeout=1.0)
         settle_mock.assert_awaited_once()
@@ -240,7 +253,7 @@ async def test_enqueue_contract_settlement_fallback_without_worker(orch_ready):
         new_callable=AsyncMock,
     ) as settle_mock:
         await enqueue_contract_settlement(
-            orch, {"proposal_open_contract": {"contract_id": 2, "is_settled": 1, "status": "won"}}
+            orch, {"proposal_open_contract": {"contract_id": 2, "is_settled": 1, "status": "won", "profit": 1}}
         )
     settle_mock.assert_awaited_once()
 

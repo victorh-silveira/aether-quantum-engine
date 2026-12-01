@@ -11,6 +11,7 @@ import polars as pl
 from src.application.services.orchestrator.ws_bootstrap import resolve_public_ws_url
 from src.domain.indicators.technical_indicators import compute_indicators
 from src.domain.models.market_data import Candle
+from src.infrastructure.inference.laya_checkpoint import LAYA_CONTEXT_VERSION
 from src.infrastructure.inference.laya_context import serialize_laya_state
 from src.infrastructure.inference.laya_decision_adapter import (
     _LAYA_QUESTIONS,
@@ -94,6 +95,7 @@ def build_splits(
     edges = [start, *[start + int(span * frac // 300) * 300 for frac in (0.5, 0.6, 0.7, 0.8)], cutoff]
     names = ("train", "val_train", "calibration", "selection", "test")
     splits = {name: [] for name in names}
+    context_candles = int(config.get("laya", {}).get("context_candles", 6))
     stats = {"ties": 0, "purged": 0, "gaps": 0}
     for index in range(119, len(bars) - 1):
         current, future = bars[index : index + 2]
@@ -111,7 +113,7 @@ def build_splits(
         if current.close == future.close:
             stats["ties"] += 1
             continue
-        state = build_laya_state(symbol, window, compute_indicators(window).to_dict(), config)
+        state = build_laya_state(symbol, window, compute_indicators(window).to_dict(), config, context_candles)
         splits[names[part]].append(
             {
                 "state": serialize_laya_state(state),
@@ -152,7 +154,7 @@ async def prepare(directory: Path, config: dict, cutoff: int, days: int = 90, *,
     files = ["candles.parquet", "questions.json", "settings.json", *[f"{name}.jsonl" for name in splits]]
     manifest = {
         "schema": 1,
-        "context_version": 1,
+        "context_version": LAYA_CONTEXT_VERSION,
         "symbol": symbol,
         "period": 300,
         "cutoff": cutoff,

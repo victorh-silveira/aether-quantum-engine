@@ -32,6 +32,7 @@ async def test_final_quote_recalculates_amount_and_emits_audit(caplog):
     "balance,proposal,match",
     [
         (0, ("p", 10, 18, {}), "saldo atual"),
+        ("NaN", ("p", 10, 18, {}), "saldo atual"),
         (1000, ("", 10, 18, {}), "payout ou ID"),
         (1000, ("p", 10, None, {}), "payout ou ID"),
         (1000, ("p", 20, 36, {}), "instavel"),
@@ -74,6 +75,29 @@ async def test_kelly_selective_without_edge_never_buys():
         await resize_laya_proposal(
             handler, "R_10", TradeDirection.CALL, 10, params, {}, 10, AsyncMock(return_value=("p", 10, 18, {}))
         )
+
+
+@pytest.mark.asyncio
+async def test_kelly_selective_converges_despite_payout_cent_rounding():
+    handler = SimpleNamespace(ws=SimpleNamespace(send=AsyncMock(return_value={"balance": {"balance": 9431.17}})))
+    params = {
+        "_laya_sizing": {
+            "probability": 0.5988,
+            "pending": 0,
+            "config": {
+                "params": {"min_stake_pct": 0.0, "max_stake_pct": 0.05},
+                "kelly": {"mode": "kelly_selective", "floor_enabled": False, "fraction": 0.05, "max_base_pct": 0.0125},
+                "recovery": {"enabled": False},
+            },
+        }
+    }
+    # Payout liquido de 31,05 para 39,81 deixa a stake calculada a um centavo da cotacao.
+    resolver = AsyncMock(return_value=("p_ok", 39.81, 70.86, {}))
+    result = await resize_laya_proposal(
+        handler, "R_10", TradeDirection.CALL, 39.81, params, {"amount": 39.81}, 10, resolver
+    )
+    assert result[0] == "p_ok"
+    assert resolver.await_count == 1
 
 
 @pytest.mark.asyncio

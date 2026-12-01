@@ -4,6 +4,7 @@ import logging
 import math
 
 from src.domain.risk.kelly_recovery import sizing_from_config
+from src.infrastructure.api.deriv_protocol import DerivProtocolError, DerivRejectedError, parse_balance
 from src.infrastructure.handlers.trade_handler_proposal_quote import contract_profit_rate
 
 
@@ -12,8 +13,11 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
     context = params["_laya_sizing"]
     for _ in range(3):
         response = await handler.ws.send({"balance": 1}, timeout=timeout)
-        balance = float(response.get("balance", {}).get("balance", 0))
-        if not math.isfinite(balance) or balance <= 0 or "error" in response:
+        try:
+            balance = parse_balance(response)
+        except (DerivProtocolError, DerivRejectedError) as exc:
+            raise RuntimeError("LAYA_SIZING saldo atual invalido") from exc
+        if balance <= 0:
             raise RuntimeError("LAYA_SIZING saldo atual invalido")
         if callable(on_balance := context.get("on_balance")):
             on_balance(balance)
@@ -30,13 +34,16 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
         )
         if sizing.stake <= 0.0:
             raise RuntimeError("LAYA_SIZING sem edge positivo (kelly_selective)")
-        if abs(ask - sizing.stake) < 0.005 and abs(stake - sizing.stake) < 0.005:
+        max_pct = float(context.get("config", {}).get("params", {}).get("max_stake_pct", 0.05) or 0.05)
+        cap = math.floor(balance * max_pct * 100 + 1e-9) / 100
+        tol = max(0.05, stake * 0.01)
+        if abs(ask - stake) < 0.005 and ask <= cap + 1e-9 and abs(stake - sizing.stake) <= tol:
             logger = logging.getLogger("AETH")
             logger.info(
                 "KELLY | source=%s | base=$%.2f | stake=$%.2f | f=%.2f | payout=%.2f | edge=%.2f | banca=$%.2f",
                 sizing.source,
                 sizing.base_stake,
-                sizing.stake,
+                ask,
                 sizing.kelly_raw,
                 rate,
                 sizing.edge,

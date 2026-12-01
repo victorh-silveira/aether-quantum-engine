@@ -10,7 +10,7 @@ from typing import Any
 import redis.asyncio as aioredis
 
 from src.application.services.orchestrator.engine_supervisor import shield_critical
-from src.application.services.orchestrator.settlement_helpers import fetch_profit_table, settlement_seen
+from src.application.services.orchestrator.settlement_helpers import settlement_seen
 from src.application.services.settle_log_dedupe import log_settle_info_if_changed, log_settle_warning_if_changed
 from src.presentation.terminal.settle_log import (
     SETTLE_CONFIRM,
@@ -125,15 +125,7 @@ async def push_to_redis_priority_queue(orch: Any, payload: dict) -> None:
 
 async def _confirm_queued_item(orch: Any, client: Any, item_str: str) -> None:
     """Confirma um item da fila Redis via open_contract ou profit_table."""
-    from src.application.services.orchestrator.settlement_backfill import (  # noqa: PLC0415
-        fetch_open_contract,
-        settlement_payload_from_profit_row,
-    )
-    from src.application.services.orchestrator.settlement_logic import (  # noqa: PLC0415
-        contract_payload_is_settled,
-        process_contract_settlement,
-        process_late_settlement_from_payload,
-    )
+    from src.application.services.orchestrator.settlement_backfill import reconcile_single_contract  # noqa: PLC0415
 
     payload = json.loads(item_str)
     poc = payload.get("proposal_open_contract", {})
@@ -153,24 +145,7 @@ async def _confirm_queued_item(orch: Any, client: Any, item_str: str) -> None:
         return
     confirmed = False
     try:
-        confirmed_poc = await fetch_open_contract(orch.ws, c_id, timeout=10.0, subscribe=False)
-        if confirmed_poc and contract_payload_is_settled(confirmed_poc):
-            if c_id in orch.state.active_contracts:
-                await process_contract_settlement(orch, {"proposal_open_contract": confirmed_poc})
-            else:
-                await process_late_settlement_from_payload(orch, confirmed_poc)
-            confirmed = True
-        else:
-            rows = await fetch_profit_table(orch.ws, limit=20, timeout=10.0)
-            row = next((r for r in rows if int(r.get("contract_id", 0)) == c_id), None)
-            if row:
-                confirmed_payload = settlement_payload_from_profit_row(c_id, row)
-                poc = confirmed_payload["proposal_open_contract"]
-                if c_id in orch.state.active_contracts:
-                    await process_contract_settlement(orch, confirmed_payload)
-                else:
-                    await process_late_settlement_from_payload(orch, poc)
-                confirmed = True
+        confirmed = await reconcile_single_contract(orch, c_id)
     except Exception as exc:
         log_settle_warning_if_changed(
             orch,

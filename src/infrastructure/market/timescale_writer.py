@@ -204,21 +204,21 @@ class TimescaleMarketWriter:
         if tick_batch or bar_batch or contract_batch:
             await self._flush_batches(tick_batch, bar_batch, contract_batch)
 
-    async def fetch_inferred_rest_contract_ids(self, *, limit: int = 50) -> list[int]:
-        """Lista contract_id com liquidacao inferred_rest aguardando confirmacao oficial."""
+    async def fetch_inferred_rest_profits(self, *, limit: int = 50) -> dict[int, float | None]:
+        """Carrega o lucro inferido historico para comparar com o resultado oficial."""
         if self._closed:
-            return []
+            return {}
         try:
             pool = await self._ensure_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
-                    "SELECT contract_id FROM contract_executions WHERE settlement_source='inferred_rest' "
+                    "SELECT contract_id, profit FROM contract_executions WHERE settlement_source='inferred_rest' "
                     "ORDER BY updated_at DESC LIMIT $1",
                     int(limit),
                 )
-            return [int(r["contract_id"]) for r in rows]
+            return {int(r["contract_id"]): r["profit"] for r in rows}
         except Exception:
-            return []
+            return {}
 
     async def ping(self) -> bool:
         """Valida conectividade com SELECT 1."""

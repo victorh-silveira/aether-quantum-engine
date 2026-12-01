@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from src.application.services.infra_timing_config import resolve_history_fetch_config
 from src.domain.models.market_data import Candle
 from src.domain.symbols.drift_symbols import symbol_display_name
+from src.infrastructure.api.deriv_protocol import DerivProtocolError
 
 
 if TYPE_CHECKING:
@@ -49,21 +51,20 @@ def is_rate_limit_error(payload: dict) -> bool:
 
 def candles_from_payload(symbol: str, history: list[dict]) -> list[Candle]:
     """Converte candles da API em objetos Candle ordenados por epoch."""
-    batch: list[Candle] = []
+    if not isinstance(history, list):
+        raise DerivProtocolError("Deriv candles: coleção inválida")
+    batch: dict[int, Candle] = {}
     for row in history:
-        batch.append(
-            Candle(
-                symbol=symbol,
-                open=float(row["open"]),
-                high=float(row["high"]),
-                low=float(row["low"]),
-                close=float(row["close"]),
-                time=datetime.fromtimestamp(row["epoch"]),
-                epoch=row["epoch"],
-            )
-        )
-    batch.sort(key=lambda candle: int(candle.epoch))
-    return batch
+        try:
+            epoch = int(str(row["epoch"]))
+            prices = [float(row[key]) for key in ("open", "high", "low", "close")]
+            timestamp = datetime.fromtimestamp(epoch)
+        except (KeyError, TypeError, ValueError, OSError, OverflowError) as exc:
+            raise DerivProtocolError("Deriv candles: linha inválida") from exc
+        if epoch <= 0 or not all(math.isfinite(price) for price in prices):
+            raise DerivProtocolError("Deriv candles: epoch ou preço inválido")
+        batch[epoch] = Candle(symbol, *prices, timestamp, epoch)
+    return [batch[epoch] for epoch in sorted(batch)]
 
 
 def merge_candle_pages(existing: list[Candle], batch: list[Candle]) -> list[Candle]:

@@ -17,6 +17,7 @@ from src.application.services.orchestrator import (
 )
 from src.domain.models.trade import Contract, TradeDirection, TradeStatus
 from src.domain.risk.risk_manager import RiskManager
+from src.infrastructure.api.deriv_protocol import DerivProtocolError, DerivRejectedError
 from src.infrastructure.state.state_manager import StateManager
 from src.infrastructure.state.trading_state import TradingState
 
@@ -70,16 +71,15 @@ async def test_settlement_logic_helpers_and_audit():
     # log_cluster_summary + fetch_portfolio/profit_table error paths
     sh.log_cluster_summary(orch)
     ws_bad = SimpleNamespace(send=AsyncMock(return_value={"error": {"message": "x"}}))
-    assert await sh.fetch_portfolio(ws_bad, timeout=1.0) == []
-    assert await sh.fetch_profit_table(ws_bad, limit=5, timeout=1.0) == []
+    with pytest.raises(DerivRejectedError):
+        await sh.fetch_portfolio(ws_bad, timeout=1.0)
+    with pytest.raises(DerivRejectedError):
+        await sh.fetch_profit_table(ws_bad, limit=5, timeout=1.0)
     ws_bad2 = SimpleNamespace(send=AsyncMock(return_value={"portfolio": "bad", "profit_table": "bad"}))
-    assert await sh.fetch_portfolio(ws_bad2, timeout=1.0) == []
-    assert await sh.fetch_profit_table(ws_bad2, limit=5, timeout=1.0) == []
-    ws_bad3 = SimpleNamespace(
-        send=AsyncMock(return_value={"portfolio": {"contracts": "bad"}, "profit_table": {"transactions": "bad"}})
-    )
-    assert await sh.fetch_portfolio(ws_bad3, timeout=1.0) == []
-    assert await sh.fetch_profit_table(ws_bad3, limit=5, timeout=1.0) == []
+    with pytest.raises(DerivProtocolError):
+        await sh.fetch_portfolio(ws_bad2, timeout=1.0)
+    with pytest.raises(DerivProtocolError):
+        await sh.fetch_profit_table(ws_bad2, limit=5, timeout=1.0)
 
     # process_contract_settlement: missing key, open, missing cid, offline -> push_to_redis, happy path, duplicate
     await sl.process_contract_settlement(orch, {})

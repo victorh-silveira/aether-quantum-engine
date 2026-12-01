@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from src.infrastructure.inference.laya_checkpoint import LAYA_CONTEXT_VERSION
+
 
 def read_json(path: Path):
     """Le um artefato JSON UTF-8."""
@@ -27,6 +29,8 @@ def file_digest(path: Path) -> str:
 def verify_dataset(directory: Path) -> dict:
     """Recusa datasets modificados apos a fixacao do manifesto."""
     manifest = read_json(directory / "manifest.json")
+    if manifest.get("context_version") != LAYA_CONTEXT_VERSION:
+        raise ValueError("Dataset com versao de contexto Laya incompativel; prepare um novo dataset")
     for name, expected in manifest["files"].items():
         if file_digest(directory / name) != expected:
             raise ValueError(f"Dataset alterado: {name}")

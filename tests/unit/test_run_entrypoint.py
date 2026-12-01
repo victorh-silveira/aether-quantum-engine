@@ -33,7 +33,7 @@ async def test_main_returns_zero_on_graceful_stop_win(monkeypatch: pytest.Monkey
 
 @pytest.mark.asyncio
 async def test_main_returns_one_when_stopped_before_main_loop(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Encerramento antes do loop principal sem shutdown_reason deve logar erro e retornar 1."""
+    """Encerramento antes do loop principal deve registrar falha crítica e retornar 1."""
     logger = MagicMock()
     orch = SimpleNamespace(
         running=False,
@@ -48,5 +48,5 @@ async def test_main_returns_one_when_stopped_before_main_loop(monkeypatch: pytes
 
     code = await run_entry.main()
     assert code == 1
-    logger.error.assert_called_once()
+    logger.critical.assert_called_once()
     orch.stop.assert_awaited_once()

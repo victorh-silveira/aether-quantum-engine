@@ -31,3 +31,9 @@ def test_laya_decision_allows_call_and_put_only():
             latency_ms=10.0,
             indicators={},
         )
+
+
+def test_exact_tie_keeps_model_direction_when_selecting_minority():
+    """Probabilidades iguais preservam o desempate de inferência."""
+    decision = LayaDecision("R_10", TradeDirection.PUT, 0.5, 0.5, 0.5, 0.5, 1.0, {})
+    assert decision.minority() is decision

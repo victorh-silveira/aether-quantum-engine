@@ -18,6 +18,15 @@ class SkipVerdict:
     reason: str
 
 
+def laya_entry_delay_reason(config: dict[str, Any], delay_seconds: float | None) -> str:
+    """Retorna motivo de veto se a janela de entrada configurada já venceu."""
+    policy = (config or {}).get("laya", {}).get("skip_policy", {})
+    max_delay = float(policy.get("max_entry_delay_seconds", 0.0) or 0.0)
+    if policy.get("enabled", False) and max_delay > 0.0 and delay_seconds is not None and delay_seconds > max_delay:
+        return f"atraso_vela({delay_seconds:.0f}s>{max_delay:.0f}s)"
+    return ""
+
+
 def evaluate_laya_skip(
     decision: LayaDecision,
     snapshot: IndicatorSnapshot,
@@ -29,9 +38,8 @@ def evaluate_laya_skip(
     policy = (config or {}).get("laya", {}).get("skip_policy", {})
     if not bool(policy.get("enabled", False)):
         return SkipVerdict(should_skip=False, reason="")
-    max_delay = float(policy.get("max_entry_delay_seconds", 0.0) or 0.0)
-    if max_delay > 0.0 and entry_delay_seconds is not None and entry_delay_seconds > max_delay:
-        return SkipVerdict(should_skip=True, reason=f"atraso_vela({entry_delay_seconds:.0f}s>{max_delay:.0f}s)")
+    if reason := laya_entry_delay_reason(config, entry_delay_seconds):
+        return SkipVerdict(should_skip=True, reason=reason)
     sign = 1.0 if decision.direction == TradeDirection.CALL else -1.0
     min_prob = float(policy.get("min_probability", 0.0) or 0.0)
     if min_prob > 0.5 and decision.probability < min_prob:
@@ -52,7 +60,9 @@ def evaluate_laya_skip(
     ):
         return SkipVerdict(should_skip=True, reason="contra_momentum_vela_e_macd")
     bb_margin = float(policy.get("bb_extreme_margin", 0.0) or 0.0)
-    if bb_margin > 0.0:
+    if bb_margin > 0.0 and (
+        not policy.get("bb_extreme_requires_counter_candle", False) or snapshot.candle_dir * sign < 0.0
+    ):
         is_overbought_call = sign > 0.0 and snapshot.bollinger_pct_b >= (1.0 - bb_margin)
         is_oversold_put = sign < 0.0 and snapshot.bollinger_pct_b <= bb_margin
         if is_overbought_call or is_oversold_put:

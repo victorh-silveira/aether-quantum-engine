@@ -14,6 +14,7 @@ from src.application.services.orchestrator.execution_settlement import (
     wait_for_settlement,
 )
 from src.application.services.orchestrator.graceful_shutdown import graceful_shutdown
+from src.application.services.orchestrator.orchestrator_persistence import save_full_state
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.trade import Contract, TradeDirection
 from src.presentation.terminal.log_context import get_log_context, restore_log_context
@@ -71,6 +72,11 @@ class ExecutionManager:
                     int(contract.contract_id), decision.symbol, executed_stake
                 )
                 asyncio.create_task(self._run_settlement_watch())
+            intent = vars(self.orch).get("_confirmed_purchase_intent")
+            if intent is not None:
+                await save_full_state(self.orch, raise_on_timeout=True)
+                await intent.confirm()
+                self.orch._confirmed_purchase_intent = None
             return True
         finally:
             self._flush_result_buffer()
@@ -94,9 +100,9 @@ class ExecutionManager:
         """Aguarda liquidacao dos contratos ativos ate timeout."""
         return await wait_for_settlement(self, timeout=timeout)
 
-    async def reconcile_contracts(self) -> None:
+    async def reconcile_contracts(self) -> bool:
         """Reconcilia contratos pendentes com o broker."""
-        await reconcile_contracts(self)
+        return await reconcile_contracts(self)
 
     async def shutdown(self, *, fast_path: bool = False) -> None:
         """Encerra executor via shutdown gracioso."""

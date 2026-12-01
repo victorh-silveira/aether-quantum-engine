@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -202,6 +203,7 @@ async def test_settlement_queue_ops_confirm_and_process():
         ),
     )
     orch = SimpleNamespace(
+        config={},
         state_store=SimpleNamespace(_redis=AsyncMock(return_value=client)),
         ws=SimpleNamespace(is_running=True),
         state=SimpleNamespace(active_contracts={101: object()}),
@@ -213,19 +215,19 @@ async def test_settlement_queue_ops_confirm_and_process():
     with (
         patch(
             "src.application.services.orchestrator.settlement_backfill.fetch_open_contract",
-            AsyncMock(side_effect=[{"contract_id": 101, "status": "WON", "is_settled": 1}, None]),
+            AsyncMock(side_effect=[{"contract_id": 101, "status": "WON", "profit": 1, "is_settled": 1}, None]),
         ),
         patch(
             "src.application.services.orchestrator.settlement_backfill.settlement_payload_from_profit_row",
             return_value={"proposal_open_contract": {"contract_id": 102, "status": "WON", "is_settled": 1}},
         ),
-        patch("src.application.services.orchestrator.settlement_logic.process_contract_settlement", AsyncMock()),
+        patch("src.application.services.orchestrator.settlement_backfill.process_contract_settlement", AsyncMock()),
         patch(
             "src.application.services.orchestrator.settlement_logic.process_late_settlement_from_payload", AsyncMock()
         ),
         patch(
-            "src.application.services.orchestrator.settlement_queue_ops.fetch_profit_table",
-            AsyncMock(return_value=[{"contract_id": 102}]),
+            "src.application.services.orchestrator.settlement_backfill.backfill_contract_from_profit_table",
+            AsyncMock(return_value=True),
         ),
     ):
         await sqo.process_redis_settlement_queue(orch, force=True)
@@ -237,3 +239,45 @@ async def test_settlement_queue_ops_confirm_and_process():
     await sqo.process_redis_settlement_queue(orch, force=False)
     orch.ws.is_running = False
     await sqo.process_redis_settlement_queue(orch, force=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reason", ["reconciliacao_pendente", "vela_m5_ausente"])
+async def test_idle_recovery_dispatches_only_its_dependency(reason, monkeypatch):
+    now = 2000.0
+    orch = SimpleNamespace(
+        config={},
+        _last_cluster_cycle_end=1.0,
+        _last_idle_watchdog_attempt=0.0,
+        _cycle_block_reason=reason,
+        logger=MagicMock(),
+        ws=SimpleNamespace(is_running=True),
+        trade_handler=MagicMock(),
+        stream=SimpleNamespace(reconnect_stream=AsyncMock()),
+    )
+    monkeypatch.setattr("src.application.services.orchestrator.time.time", lambda: now)
+    await Orchestrator._tick_idle_cycle_watchdog(orch)
+    if reason == "vela_m5_ausente":
+        await asyncio.sleep(0)
+        orch.stream.reconnect_stream.assert_awaited_once_with(orch)
+    else:
+        orch.trade_handler.schedule_profit_table_audit.assert_called_once_with(orch, reason="ciclo_ocioso")
+    now += 61
+    await Orchestrator._tick_idle_cycle_watchdog(orch)
+    if reason == "vela_m5_ausente":
+        await asyncio.sleep(0)
+    orch.logger.warning.assert_called_once()
+    orch.logger.debug.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("busy", "expected"),
+    [(True, "ciclo_em_andamento"), (False, "persistencia_pendente")],
+)
+def test_cycle_gate_exposes_operational_reason(busy, expected, monkeypatch):
+    from src.application.services.orchestrator.trading_cycle_entry_guards import trading_cycle_block_reason
+
+    module = "src.application.services.orchestrator.trading_cycle_entry_guards"
+    monkeypatch.setattr(f"{module}.api_maintenance_blocks_trading_cycle", lambda _: False)
+    monkeypatch.setattr(f"{module}.session_persistence_blocks_trading_cycle", lambda _: True)
+    assert trading_cycle_block_reason(SimpleNamespace(running=True, is_trading=busy)) == expected

@@ -9,9 +9,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from src.domain.models.trade import TradeDirection, TradeStatus
+from src.infrastructure.api.deriv_protocol import DerivRateLimitError
 from src.infrastructure.handlers.trade_handler import TradeHandler
 from src.infrastructure.handlers.trade_handler_buy_recovery import recover_unknown_contract_proposal
-from src.infrastructure.handlers.trade_handler_errors import PurchaseOutcomeUnknownError
+from src.infrastructure.handlers.trade_handler_errors import PurchaseOutcomeUnknownError, StaleProposalSessionError
 from src.infrastructure.handlers.trade_handler_proposal_quote import (
     contract_profit_rate,
     fetch_proposal_snapshot,
@@ -21,6 +22,7 @@ from src.infrastructure.handlers.trade_handler_purchase_audit import record_purc
 from src.infrastructure.handlers.trade_handler_quote_guard import validate_quote_guard_params
 from src.infrastructure.handlers.trade_handler_requests import (
     _contract_duration_seconds,
+    await_current_signal_candle,
     build_proposal_request,
     require_current_signal_candle,
     resolve_api_contract_type,
@@ -35,6 +37,53 @@ def _handler(ws=None, auth=None, market_writer=None):
         "orchestrator": {"execution": {"require_quote_edge": False}},
     }
     return TradeHandler(ws, cfg, auth=auth, market_writer=market_writer)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["stale", "rejected", "unknown", "timeout", "invalid_buy", "invalid_id", "limited"])
+async def test_purchase_intent_spans_broker_confirmation(outcome):
+    handler = _handler()
+    handler.ws.generation = 1
+    proposal = {"proposal": {"id": "p1", "ask_price": 10, "payout": 18}}
+    response = {
+        "stale": {},
+        "rejected": {"error": {"message": "recusada"}},
+        "unknown": {},
+        "timeout": TimeoutError(),
+        "invalid_buy": {"buy": None},
+        "invalid_id": {"buy": {"contract_id": "invalid"}},
+        "limited": DerivRateLimitError(),
+    }[outcome]
+    handler.ws.send.side_effect = [proposal, response]
+
+    async def reserve(proposal_id, stake):
+        assert (proposal_id, stake) == ("p1", 10)
+        if outcome == "stale":
+            handler.ws.generation += 1
+
+    intent = SimpleNamespace(reserve=AsyncMock(side_effect=reserve), ensure_ready=MagicMock(), release=AsyncMock())
+    error = {
+        "stale": StaleProposalSessionError,
+        "rejected": RuntimeError,
+        "unknown": PurchaseOutcomeUnknownError,
+        "timeout": PurchaseOutcomeUnknownError,
+        "invalid_buy": PurchaseOutcomeUnknownError,
+        "invalid_id": PurchaseOutcomeUnknownError,
+        "limited": DerivRateLimitError,
+    }[outcome]
+    with pytest.raises(error):
+        await handler.buy_with_parameters("R_10", TradeDirection.CALL, 10, params={"_purchase_intent": intent})
+    assert handler.ws.send.await_count == (1 if outcome == "stale" else 2)
+    assert intent.release.await_count == int(outcome in {"stale", "rejected", "limited"})
+
+
+@pytest.mark.asyncio
+async def test_final_proposal_requires_broker_price():
+    handler = _handler()
+    handler.ws.send.return_value = {"proposal": {"id": "p1", "payout": 18}}
+    with pytest.raises(RuntimeError, match="preco invalido"):
+        await handler.buy_with_parameters("R_10", TradeDirection.CALL, 10)
+    handler.ws.send.assert_awaited_once()
 
 
 def test_requests_and_duration_and_quote_guard_helpers():
@@ -231,3 +280,37 @@ async def test_trade_handler_ws_and_rest_buy_paths():
     auth.rest_client.return_value = rest_client
     c_rest = await h_rest.buy_with_parameters("R_10", TradeDirection.PUT, 10.0)
     assert c_rest.contract_id == 555
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("offset", "after_wait", "accepted", "waited"),
+    [
+        (-0.8, 0.0, True, True),
+        (-0.8, -0.1, False, True),
+        (-0.8, 31.0, False, True),
+        (-2.1, 0.0, False, False),
+        (30.0, 30.0, True, False),
+        (30.01, 30.01, False, False),
+    ],
+)
+async def test_wait_for_local_candle_boundary(offset, after_wait, accepted, waited):
+    """Só espera perto da virada e revalida a abertura e o prazo após esperar."""
+    open_epoch = 1795981800
+    seconds = [open_epoch + offset]
+
+    async def advance_clock(_delay):
+        """Simula o instante do relógio local depois da suspensão."""
+        seconds[0] = open_epoch + after_wait
+
+    with (
+        patch("src.infrastructure.handlers.trade_handler_requests.time.time", side_effect=lambda: seconds[0]),
+        patch("src.infrastructure.handlers.trade_handler_requests.asyncio.sleep", side_effect=advance_clock) as sleep,
+    ):
+        params = {"_signal_candle_epoch": open_epoch - 300, "entry_window_seconds": 30}
+        if accepted:
+            await await_current_signal_candle(params)
+        else:
+            with pytest.raises(RuntimeError, match="Sinal expirou"):
+                await await_current_signal_candle(params)
+        assert sleep.await_count == int(waited)

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from typing import Any
 
 from src.application.services.orchestrator.metrics_utils import neutral_metrics
 from src.application.services.orchestrator.settlement_outcome import process_contract_outcome
+from src.infrastructure.api.deriv_protocol import query_profit_table, response_rows
 from src.presentation.terminal.log_context import (
     bind_log_context,
     format_log_context_prefix,
@@ -25,6 +27,21 @@ def contract_payload_is_settled(c: dict) -> bool:
     if int(c.get("is_expired") or 0) == 1:
         return True
     return status in ("WON", "LOST", "EXPIRED", "SOLD", "CLOSED")
+
+
+def confirmed_contract_outcome(payload: dict) -> bool:
+    """Exige estado final e lucro numérico explícito."""
+    try:
+        status = str(payload.get("status") or "").upper()
+        if status in ("OPEN", "ACTIVE"):
+            return False
+        final = (
+            status in ("WON", "LOST", "SOLD", "CLOSED")
+            or int(payload.get("is_settled") or payload.get("is_sold") or 0) == 1
+        )
+        return final and math.isfinite(float(payload["profit"]))
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def log_cluster_summary(orch: Any) -> None:
@@ -63,15 +80,7 @@ def settlement_seen(orch: Any) -> set[int]:
 async def fetch_portfolio(ws: Any, *, timeout: float) -> list[dict]:
     """Retorna contratos abertos do portfolio Deriv."""
     res = await ws.send({"portfolio": 1}, timeout=timeout)
-    if not isinstance(res, dict) or "error" in res:
-        return []
-    portfolio = res.get("portfolio")
-    if not isinstance(portfolio, dict):
-        return []
-    contracts = portfolio.get("contracts")
-    if not isinstance(contracts, list):
-        return []
-    return [row for row in contracts if isinstance(row, dict)]
+    return response_rows(res, "portfolio", "contracts")
 
 
 async def fetch_profit_table(
@@ -82,17 +91,7 @@ async def fetch_profit_table(
     timeout: float,
 ) -> list[dict]:
     """Retorna linhas do profit_table Deriv."""
-    res = await ws.send(
-        {"profit_table": 1, "description": 1, "limit": int(limit), "offset": int(offset)},
-        timeout=timeout,
-    )
-    if not isinstance(res, dict) or "error" in res:
-        return []
-    table = res.get("profit_table")
-    rows = table.get("transactions") if isinstance(table, dict) else None
-    if not isinstance(rows, list):
-        return []
-    return [row for row in rows if isinstance(row, dict)]
+    return await query_profit_table(ws, limit=limit, offset=offset, timeout=timeout)
 
 
 def process_settlement_outcome(

@@ -12,6 +12,7 @@ Stack local **hibrida**: motor no host (Conda/WSL, Python 3.13, CUDA local) com 
 | Indicador (`aether-market-signal-indicator`) | `127.0.0.1:9102` | `indicator` | 512m | Subsistema isolado de analise M5/M15/H1 e confluencia institucional |
 | Prometheus (`aether-observe-metrics-prometheus`) | `127.0.0.1:9090` | `telemetry` | 256m | Coleta de metricas do host e dos containers |
 | Grafana (`aether-observe-dashboards-grafana`) | `127.0.0.1:3000` | `telemetry` | 256m | Dashboards operacionais Aether e Sinteticos |
+| Tempo (`aether-observe-traces-tempo`) | `127.0.0.1:3200` / `4318` | `telemetry` | 256m | Traces e ingestão OTLP HTTP. Imagem local `aether-observe-traces-tempo:2.7.2` |
 
 Hardening: `restart: unless-stopped`, log rotate 10m×3, binds em **127.0.0.1**, `mem_swappiness: 0`, `no-new-privileges`, `depends_on: service_healthy` onde aplicavel.
 

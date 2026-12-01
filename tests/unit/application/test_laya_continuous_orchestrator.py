@@ -18,6 +18,7 @@ from src.domain.indicators.technical_indicators import compute_indicators
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
+from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
 
 
 def _m5_candles(count: int = 70) -> list[Candle]:
@@ -37,8 +38,23 @@ def _m5_candles(count: int = 70) -> list[Candle]:
 
 
 @pytest.mark.asyncio
-async def test_continuous_laya_cycle_never_skips_and_logs(monkeypatch):
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "entry",
+        "gap",
+        "expired",
+        "consensus",
+        "consensus_skip",
+        "recovered",
+        "duplicate",
+        "missing_quote",
+        "quote_deadline",
+    ],
+)
+async def test_continuous_laya_cycle_never_skips_and_logs(monkeypatch, scenario):
     candles = _m5_candles(70)
+    monkeypatch.setattr("time.time", lambda: candles[-1].epoch + 300)
     logger = MagicMock()
     decision = LayaDecision(
         symbol="R_10",
@@ -93,10 +109,74 @@ async def test_continuous_laya_cycle_never_skips_and_logs(monkeypatch):
         AsyncMock(side_effect=lambda o, _sym, ep: setattr(o, "_last_processed_epoch", ep)),
     )
 
+    if scenario in {"consensus", "consensus_skip"}:
+        orch.config["trading"] = {"mode": "demo"}
+        orch.config["laya"]["bollinger_consensus_demo_x"] = 0.49
+
     prepare_orchestrator_run_loop(orch)
+    orch.market_ws = SimpleNamespace(is_running=True)
+    if scenario == "quote_deadline":
+        monkeypatch.setattr("time.time", lambda: candles[-1].epoch + 329)
+        orch.business_instrumentor = MagicMock()
+        assert not await run_trading_cycle_if_ready(orch)
+        orch.trade_handler.fetch_proposal_snapshot.assert_not_awaited()
+        orch.executor.execute_laya_order.assert_not_awaited()
+        orch.business_instrumentor.record_cycle.assert_called_once_with(
+            "R_10", is_execution=False, reason="prazo_cotacao"
+        )
+        return
+    if scenario == "consensus_skip":
+        from dataclasses import replace
+
+        orch.business_instrumentor = MagicMock()
+        orch.laya.decide.return_value = replace(decision, prob_call=0.5005, prob_put=0.4995)
+        assert logger.info.call_args.args[-1] == 0.49
+        assert not await run_trading_cycle_if_ready(orch)
+        orch.trade_handler.fetch_proposal_snapshot.assert_not_awaited()
+        orch.business_instrumentor.record_cycle.assert_called_once_with(
+            "R_10", is_execution=False, reason="conflito_bollinger"
+        )
+        return
+    if scenario == "missing_quote":
+        orch.business_instrumentor = MagicMock()
+        orch.trade_handler.fetch_proposal_snapshot.return_value = None
+        assert not await run_trading_cycle_if_ready(orch)
+        orch.executor.execute_laya_order.assert_not_awaited()
+        orch.business_instrumentor.record_cycle.assert_called_once_with(
+            "R_10", is_execution=False, reason="cotacao_indisponivel"
+        )
+        assert orch.running and orch._last_processed_epoch == candles[-1].epoch
+        return
+    if scenario == "recovered":
+        orch._idle_block_reason = "reconciliacao_pendente"
+        orch._reconciliation_pending = True
+        assert not await run_trading_cycle_if_ready(orch)
+        orch.laya.decide.assert_not_awaited()
+        orch._reconciliation_pending = False
+    if scenario == "duplicate":
+        orch._last_processed_epoch = candles[-1].epoch
+        assert not await run_trading_cycle_if_ready(orch)
+        orch.laya.decide.assert_not_awaited()
+        return
+    if scenario == "gap":
+        candles.pop(-2)
+        assert await run_trading_cycle_if_ready(orch) is False
+        orch.laya.decide.assert_not_awaited()
+        return
+    if scenario == "expired":
+        orch.business_instrumentor = MagicMock()
+        orch.executor.execute_laya_order.side_effect = SignalExpiredError("idade=30.06s")
+        assert await run_trading_cycle_if_ready(orch) is False
+        logger.error.assert_not_called()
+        skips = [call for call in logger.info.call_args_list if "motivo=atraso_vela" in call.args[0]]
+        assert len(skips) == 1
+        return
     assert resolve_engine_mode(orch.config) == ENGINE_MODE_EXECUTE
     ok = await run_trading_cycle_if_ready(orch)
     assert ok is True
+    if scenario == "consensus":
+        assert orch.executor.execute_laya_order.await_args.args[0].direction is TradeDirection.PUT
+        return
     orch.laya.decide.assert_awaited_once()
     orch.executor.execute_laya_order.assert_awaited_once()
     stake_arg = orch.executor.execute_laya_order.await_args.args[1]
@@ -112,12 +192,13 @@ async def test_continuous_laya_cycle_never_skips_and_logs(monkeypatch):
     assert "prob=0.75 | conf=0.75" in decision_log
 
     snap = compute_indicators(candles)
-    log_laya_cycle_decision(orch, snap, decision, 30.0, 0.03, 1000.0)
+    log_laya_cycle_decision(orch, snap, decision)
 
 
 @pytest.mark.asyncio
 async def test_laya_cycle_skips_when_policy_blocks(monkeypatch):
     candles = _m5_candles(70)
+    monkeypatch.setattr("time.time", lambda: candles[-1].epoch + 300)
     logger = MagicMock()
     decision = LayaDecision(
         symbol="R_10",
@@ -188,6 +269,7 @@ async def test_laya_cycle_skips_when_policy_blocks(monkeypatch):
 @pytest.mark.asyncio
 async def test_laya_cycle_skips_when_payout_below_minimum(monkeypatch):
     candles = _m5_candles(70)
+    monkeypatch.setattr("time.time", lambda: candles[-1].epoch + 300)
     logger = MagicMock()
     decision = LayaDecision(
         symbol="R_10",

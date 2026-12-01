@@ -103,7 +103,8 @@ async def check_laya(settings: dict, mode: str, torch) -> dict:
                     epochs=1,
                     micro_batch=1,
                     grad_accum=1,
-                    amp=True,
+                    # Isola o backward CUDA de overflow do escalonador FP16 do SDK.
+                    amp=False,
                     freeze_encoder=profile == "head",
                     gradient_checkpointing=True,
                 ),

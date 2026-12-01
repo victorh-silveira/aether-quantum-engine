@@ -6,7 +6,7 @@ alwaysApply: true
 # Regra Laya System 1 Continuo (`R_10` M5)
 
 - **Decisao Unica:** Toda escolha `CALL` ou `PUT` pertence exclusivamente ao `LayaDecisionAdapter` (`laya==0.5.5`, `convaiinnovations/laya`, `vegaml=False`).
-- **Politica de SKIP Configuravel:** A direcao `CALL`/`PUT` pertence ao Laya; filtros de `SKIP` operam apenas via `laya.skip_policy` em `config/settings.json` (`min_probability`, `min_body_atr`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`) com log explicito `SKIP | ...`. O encerramento por meta usa `risk_management.params.stop_win_pct`.
+- **Politica de SKIP Configuravel:** A direcao `CALL`/`PUT` pertence ao Laya; filtros de `SKIP` operam apenas via `laya.skip_policy` em `config/settings.json` (`min_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`) com log explicito `SKIP | ...`. O encerramento por meta usa `risk_management.params.stop_win_pct`.
 - **Ativo e Timeframe:** `R_10` em velas M5 fechadas (`300s`), contrato Rise/Fall de 5 minutos (`duration=5`, `duration_unit="m"`).
 - **Entrada para o Laya:** enviar velas OHLC fechadas, pacote completo de `compute_indicators` e configuracoes sanitizadas de `config/settings.json`.
 - **CUDA e Make:** usar app-train/app-evaluate/app-promote e app-run do Makefile. Validar device com app-cuda-check; perfil auto=head em GPUs de ate 12 GiB, sem treino em CPU. A promocao continua exigindo os criterios temporais de docs/laya-training.md.

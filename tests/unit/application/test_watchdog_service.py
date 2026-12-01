@@ -1,5 +1,7 @@
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from urllib.error import HTTPError
 
 import pytest
 
@@ -11,6 +13,45 @@ from src.application.services.orchestrator.watchdog_service import (
     stop_ingestion_watchdog,
     stream_reconnect,
 )
+
+
+@pytest.mark.asyncio
+async def test_incident_log_is_rate_limited_per_channel(monkeypatch, caplog):
+    watchdog = AetherWatchdog(MagicMock())
+    loop = asyncio.get_running_loop()
+    now = loop.time()
+    with caplog.at_level("INFO"):
+        monkeypatch.setattr(loop, "time", lambda: now)
+        watchdog._log_incident("market", "canal desconectado", "offline")
+        watchdog._log_incident("market", "canal desconectado", "HTTP 503")
+        watchdog._log_incident("broker", "canal desconectado", "offline")
+        now += 60
+        watchdog._log_incident("market", "canal desconectado", "HTTP 504")
+        watchdog._log_restored("market")
+        watchdog._log_incident("market", "canal desconectado", "offline")
+    assert caplog.text.count("canal=market") == 4
+    assert caplog.text.count("canal=broker") == 1
+    assert "tentativas=2 | ultimo_erro=HTTP 504" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_broker_reconnect_retries_without_resetting_market(monkeypatch):
+    orch = MagicMock()
+    orch.running = True
+    orch.ws.is_running = False
+    orch.market_ws = SimpleNamespace(is_running=True)
+    orch.stream.is_synchronized = True
+    orch.stream.tick_buffer.last_tick_monotonic.return_value = asyncio.get_running_loop().time()
+    orch.stream.reconnect_stream = AsyncMock()
+    rejected = HTTPError("https://example.test/?otp=secret", 401, "Denied", None, None)
+    reconnect = AsyncMock(side_effect=[ConnectionError("1001"), rejected, None])
+    monkeypatch.setattr("src.application.services.orchestrator.watchdog_service.reconnect_broker", reconnect)
+    monkeypatch.setattr("src.application.services.orchestrator.watchdog_service.asyncio.sleep", AsyncMock())
+    watchdog = AetherWatchdog(orch)
+    await watchdog._evaluate()
+    await watchdog._broker_recovery
+    assert reconnect.await_count == 3
+    orch.stream.reconnect_stream.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -33,6 +74,17 @@ async def test_watchdog_stale_triggers_reconnect():
     assert watchdog.state == WatchdogState.HEALTHY
     orch._save_full_state.assert_awaited_once()
     orch.stream.reconnect_stream.assert_awaited_once_with(orch)
+
+
+@pytest.mark.asyncio
+async def test_failed_market_reconnect_sets_retry_backoff():
+    orch = MagicMock()
+    orch._save_full_state = AsyncMock()
+    orch.stream.reconnect_stream = AsyncMock(return_value=False)
+    watchdog = AetherWatchdog(orch)
+    await watchdog._recover_stale_stream(0)
+    assert watchdog._market_retry_at > watchdog._last_reconnect_mono
+    assert watchdog._market_retry_delay == 2
 
 
 @pytest.mark.asyncio
@@ -257,3 +309,25 @@ async def test_start_ingestion_watchdog_disabled():
     orch.config = {"orchestrator": {"watchdog_enabled": False}}
     await start_ingestion_watchdog(orch)
     assert orch._ingestion_watchdog is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("has_callback", [True, False])
+async def test_disconnected_socket_reconnects_after_startup(has_callback):
+    """Um socket fechado é recuperado sem esperar por ticks de uma sessão encerrada."""
+    orch = MagicMock()
+    orch.running = True
+    orch.ws.is_running = False
+    orch.stream.candle_callback = AsyncMock() if has_callback else None
+    orch.stream.reconnect_stream = AsyncMock(return_value=True)
+    orch._save_full_state = AsyncMock()
+    await AetherWatchdog(orch)._evaluate()
+    assert orch.stream.reconnect_stream.await_count == int(has_callback)
+
+
+@pytest.mark.asyncio
+async def test_watchdog_waits_for_stream_initialization():
+    """O watchdog aguarda o handler durante a inicialização."""
+    orch = MagicMock(running=True, stream=None)
+    await AetherWatchdog(orch)._evaluate()
+    orch._save_full_state.assert_not_called()

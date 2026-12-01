@@ -16,9 +16,12 @@ Use ONLY this API. Symbol field: `underlying_symbol`.
 ## Aether mapping
 
 - Treino DL / meta / historico: sempre WSS publico.
-- Execucao: tenta WSS OTP; se handshake falhar, WSS publico + bulk-purchase REST.
-- Liquidacao REST: apos expiry, saldo via accounts + payload sintetico (`settlement_rest`).
+- Execução R_10: WSS público para mercado e WSS autenticado por OTP para comprar e liquidar.
+- Bulk purchase é uma operação REST explícita e usa uma única tentativa de envio.
+- Liquidação: resultado oficial por contrato via proposal_open_contract ou profit_table.
 - Credenciais: `AETHER_DERIV_PAT`, `AETHER_DERIV_APP_ID`.
+
+O módulo `deriv_protocol` centraliza a validação de envelopes WSS e o orçamento de negociação e histórico. Uma coleção vazia validada representa sucesso. Erro do broker, envelope inválido e falha de transporte são tratados como falhas de consulta.
 
 ## Key rules
 

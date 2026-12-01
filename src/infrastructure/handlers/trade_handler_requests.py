@@ -1,9 +1,11 @@
 """Payloads de proposta e duracao de contratos Deriv."""
 
+import asyncio
 import time
 from typing import Any
 
 from src.domain.models.trade import TradeDirection
+from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
 
 
 def resolve_api_contract_type(direction: TradeDirection, p_cfg: dict[str, Any]) -> str:
@@ -68,6 +70,20 @@ def require_current_signal_candle(parameters: dict) -> None:
         raise RuntimeError("Periodo do sinal invalido")
     now = time.time()
     expected = int(now // period) * period - period
-    window = int(parameters.get("entry_window_seconds", 30))
+    window = float(parameters.get("entry_window_seconds", 30))
     if int(epoch) != expected or now % period > window:
-        raise RuntimeError("Sinal expirou antes da compra; nova inferencia necessaria")
+        age = now - (int(epoch) + period)
+        raise SignalExpiredError(
+            f"Sinal expirou antes da compra; nova inferencia necessaria | idade={age:.2f}s | janela={window:.2f}s"
+        )
+
+
+async def await_current_signal_candle(parameters: dict) -> None:
+    """Aguarda a virada local quando a proposta chega até dois segundos antes."""
+    epoch = parameters.get("_signal_candle_epoch")
+    if epoch is not None:
+        period = int(parameters.get("_indicator_period_seconds") or 300)
+        remaining = int(epoch) + period - time.time()
+        if period in (300, 900, 3600) and 0.0 < remaining <= 2.0:
+            await asyncio.sleep(remaining)
+    require_current_signal_candle(parameters)

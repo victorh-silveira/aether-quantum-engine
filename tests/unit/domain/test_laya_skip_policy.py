@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from src.domain.indicators.technical_indicators import IndicatorSnapshot
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.trade import TradeDirection
@@ -106,6 +108,38 @@ def test_skip_policy_bb_extreme_margin_blocks_chasing():
     assert evaluate_laya_skip(_decision(TradeDirection.PUT), snap_low, cfg).reason == "extremo_banda(BB%B=0.01)"
     snap_mid = replace(_snapshot(), bollinger_pct_b=0.50)
     assert evaluate_laya_skip(_decision(TradeDirection.CALL), snap_mid, cfg).should_skip is False
+
+
+@pytest.mark.parametrize(
+    ("direction", "bollinger_pct_b", "candle_dir", "reason"),
+    [
+        (TradeDirection.PUT, 0.07, 1.0, "extremo_banda(BB%B=0.07)"),
+        (TradeDirection.PUT, 0.00, -1.0, ""),
+        (TradeDirection.PUT, -0.01, -1.0, ""),
+        (TradeDirection.CALL, 0.93, -1.0, "extremo_banda(BB%B=0.93)"),
+        (TradeDirection.CALL, 0.93, 1.0, ""),
+        (TradeDirection.PUT, 0.07, 0.0, ""),
+        (TradeDirection.CALL, 0.93, 0.0, ""),
+        (TradeDirection.PUT, 0.11, 1.0, ""),
+    ],
+)
+def test_skip_policy_bb_extreme_requires_counter_candle(direction, bollinger_pct_b, candle_dir, reason):
+    """Veta um extremo de Bollinger somente se a vela fechada contrariar a direção."""
+    from dataclasses import replace
+
+    cfg = {
+        "laya": {
+            "skip_policy": {
+                "enabled": True,
+                "bb_extreme_margin": 0.10,
+                "bb_extreme_requires_counter_candle": True,
+            }
+        }
+    }
+    snapshot = replace(_snapshot(candle_dir=candle_dir), bollinger_pct_b=bollinger_pct_b)
+    verdict = evaluate_laya_skip(_decision(direction), snapshot, cfg)
+    assert verdict.should_skip is bool(reason)
+    assert verdict.reason == reason
 
 
 def test_skip_policy_delay_wick_and_volatility_guards():

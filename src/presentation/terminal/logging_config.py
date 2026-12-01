@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from src.presentation.terminal.settle_log import KNOWN_SETTLE_CHANNELS
+from src.shared.log_levels import TRACE
 
 
 _DEFAULT_LOG_FILE = "logs/engine.log"
@@ -31,6 +32,8 @@ def _parse_level(raw: Any) -> int:
     if isinstance(raw, int):
         return int(raw)
     name = str(raw or _DEFAULT_LEVEL).upper().strip()
+    if name == "TRACE":
+        return TRACE
     level = logging.getLevelName(name)
     if isinstance(level, int):
         return level
@@ -53,6 +56,7 @@ def resolve_logging_config(config: dict[str, Any] | None = None) -> dict[str, An
     return {
         "level": _parse_level(block.get("level", _DEFAULT_LEVEL)),
         "level_name": logging.getLevelName(_parse_level(block.get("level", _DEFAULT_LEVEL))),
+        "file_level": _parse_level(block.get("file_level", block.get("level", _DEFAULT_LEVEL))),
         "log_file": str(log_file) if log_file else None,
         "quiet_channels": tuple(quiet),
         "known_quiet_channels": tuple(sorted(_KNOWN_QUIET)),

@@ -5,11 +5,14 @@ import math
 import time
 from typing import Any
 
+from websockets.exceptions import ConnectionClosed
+
 from src.domain.models.trade import Contract, TradeDirection, TradeStatus
+from src.infrastructure.api.deriv_protocol import DerivProtocolError, DerivRateLimitError, validate_response
 from src.infrastructure.api.websocket_manager import WebSocketManager
 from src.infrastructure.handlers.stream_reconnect_profit_audit import schedule_profit_table_audit
 from src.infrastructure.handlers.trade_handler_buy_recovery import recover_unknown_contract_proposal
-from src.infrastructure.handlers.trade_handler_errors import PurchaseOutcomeUnknownError
+from src.infrastructure.handlers.trade_handler_errors import PurchaseOutcomeUnknownError, StaleProposalSessionError
 from src.infrastructure.handlers.trade_handler_proposal_quote import (
     contract_profit_rate,
     fetch_proposal_snapshot,
@@ -20,6 +23,7 @@ from src.infrastructure.handlers.trade_handler_quote_guard import validate_quote
 from src.infrastructure.handlers.trade_handler_quote_observation import record_indicator_quote
 from src.infrastructure.handlers.trade_handler_requests import (
     _contract_duration_seconds,
+    await_current_signal_candle,
     build_proposal_request,
     require_current_signal_candle,
     resolve_api_contract_type,
@@ -91,6 +95,8 @@ class TradeHandler:
         validate_quote_guard_params(p_cfg, exec_cfg)
         proposal_req = build_proposal_request(symbol, direction, stake, p_cfg)
         timeout = int(self.ws.request_timeout)
+        generation = self.ws.generation
+        preparation_started = time.monotonic()
         prop_id, ask_price, payout_val, proposal = await resolve_order_proposal(
             self, symbol, direction, stake, p_cfg, proposal_req, timeout
         )
@@ -119,22 +125,47 @@ class TradeHandler:
         )
         quote_ev: float | None = None
 
-        require_current_signal_candle(p_cfg)
+        await await_current_signal_candle(p_cfg)
+        intent = p_cfg.get("_purchase_intent")
+        if intent is not None:
+            await intent.reserve(str(prop_id), ask_price)
+            try:
+                intent.ensure_ready()
+                require_current_signal_candle(p_cfg)
+                if self.ws.generation != generation:
+                    raise StaleProposalSessionError("Cotacao pertence a uma sessao Deriv encerrada")
+            except RuntimeError:
+                await intent.release()
+                raise
         request_epoch_ms = time.time_ns() // 1_000_000
+        self.logger.debug(
+            "BUY_TIMING | %s | epoch=%s | preparo_ate_envio=%.2fs",
+            symbol,
+            p_cfg.get("_signal_candle_epoch"),
+            time.monotonic() - preparation_started,
+        )
         try:
             buy_resp = await self.ws.send({"buy": str(prop_id), "price": ask_price}, timeout=timeout)
-        except (TimeoutError, ConnectionError, OSError) as exc:
+            if intent is not None:
+                validate_response("buy", {}, buy_resp)
+        except DerivRateLimitError:
+            if intent is not None:
+                await intent.release()
+            raise
+        except (TimeoutError, OSError, ConnectionClosed, DerivProtocolError) as exc:
             raise PurchaseOutcomeUnknownError(
                 "Resposta da compra indisponivel; resultado no broker desconhecido"
             ) from exc
         ack_epoch_ms = time.time_ns() // 1_000_000
+        if intent is not None and "error" in buy_resp:
+            await intent.release()
         buy_resp, direct_parameters = await recover_unknown_contract_proposal(
             self.ws,
             buy_resp,
             proposal_req,
             stake,
             timeout=timeout,
-            enabled=bool(p_cfg.get("_indicator_direct_buy_fallback")),
+            enabled=intent is None and bool(p_cfg.get("_indicator_direct_buy_fallback")),
             expected_candle_epoch=int(p_cfg.get("_indicator_candle_epoch") or 0),
             period_seconds=int(p_cfg.get("_indicator_period_seconds") or 300),
             entry_window_seconds=int(p_cfg.get("entry_window_seconds") or 30),
@@ -148,7 +179,13 @@ class TradeHandler:
 
         b = buy_resp.get("buy")
         if not isinstance(b, dict):
+            if intent is not None:
+                raise PurchaseOutcomeUnknownError("Resposta da compra sem identificacao do contrato")
             raise RuntimeError("Erro na compra direta: resposta sem contrato")
+        if intent is not None:
+            contract_id = str(b.get("contract_id", ""))
+            if not contract_id.isdecimal() or int(contract_id) <= 0:
+                raise PurchaseOutcomeUnknownError("Resposta da compra sem identificacao do contrato")
         audit_payload = dict(b)
         if "_laya_sizing" in p_cfg:
             audit_payload.update(

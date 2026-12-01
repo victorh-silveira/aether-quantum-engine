@@ -13,11 +13,8 @@ def log_laya_cycle_decision(
     orch: Any,
     snapshot: IndicatorSnapshot,
     decision: LayaDecision,
-    stake: float,
-    stake_pct: float,
-    balance: float,
 ) -> None:
-    """Emite no logger AETH todos os indicadores, direcao, probabilidades e stake."""
+    """Emite no logger AETH todos os indicadores, direcao e probabilidades antes da cotacao."""
     prev_cid, prev_sym = get_log_context()
     bind_log_context(cycle_id=int(getattr(orch, "_active_cycle_id", 0) or 0), symbol=decision.symbol)
     try:
@@ -45,12 +42,14 @@ def log_laya_cycle_decision(
             snapshot.macd_hist_delta,
         )
         orch.logger.info(
-            "  DIRECAO      | ADX14=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f) | ADX20=%.2f (dDI20=%+.2f)",
+            "  DIRECAO      | ADX14=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f) | ADX20=%.2f (+DI=%.2f -DI=%.2f dDI20=%+.2f)",
             snapshot.adx_14,
             snapshot.plus_di_14,
             snapshot.minus_di_14,
             snapshot.di_diff_14,
             snapshot.adx_20,
+            snapshot.plus_di_20,
+            snapshot.minus_di_20,
             snapshot.di_diff_20,
         )
         orch.logger.info(
@@ -90,13 +89,17 @@ def log_laya_cycle_decision(
             decision.probability,
             decision.confidence,
         )
-        orch.logger.info(
-            "  MODELO       | lat=%.2fms | stake=$%.2f (%.2f%%) | banca=$%.2f | model=%s",
-            decision.latency_ms,
-            stake,
-            stake_pct * 100.0,
-            balance,
-            decision.model_version,
-        )
     finally:
         restore_log_context(prev_cid, prev_sym)
+
+
+def log_laya_cycle_sizing(orch: Any, decision: LayaDecision, stake: float, stake_pct: float, balance: float) -> None:
+    """Registra o dimensionamento assim que a política ou a cotação termina."""
+    orch.logger.info(
+        "  MODELO       | lat=%.2fms | stake=$%.2f (%.2f%%) | banca=$%.2f | model=%s",
+        decision.latency_ms,
+        stake,
+        stake_pct * 100.0,
+        balance,
+        getattr(decision, "model_version", "convaiinnovations/laya"),
+    )

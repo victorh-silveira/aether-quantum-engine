@@ -3,49 +3,48 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import math
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import polars as pl
-from websockets.asyncio.client import connect
 
 from src.application.services.orchestrator.ws_bootstrap import resolve_public_ws_url
+from src.infrastructure.api.deriv_protocol import DerivRejectedError, response_rows
+from src.infrastructure.api.websocket_manager import WebSocketManager
 from tools.laya_workflow.artifacts import write_json
 from tools.laya_workflow.tabular_baseline import run_walk_forward_benchmark
 
 
 async def fetch_active_synthetic_symbols(config: dict) -> list[dict]:
     """Consulta a API publica da Deriv e retorna todos os indices sinteticos ativos."""
-    url = resolve_public_ws_url(config)
-    async with connect(url, open_timeout=30) as ws:
-        await ws.send(json.dumps({"active_symbols": "brief"}))
-        resp = json.loads(await asyncio.wait_for(ws.recv(), timeout=30))
+    ws = WebSocketManager(resolve_public_ws_url(config))
+    await ws.connect(open_timeout=30)
+    try:
+        resp = await ws.send({"active_symbols": "brief"}, timeout=30)
+    finally:
+        await ws.close()
     if "error" in resp:
-        raise RuntimeError(f"Erro ao listar active_symbols: {resp['error']}")
+        raise DerivRejectedError("Deriv active_symbols: operação rejeitada")
     synthetics = [s for s in resp.get("active_symbols", []) if s.get("market") == "synthetic_index"]
     return sorted(synthetics, key=lambda x: (str(x.get("submarket", "")), str(x.get("underlying_symbol", ""))))
 
 
-async def _fetch_candles_page(ws, symbol: str, end_epoch: int, count: int, period: int, req_id: int) -> list[dict]:
+async def _fetch_candles_page(ws, symbol: str, end_epoch: int, count: int, period: int) -> list[dict]:
     """Busca uma pagina de velas M5 fechadas via WebSocket publico."""
-    await ws.send(
-        json.dumps(
-            {
-                "ticks_history": symbol,
-                "style": "candles",
-                "granularity": period,
-                "end": end_epoch,
-                "count": count,
-                "req_id": req_id,
-            }
-        )
+    resp = await ws.send(
+        {
+            "ticks_history": symbol,
+            "style": "candles",
+            "granularity": period,
+            "end": str(end_epoch),
+            "count": count,
+        },
+        timeout=45,
     )
-    resp = json.loads(await asyncio.wait_for(ws.recv(), timeout=45))
     if "error" in resp:
-        return []
+        raise DerivRejectedError("Deriv ticks_history: operação rejeitada")
     return list(resp.get("candles", []))
 
 
@@ -70,10 +69,10 @@ async def download_symbol_history(
             history[int(row["epoch"])] = row
     cursor = min(history) - period if history else (int(time.time()) // period) * period - period
     pages = max(2, math.ceil(target_bars / 1500) + 2)
-    for page in range(pages):
+    for _ in range(pages):
         if len(history) >= target_bars:
             break
-        batch = await _fetch_candles_page(ws, symbol, cursor + period - 1, 5000, period, page + 1)
+        batch = await _fetch_candles_page(ws, symbol, cursor + period - 1, 5000, period)
         if not batch:
             break
         added = 0
@@ -119,11 +118,8 @@ def _benchmark_one_symbol(args: tuple[str, Path]) -> tuple[str, dict]:
 
 async def supports_rise_fall(ws, symbol: str) -> bool:
     """Verifica via contracts_for se o ativo oferece contratos CALL/PUT reais."""
-    await ws.send(json.dumps({"contracts_for": symbol}))
-    resp = json.loads(await asyncio.wait_for(ws.recv(), timeout=30))
-    if "error" in resp:
-        return False
-    avail = resp.get("contracts_for", {}).get("available", [])
+    resp = await ws.send({"contracts_for": symbol}, timeout=30)
+    avail = response_rows(resp, "contracts_for", "available")
     return any(c.get("contract_type") in ("CALL", "PUT") and c.get("contract_category") == "callput" for c in avail)
 
 
@@ -144,7 +140,8 @@ async def _download_all_synthetics(
             for attempt in range(3):
                 try:
                     if ws is None:
-                        ws = await connect(url, open_timeout=30)
+                        ws = WebSocketManager(url)
+                        await ws.connect(open_timeout=30)
                     if not await supports_rise_fall(ws, sym):
                         counts[sym] = 0
                         print(f"SCAN_SKIP [{idx}/{len(symbols)}] {sym}: sem callput em contracts_for", flush=True)

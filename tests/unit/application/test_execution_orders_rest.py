@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -36,41 +36,6 @@ async def test_place_order_rest_transport_schedules_settlement():
     orch.trade_handler.buy_with_parameters = AsyncMock(return_value=contract)
     executor = MagicMock()
     executor.orch = orch
-    with patch("src.application.services.orchestrator.execution_orders.schedule_rest_contract_settlement") as sched:
-        out = await place_order(executor, "R_10", TradeDirection.CALL, 0.35)
-    assert out is contract
-    sched.assert_called_once()
-    assert orch.state.balance == 99.65
-
-
-@pytest.mark.asyncio
-async def test_place_order_rest_transport_refresh_balance_failure():
-    orch = MagicMock()
-    orch._active_cycle_id = 2
-    orch.trading_transport = "rest"
-    orch.deriv_account_id = "DOT1"
-    orch.state.balance = 50.0
-    orch.config = {
-        "risk_management": {"params": {"stake_min": 0.35}},
-        "orchestrator": {"execution": {}},
-    }
-    orch.risk_manager.contract_to_symbol = {}
-    orch.auth.rest_client.return_value.list_accounts = AsyncMock(side_effect=RuntimeError("x"))
-    contract = Contract(
-        contract_id=6,
-        proposal_id="t",
-        status=TradeStatus.OPEN,
-        buy_price=0.35,
-        payout=0.66,
-        symbol="R_10",
-        direction=TradeDirection.PUT,
-        stake=0.35,
-        expiry_time=10,
-        longcode="x",
-    )
-    orch.trade_handler.buy_with_parameters = AsyncMock(return_value=contract)
-    executor = MagicMock()
-    executor.orch = orch
-    with patch("src.application.services.orchestrator.execution_orders.schedule_rest_contract_settlement"):
-        out = await place_order(executor, "R_10", TradeDirection.PUT, 0.35)
-    assert out.contract_id == 6
+    assert await place_order(executor, "R_10", TradeDirection.CALL, 0.35) is contract
+    orch.auth.rest_client.assert_not_called()
+    assert orch.state.balance == 100.0

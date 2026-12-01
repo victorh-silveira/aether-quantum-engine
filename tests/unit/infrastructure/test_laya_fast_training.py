@@ -350,7 +350,11 @@ def test_collect_calibration_records_uses_amp_and_emits_progress(monkeypatch):
 
 
 def test_promote_operator_override_preserves_integrity_and_unapproved_flag(tmp_path):
-    from src.infrastructure.inference.laya_checkpoint import checkpoint_digest, resolve_approved_checkpoint
+    from src.infrastructure.inference.laya_checkpoint import (
+        LAYA_CONTEXT_VERSION,
+        checkpoint_digest,
+        resolve_approved_checkpoint,
+    )
     from tools.laya_workflow import evaluation
 
     data = tmp_path / "data"
@@ -371,6 +375,7 @@ def test_promote_operator_override_preserves_integrity_and_unapproved_flag(tmp_p
     artifacts.write_json(
         data / "manifest.json",
         {
+            "context_version": LAYA_CONTEXT_VERSION,
             "files": {
                 name: artifacts.file_digest(data / name)
                 for name in (
@@ -382,7 +387,7 @@ def test_promote_operator_override_preserves_integrity_and_unapproved_flag(tmp_p
                     "selection.jsonl",
                     "test.jsonl",
                 )
-            }
+            },
         },
     )
     (candidate / "model.safetensors").write_bytes(b"weights")
@@ -395,6 +400,7 @@ def test_promote_operator_override_preserves_integrity_and_unapproved_flag(tmp_p
     artifacts.write_json(
         run / "evaluation.json",
         {
+            "context_version": LAYA_CONTEXT_VERSION,
             "baseline": {
                 "n": 100,
                 "accuracy": 0.50,

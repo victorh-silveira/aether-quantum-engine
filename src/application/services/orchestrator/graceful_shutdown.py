@@ -150,8 +150,9 @@ async def close_infrastructure_connections(orch: Any) -> None:
             stop_res = ms.stop()
             if asyncio.iscoroutine(stop_res):
                 await stop_res
-    ws = getattr(orch, "ws", None)
-    if ws is not None:
+    for ws in (vars(orch).get("market_ws"), getattr(orch, "ws", None)):
+        if ws is None:
+            continue
         try:
             await ws.close()
         except Exception as exc:

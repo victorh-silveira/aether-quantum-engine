@@ -7,6 +7,7 @@ APP_DIR=.
 CONDA_ENV ?= deriv-api
 DOCKER_DIR=infra/docker
 DOCKER_PROFILES ?= core,telemetry
+export DOCKER_OFFLINE ?= 0
 export COMPOSE_PROFILES := $(DOCKER_PROFILES)
 export AETHER_METRICS_HOST_IP ?= $(shell ip -4 route show default 2>/dev/null | awk 'NR==1 {print $$3}')
 export OTEL_EXPORTER_OTLP_ENDPOINT ?= http://127.0.0.1:4318
@@ -30,13 +31,13 @@ PYTHON := $(RESOLVE_PY)
 INDICATOR_PYTHON ?= $(PYTHON)
 INDICATOR_TRAIN_MEMORY_MB ?= 3072
 QA_PYTHON ?= $(INDICATOR_PYTHON)
-LAYA_DATA ?= .cache/laya-r10-gpu-20261126
-LAYA_RUN ?= .cache/laya-r10-gpu-run-fast
+LAYA_DATA ?= .cache/laya-r10-context-v4
+LAYA_RUN ?= .cache/laya-r10-gpu-run-v4
 LAYA_SETTINGS ?= config/settings.json
 LAYA_DEVICE ?= cuda
 LAYA_TRAIN_PROFILE ?= auto
 LAYA_TRAIN_PRESET ?= fast
-LAYA_WARM_START ?= .cache/laya-r10-gpu-run/seed-17/checkpoint_latest
+LAYA_WARM_START ?=
 LAYA_ARGS ?=
 
 GREEN  := \033[1;32m
@@ -182,10 +183,10 @@ app-prepare:
 	$(PYTHON) -m tools.laya_workflow prepare --data "$(LAYA_DATA)" --settings "$(LAYA_SETTINGS)" $(LAYA_ARGS)
 
 app-train: app-cuda-runtime-check
-	$(PYTHON) -m tools.laya_workflow train --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --profile "$(LAYA_TRAIN_PROFILE)" --preset "$(LAYA_TRAIN_PRESET)" --warm-start-auto "$(LAYA_WARM_START)" $(LAYA_ARGS)
+	$(PYTHON) -m tools.laya_workflow train --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --profile "$(LAYA_TRAIN_PROFILE)" --preset "$(LAYA_TRAIN_PRESET)" $(if $(strip $(LAYA_WARM_START)),--warm-start-auto "$(LAYA_WARM_START)") $(LAYA_ARGS)
 
 app-train-dry-run:
-	$(PYTHON) -m tools.laya_workflow train --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --dry-run --preset "$(LAYA_TRAIN_PRESET)" --warm-start-auto "$(LAYA_WARM_START)" $(LAYA_ARGS)
+	$(PYTHON) -m tools.laya_workflow train --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --dry-run --preset "$(LAYA_TRAIN_PRESET)" $(if $(strip $(LAYA_WARM_START)),--warm-start-auto "$(LAYA_WARM_START)") $(LAYA_ARGS)
 
 app-evaluate:
 	$(PYTHON) -m tools.laya_workflow evaluate --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --device "$(LAYA_DEVICE)" $(LAYA_ARGS)
@@ -230,7 +231,7 @@ docker-up:
 	@bash infra/docker/sh/host-prereq.sh
 	@test -f .env || cp .env.example .env
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 2 5 "Compose up"'
-	$(DOCKER_COMPOSE) up -d --build
+	$(DOCKER_COMPOSE) up -d $(if $(filter 1,$(DOCKER_OFFLINE)),--no-build --pull never,--build)
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 3 5 "Healthchecks"'
 	@bash infra/docker/sh/docker-wait-healthy.sh
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 4 5 "Timescale lifecycle + hydrate"'

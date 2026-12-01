@@ -19,6 +19,7 @@ if str(_APP) not in sys.path:
 
 from src.application.services.orchestrator.ws_bootstrap import resolve_public_ws_url
 from src.domain.config_knobs import load_settings_json
+from src.infrastructure.api.deriv_protocol import DerivProtocolError, DerivRejectedError, validate_response
 from src.infrastructure.api.websocket_connect import connect_wss_with_ip_failover
 from src.infrastructure.market.timescale_writer import TimescaleMarketWriter
 
@@ -59,9 +60,11 @@ async def collect_ticks(
             await socket.send(json.dumps({"ticks": SYMBOL, "subscribe": 1}))
             async for message in socket:
                 data = json.loads(message)
-                if data.get("error"):
-                    raise RuntimeError(f"Deriv tick subscription: {data['error'].get('message', 'erro')}")
-                tick = parse_tick(data)
+                if isinstance(data, dict) and data.get("error"):
+                    raise DerivRejectedError("Deriv ticks: inscrição rejeitada")
+                if isinstance(data, dict) and data.get("msg_type") == "subscription":
+                    continue
+                tick = parse_tick(validate_response("ticks", {}, data))
                 if tick is None:
                     continue
                 await writer.enqueue_tick(symbol=SYMBOL, epoch_ms=tick[0], price=tick[1])
@@ -71,7 +74,7 @@ async def collect_ticks(
                     logger.info("TICKS | %s | capturados=%d", SYMBOL, count)
                 if max_ticks > 0 and count >= max_ticks:
                     break
-        except (OSError, ConnectionError, TimeoutError, websockets.WebSocketException) as exc:
+        except (OSError, ConnectionError, TimeoutError, DerivProtocolError, websockets.WebSocketException) as exc:
             failures += 1
             logger.warning("TICKS | WSS interrompido tentativa=%d erro=%s", failures, exc)
             if max_retries > 0 and failures >= max_retries:

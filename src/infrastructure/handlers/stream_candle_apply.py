@@ -40,10 +40,13 @@ def apply_candle_update(
 ) -> CandleApplyResult:
     """Atualiza buffer de velas e sinaliza fechamento de barra anterior."""
     history = histories.setdefault(symbol, [])
+    if history and candle.epoch < history[-1].epoch:
+        return CandleApplyResult("stale", None, candle)
     if history and history[-1].epoch == candle.epoch:
         history[-1] = candle
+        last_epochs[symbol] = candle.epoch
         return CandleApplyResult("update", None, candle)
-    prev_epoch = last_epochs.get(symbol)
+    prev_epoch = history[-1].epoch if history else last_epochs.get(symbol)
     closed_epoch = None
     if prev_epoch is not None and prev_epoch != candle.epoch:
         closed_epoch = int(prev_epoch)

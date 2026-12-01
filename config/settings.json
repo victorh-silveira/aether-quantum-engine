@@ -8,19 +8,25 @@
   },
   "laya": {
     "engine": "laya",
-    "tabular_parquet": ".cache/rb200-90d/candles.parquet",
+    "tabular_parquet": ".cache/laya-r10-context-v4/candles.parquet",
     "model_id": "convaiinnovations/laya",
     "device": "auto",
     "context_candles": 6,
-    "approved_checkpoint": "",
+    "approved_checkpoint": ".cache/laya-r10-gpu-run-v4/seed-17",
+    "invert_direction_demo": false,
+    "minority_margin_demo_pp": 0.0,
+    "minority_bollinger_demo_max": null,
+    "bollinger_consensus_demo_x": 0.05,
+    "bollinger_veto_lower_inversion_demo": true,
     "skip_policy": {
       "enabled": true,
-      "min_probability": 0.6,
+      "min_probability": 0.0,
       "min_body_atr": 0.0,
-      "bb_extreme_margin": 0.0,
-      "max_counter_wick_atr": 99.0,
+      "bb_extreme_margin": 0.10,
+      "bb_extreme_requires_counter_candle": true,
+      "max_counter_wick_atr": 0.0,
       "min_atr_ratio": 0.0,
-      "max_atr_ratio": 99.0,
+      "max_atr_ratio": 0.0,
       "max_entry_delay_seconds": 30,
       "block_counter_momentum": false,
       "block_strong_counter_trend": false,
@@ -57,7 +63,7 @@
     "buffer_limit": 524288,
     "fetch_count": 500,
     "granularity": 86400,
-    "history_bars": 120,
+    "history_bars": 121,
     "micro_granularity": 300,
     "micro_history_bars": 250,
     "micro_fetch_count": 250,
@@ -87,6 +93,7 @@
   },
   "logging": {
     "level": "INFO",
+    "file_level": "TRACE",
     "log_file": "logs/engine.log",
     "quiet_channels": [
       "settle_enqueue",
@@ -124,7 +131,7 @@
         0.4
       ],
       "settlement_max_stagnant_polls": 48,
-      "settlement_poll_seconds": 0.5,
+      "settlement_poll_seconds": 3.0,
       "settlement_post_expiry_slack_seconds": 5.0,
       "settlement_reconcile_profit_table_limit": 120,
       "settlement_reconcile_timeout_seconds": 60,
@@ -142,19 +149,19 @@
       "duration": 5,
       "duration_unit": "m",
       "stake_min": 1.0,
-      "min_stake_pct": 0.0,
-      "max_stake_pct": 0.05,
+      "min_stake_pct": 0.01,
+      "max_stake_pct": 0.02,
       "min_payout_rate": 0.75,
-      "stop_win_pct": 0.05
+      "stop_win_pct": 0.02
     },
     "kelly": {
-      "mode": "kelly_selective",
-      "floor_enabled": false,
+      "mode": "kelly_recovery",
+      "floor_enabled": true,
       "fraction": 0.05,
       "max_base_pct": 0.0125
     },
     "recovery": {
-      "enabled": false,
+      "enabled": true,
       "method": "payout_amortization",
       "reference_commit": "460c4f41"
     }

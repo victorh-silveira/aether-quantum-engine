@@ -157,7 +157,7 @@ def _calc_bands_and_hurst(closes: list[float], ema20: float, atr14: float) -> tu
     kc_b = (closes[-1] - (ema20 - 2.0 * atr14)) / kc_width if kc_width > 1e-12 else 0.5
     hurst = 0.5
     if len(closes) >= 14:
-        win_len = min(len(closes), 50)
+        win_len = 14
         ser = closes[-win_len:]
         mean = sum(ser) / float(win_len)
         devs = [x - mean for x in ser]
@@ -216,7 +216,7 @@ def compute_indicators(bars: list[Candle]) -> IndicatorSnapshot:
     stoch_k, stoch_d = _calc_stochastic(bars)
     cci14, cmo14, wr14, roc14 = _calc_cci_cmo_wr_roc(bars, closes)
     adx14, pdi14, mdi14, di_diff14 = _wilder_adx(bars, 14)
-    adx20, _, _, di_diff20 = _wilder_adx(bars, 20)
+    adx20, pdi20, mdi20, di_diff20 = _wilder_adx(bars, 20)
     bb_b, bb_w, kc_b, hurst14 = _calc_bands_and_hurst(closes, ema20_s[-1], atr14)
     body_atr, up_atr, lo_atr, c_dir, streak, zscore = _calc_microstructure(bars, atr14)
     return IndicatorSnapshot(
@@ -246,6 +246,8 @@ def compute_indicators(bars: list[Candle]) -> IndicatorSnapshot:
         di_diff_14=di_diff14,
         adx_20=adx20,
         di_diff_20=di_diff20,
+        plus_di_20=pdi20,
+        minus_di_20=mdi20,
         atr_14=atr14,
         atr_50=atr50,
         atr_ratio=(atr14 / atr50) if atr50 > 1e-12 else 1.0,

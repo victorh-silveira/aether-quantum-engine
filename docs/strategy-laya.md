@@ -6,7 +6,7 @@ Nesta branch (`feat/laya-continuous-r10`), o motor substitui todas as heuristica
 
 - **Ativo:** `R_10` (Volatility 10 Index — operacao 24/7).
 - **Timeframe e Contrato:** velas fechadas **M5 (`300s`)**, contratos Rise/Fall de **5 minutos** (`duration=5`, `duration_unit="m"`).
-- **Politica de SKIP Configuravel:** Todo ciclo M5 gera uma decisao `CALL` ou `PUT` pelo Laya (em caso de empate exato `P(CALL) == P(PUT)`, aplica-se desempate deterministico `ema_20 >= ema_50 -> CALL`, senao `PUT`). Em seguida, `laya.skip_policy` em `config/settings.json` (`enabled`, `min_probability`, `min_body_atr`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`) decide antes da cotacao na Deriv se o ciclo e executado ou registrado como `SKIP | ...`.
+- **Politica de SKIP Configuravel:** Todo ciclo M5 gera uma decisao `CALL` ou `PUT` pelo Laya (em caso de empate exato `P(CALL) == P(PUT)`, aplica-se desempate deterministico `ema_20 >= ema_50 -> CALL`, senao `PUT`). Em seguida, `laya.skip_policy` em `config/settings.json` (`enabled`, `min_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`) decide antes da cotacao na Deriv se o ciclo e executado ou registrado como `SKIP | ...`.
 
 ---
 

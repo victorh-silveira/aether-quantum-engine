@@ -5,6 +5,9 @@ import json
 from pathlib import Path
 
 
+LAYA_CONTEXT_VERSION = 4
+
+
 def checkpoint_digest(directory: Path) -> str:
     """Identifica pesos, tokenizer, perguntas e calibracao sem incluir aprovacao."""
     digest = hashlib.sha256()
@@ -31,6 +34,8 @@ def resolve_approved_checkpoint(base: str, approved: str) -> tuple[str, str]:
         return base, base
     directory = Path(approved)
     manifest = json.loads((directory / "approval.json").read_text(encoding="utf-8"))
+    if manifest.get("context_version") != LAYA_CONTEXT_VERSION:
+        raise ValueError("Checkpoint com versao de contexto Laya incompativel; gere e avalie um novo candidato")
     version = checkpoint_digest(directory)
     if (manifest.get("approved") is not True and manifest.get("operator_override") is not True) or manifest.get(
         "checkpoint_sha256"

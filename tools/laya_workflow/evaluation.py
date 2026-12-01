@@ -7,7 +7,7 @@ from pathlib import Path
 
 from scipy.stats import binomtest
 
-from src.infrastructure.inference.laya_checkpoint import checkpoint_digest
+from src.infrastructure.inference.laya_checkpoint import LAYA_CONTEXT_VERSION, checkpoint_digest
 from src.infrastructure.inference.laya_context import encode_laya_context, validate_laya_usage
 from src.infrastructure.inference.laya_decision_adapter import (
     average_symmetric_probs,
@@ -213,6 +213,7 @@ def evaluate(directory: Path, run: Path, device: str = "cuda", loader=None) -> d
         "checkpoint_sha256": selection["checkpoint_sha256"],
         "dataset_sha256": selection["dataset_sha256"],
         "label": manifest["label"],
+        "context_version": manifest["context_version"],
         "realized_profit_claim": False,
     }
     write_json(run / "evaluation.json", report)
@@ -224,6 +225,8 @@ def promote(directory: Path, run: Path, *, allow_unapproved_override: bool = Fal
     verify_dataset(directory)
     selection = read_json(run / "selection.json")
     report = read_json(run / "evaluation.json")
+    if report.get("context_version") != LAYA_CONTEXT_VERSION:
+        raise ValueError("Avaliacao com versao de contexto Laya incompativel; use um novo dataset de teste")
     candidate = run / selection["candidate"]
     digest = checkpoint_digest(candidate)
     is_approved = promotion_allowed(report["candidate"], report["baseline"])
@@ -239,6 +242,7 @@ def promote(directory: Path, run: Path, *, allow_unapproved_override: bool = Fal
         "operator_override": bool(not is_approved and allow_unapproved_override),
         "checkpoint_sha256": digest,
         "evaluation_sha256": file_digest(run / "evaluation.json"),
+        "context_version": report["context_version"],
         "dataset_sha256": report["dataset_sha256"],
     }
     write_json(candidate / "approval.json", approval)

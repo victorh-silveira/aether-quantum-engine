@@ -165,24 +165,13 @@ def test_extract_choice_probs_handles_real_schema_and_ties():
     assert p_p == pytest.approx(0.24)
     assert conf == pytest.approx(0.76)
 
-    # Fallback top-level e empate deterministico
-    tie_payload = {
-        "probabilities": {"direction": {"CALL": math.nan, "PUT": -1.0}},
-        "confidence": {"direction": math.nan},
-    }
-    dir_put, p_c2, p_p2, conf2 = _extract_choice_probs(tie_payload, {"ema_20": 8.0, "ema_50": 9.0})
-    assert dir_put is TradeDirection.PUT
-    assert p_c2 == 0.5 and p_p2 == 0.5 and conf2 == 0.5
-
-    zero_payload = {"answers": {"direction": {"probabilities": {"CALL": 1e-15, "PUT": 1e-15}}}}
-    dir_call, p_c3, p_p3, _ = _extract_choice_probs(zero_payload, {"ema_20": 10.0, "ema_50": 10.0})
-    assert dir_call is TradeDirection.CALL
-    assert p_c3 == 0.5 and p_p3 == 0.5
-
-    bad_probs = {"probabilities": {"direction": "invalid"}}
-    dir_bad, p_c4, p_p4, _ = _extract_choice_probs(bad_probs, {"ema_20": 10.0, "ema_50": 9.0})
-    assert dir_bad is TradeDirection.CALL
-    assert p_c4 == 0.5 and p_p4 == 0.5
+    tie_payload = {"probabilities": {"direction": {"CALL": 0.5, "PUT": 0.5}}}
+    direction, p_call, p_put, _ = _extract_choice_probs(tie_payload, {"ema_20": 8.0, "ema_50": 9.0})
+    assert (direction, p_call, p_put) == (TradeDirection.PUT, 0.5, 0.5)
+    with pytest.raises(ValueError, match="LAYA_RESPONSE"):
+        _extract_choice_probs({"probabilities": {"direction": {"CALL": math.nan, "PUT": -1.0}}}, {})
+    with pytest.raises(ValueError, match="LAYA_RESPONSE"):
+        _extract_choice_probs({"probabilities": {"direction": "invalid"}}, {})
 
 
 @pytest.mark.asyncio

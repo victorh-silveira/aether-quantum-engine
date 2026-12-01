@@ -92,7 +92,9 @@ async def subscribe_candle_streams(ws: Any, symbols: list[str], granularity: int
         )
         for symbol in symbols
     ]
-    await asyncio.gather(*tasks)
+    for response in await asyncio.gather(*tasks):
+        if isinstance(response, dict) and response.get("error"):
+            raise ConnectionError("Deriv rejeitou inscricao de mercado")
 
 
 async def subscribe_tick_streams(ws: Any, symbols: list[str]) -> None:
@@ -109,4 +111,6 @@ async def subscribe_tick_streams(ws: Any, symbols: list[str]) -> None:
         )
         for symbol in symbols
     ]
-    await asyncio.gather(*tasks)
+    for response in await asyncio.gather(*tasks):
+        if isinstance(response, dict) and response.get("error"):
+            raise ConnectionError("Deriv rejeitou inscricao de mercado")

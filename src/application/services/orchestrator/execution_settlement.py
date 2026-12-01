@@ -5,7 +5,8 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from src.application.services.log_dedupe import clear_log_channel, log_warning_if_changed
+from src.application.services.log_dedupe import clear_log_channel, log_debug_if_changed, log_warning_if_changed
+from src.infrastructure.api.deriv_protocol import DerivRateLimitError
 from src.presentation.terminal.log_context import clear_log_context
 
 from . import settlement_audit
@@ -39,8 +40,7 @@ def _settlement_timed_out(exec_mgr: "ExecutionManager", start_time: float, timeo
     """Encerra rastreamento quando o timeout de liquidacao e atingido."""
     if time.time() - start_time <= timeout:
         return False
-    exec_mgr.logger.error("EXEC: Timeout fatal aguardando liquidacao.")
-    exec_mgr.orch.risk_manager.active_contract_ids = []
+    exec_mgr.logger.error("EXEC: Timeout aguardando liquidacao; contratos permanecem pendentes.")
     return True
 
 
@@ -60,7 +60,7 @@ async def _wait_broker_offline_settlement(exec_mgr: "ExecutionManager", poll: fl
         clear_log_channel(exec_mgr.orch, "settle_offline")
         return False
     pending_key = ",".join(str(x) for x in exec_mgr.orch.risk_manager.active_contract_ids)
-    log_warning_if_changed(
+    log_debug_if_changed(
         exec_mgr.orch,
         exec_mgr.logger,
         "settle_offline",
@@ -181,6 +181,16 @@ async def reconcile_contracts(exec_mgr: "ExecutionManager") -> bool:
         try:
             await reconcile_single_contract(exec_mgr.orch, int(c_id))
             await asyncio.sleep(0.2)
+        except DerivRateLimitError:
+            log_warning_if_changed(
+                exec_mgr.orch,
+                logger,
+                "settle_rate_limit",
+                str(c_id),
+                "RECONCILE: limite local de consultas | cid=%s | aguardando nova tentativa",
+                c_id,
+            )
+            return False
         except Exception as e:
             if settlement_audit.is_transient_broker_error(e):
                 settlement_audit.mark_ws_offline(ws)

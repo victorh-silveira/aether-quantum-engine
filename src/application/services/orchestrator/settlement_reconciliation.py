@@ -9,10 +9,15 @@ from typing import Any
 from src.application.services.orchestrator.settlement_audit import is_transient_broker_error, mark_ws_offline
 from src.application.services.orchestrator.settlement_backfill import (
     backfill_inferred_rest_contracts,
+    profit_row_is_complete,
     reconcile_single_contract,
     settlement_payload_from_profit_row,
 )
-from src.application.services.orchestrator.settlement_helpers import fetch_portfolio, fetch_profit_table
+from src.application.services.orchestrator.settlement_helpers import (
+    fetch_portfolio,
+    fetch_profit_table,
+    settlement_seen,
+)
 from src.application.services.orchestrator.settlement_logic import (
     process_contract_settlement,
     process_late_settlement_from_payload,
@@ -46,7 +51,7 @@ def _profit_table_limit(orch: Any) -> int:
 
 def _known_contract_ids(orch: Any) -> list[int]:
     """Uniao de IDs de contratos rastreados localmente."""
-    ids: set[int] = set()
+    ids: set[int] = set(vars(orch).get("_reconciliation_contract_ids", set()))
     for raw in getattr(orch.state, "active_contracts", {}) or {}:
         try:
             ids.add(int(raw))
@@ -107,7 +112,7 @@ async def _settle_from_profit_burst(
     row_by_id = {int(row.get("contract_id")): row for row in rows if row.get("contract_id") is not None}
     for c_id in remaining:
         row = row_by_id.get(c_id)
-        if row is None:
+        if row is None or not profit_row_is_complete(row):
             continue
         payload = settlement_payload_from_profit_row(c_id, row)
         poc = payload.get("proposal_open_contract")
@@ -119,6 +124,7 @@ async def _settle_from_profit_burst(
             else:
                 await process_late_settlement_from_payload(orch, poc)
             result.settled_count += 1
+            settled_ids.add(c_id)
         except Exception as exc:
             result.errors.append(f"profit:{c_id}:{type(exc).__name__}")
 
@@ -134,6 +140,12 @@ async def reconcile_after_ws_recovery(orch: Any) -> ReconciliationResult:
     orch._reconciliation_pending = True
     timeout = _reconcile_timeout(orch)
     settled_ids: set[int] = set()
+    pending_ids = (
+        set(map(int, orch.state.active_contracts))
+        | set(map(int, orch.risk_manager.active_contract_ids))
+        | vars(orch).get("_reconciliation_contract_ids", set())
+    )
+    open_ids: set[int] = set()
     try:
         portfolio = await fetch_portfolio(orch.ws, timeout=timeout)
         open_ids = _open_ids_from_portfolio(portfolio)
@@ -153,7 +165,11 @@ async def reconcile_after_ws_recovery(orch: Any) -> ReconciliationResult:
             mark_ws_offline(orch.ws)
         result.errors.append(type(exc).__name__)
     finally:
-        orch._reconciliation_pending = False
+        unresolved = pending_ids - open_ids - settled_ids - settlement_seen(orch)
+        if unresolved:
+            result.errors.append(f"pendentes_sem_confirmacao={sorted(unresolved)}")
+        orch._reconciliation_contract_ids = unresolved
+        orch._reconciliation_pending = bool(unresolved)
         orch._reconciliation_active = False
         result.duration_ms = (time.monotonic() - started) * 1000.0
         orch.logger.debug(

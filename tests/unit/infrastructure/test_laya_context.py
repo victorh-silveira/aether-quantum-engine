@@ -66,7 +66,9 @@ def test_usage_and_zero_probabilities(caplog):
     )
     assert (p_call, p_put, conf) == (0.0, 1.0, 1.0)
     assert "fallback" in caplog.text
-    assert _extract_choice_probs({"probabilities": {"direction": {"CALL": 0, "PUT": 0}}}, {})[1:3] == (0.5, 0.5)
+    for probabilities in ({"CALL": 0, "PUT": 0}, {"CALL": 0.1}):
+        with pytest.raises(ValueError, match="LAYA_RESPONSE"):
+            _extract_choice_probs({"probabilities": {"direction": probabilities}}, {})
     assert (
         _extract_choice_probs(
             {"probabilities": {"direction": {"CALL": 0.5000000001, "PUT": 0.5}}}, {"ema_20": 0, "ema_50": 1}

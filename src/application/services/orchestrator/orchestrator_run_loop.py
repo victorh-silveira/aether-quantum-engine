@@ -75,10 +75,10 @@ async def run_orchestrator_main_loop(orch: Any) -> None:
             if asyncio.iscoroutine(start_res):
                 await start_res
     if not await setup_session(orch):
-        orch.logger.error("INIT: Abortando motor (falha em PAT, OTP ou WebSocket).")
+        orch.logger.critical("INIT: Abortando motor (falha em PAT, OTP ou WebSocket).")
         return
     if not await start_streams(orch):
-        orch.logger.error("INIT: Abortando motor (falha ao sincronizar velas OHLC).")
+        orch.logger.critical("INIT: Abortando motor (falha ao sincronizar velas OHLC).")
         return
     prepare_orchestrator_run_loop(orch)
     await await_stream_warm_up_gate(orch)

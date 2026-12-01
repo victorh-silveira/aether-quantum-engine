@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from src.application.services.log_dedupe import log_warning_if_changed
@@ -9,7 +10,7 @@ from src.application.services.orchestrator.orchestrator_atomic_state import orch
 from src.application.services.orchestrator.result_utils import api_settlement_label
 from src.application.services.orchestrator.settlement_audit import record_settlement_audit
 from src.application.services.orchestrator.settlement_helpers import (
-    contract_payload_is_settled,
+    confirmed_contract_outcome,
     emit_contract_settlement_log as _emit_contract_settlement_log,
     log_cluster_summary,
     process_settlement_outcome as _process_contract_outcome,
@@ -58,6 +59,7 @@ async def _complete_settlement(
     contract_cycle = int(orch._contract_cycle.get(c_id, 0) or getattr(orch, "_last_result_cycle_id", 0) or 0)
     async with orchestrator_atomic_state_context(orch):
         _process_contract_outcome(orch, payload, contract, c_id, profit, audit_direction=direction)
+        orch._last_official_settle_at = time.time()
         line = _format_settlement_line(orch, c_id, outcome, profit, sym, direction)
         if late:
             line = f"{line} (late)"
@@ -70,7 +72,7 @@ async def _complete_settlement(
 
 async def process_late_settlement_from_payload(orch: Any, poc: dict) -> None:
     """Liquida contrato ausente de active_contracts mas rastreado em risco."""
-    if not contract_payload_is_settled(poc):
+    if not confirmed_contract_outcome(poc):
         return
     c_id = poc.get("contract_id")
     if c_id is None:
@@ -89,6 +91,8 @@ async def process_late_settlement_from_payload(orch: Any, poc: dict) -> None:
             await record_settlement_audit(orch, poc, contract, sym)
         await _complete_settlement(orch, poc, contract, c_id, float(poc.get("profit", 0.0)), late=contract is None)
         settlement_seen(orch).add(c_id)
+        _release_reconciled_contract(orch, c_id)
+        vars(orch).get("_settlement_pending_log_at", {}).pop(c_id, None)
 
 
 async def process_contract_settlement(orch: Any, data: dict) -> None:
@@ -96,7 +100,7 @@ async def process_contract_settlement(orch: Any, data: dict) -> None:
     if "proposal_open_contract" not in data:
         return
     c = data["proposal_open_contract"]
-    if not contract_payload_is_settled(c):
+    if not confirmed_contract_outcome(c):
         return
     c_id = c.get("contract_id")
     if c_id is None:
@@ -126,3 +130,14 @@ async def process_contract_settlement(orch: Any, data: dict) -> None:
             await record_settlement_audit(orch, c, contract, sym)
         await _complete_settlement(orch, c, contract, c_id, float(c.get("profit", 0.0)), late=contract is None)
         settlement_seen(orch).add(c_id)
+        _release_reconciled_contract(orch, c_id)
+        vars(orch).get("_settlement_pending_log_at", {}).pop(c_id, None)
+
+
+def _release_reconciled_contract(orch: Any, contract_id: int) -> None:
+    """Remove pendência atribuída ao contrato oficialmente liquidado."""
+    pending = vars(orch).get("_reconciliation_contract_ids", set())
+    if contract_id in pending:
+        pending.discard(contract_id)
+        if not pending and not getattr(orch, "_reconciliation_active", False):
+            orch._reconciliation_pending = False

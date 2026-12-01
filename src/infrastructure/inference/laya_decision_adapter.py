@@ -47,20 +47,20 @@ def _finite_probability(value: Any, default: float = 0.5) -> float:
 _LAYA_QUESTIONS = {
     "direction": {
         "type": "choice",
-        "instructions": "Based on the technical analysis below, will the next 5-minute candle close higher (CALL) or lower (PUT)?",
+        "instructions": "Compare the next M5 close at target_end with the last known close in recent_candles.",
         "criteria": {
-            "CALL": "Bullish continuation or oversold rebound; price closes higher.",
-            "PUT": "Bearish continuation or overbought pullback; price closes lower.",
+            "CALL": "The next M5 closes above the last known close.",
+            "PUT": "The next M5 closes below the last known close.",
         },
     }
 }
 _LAYA_QUESTIONS_REVERSED = {
     "direction": {
         "type": "choice",
-        "instructions": "Based on the technical analysis below, will the next 5-minute candle close higher (CALL) or lower (PUT)?",
+        "instructions": "Compare the next M5 close at target_end with the last known close in recent_candles.",
         "criteria": {
-            "PUT": "Bearish continuation or overbought pullback; price closes lower.",
-            "CALL": "Bullish continuation or oversold rebound; price closes higher.",
+            "PUT": "The next M5 closes below the last known close.",
+            "CALL": "The next M5 closes above the last known close.",
         },
     }
 }
@@ -93,9 +93,9 @@ def _compact_trading_settings(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def _format_candles_summary(candles: list[Candle], limit: int = 6) -> list[dict[str, float | int]]:
-    """Formata fechamentos e epochs das ultimas velas fechadas."""
+    """Preserva OHLC e epochs das ultimas velas fechadas."""
     tail = candles[-max(1, limit) :]
-    return [{"epoch": bar.epoch, "c": round(bar.close, 2)} for bar in tail]
+    return [{"epoch": bar.epoch, "o": bar.open, "h": bar.high, "l": bar.low, "c": bar.close} for bar in tail]
 
 
 def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 6) -> dict:
@@ -103,7 +103,10 @@ def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, setti
     tail = candles[-max(1, limit) :]
     return {
         "analysis": build_technical_narrative(symbol, indicators, tail),
+        "indicators": indicators,
         "recent_candles": _format_candles_summary(candles, limit),
+        "target_start": tail[-1].epoch + 300,
+        "target_end": tail[-1].epoch + 600,
         "settings": _compact_trading_settings(settings),
     }
 
@@ -120,15 +123,16 @@ def _extract_choice_probs(
         dir_probs = probs_map.get("direction") if isinstance(probs_map, dict) else {}
     if not isinstance(dir_probs, dict):
         dir_probs = {}
-    p_call = _finite_probability(dir_probs.get("CALL"))
-    p_put = _finite_probability(dir_probs.get("PUT"))
+    try:
+        p_call = float(dir_probs["CALL"])
+        p_put = float(dir_probs["PUT"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("LAYA_RESPONSE par CALL/PUT ausente ou invalido") from exc
     total = p_call + p_put
-    if total <= 1e-12:
-        logging.getLogger("AETH").warning("LAYA_RESPONSE | soma nula; fallback=0.5/0.5")
-        p_call, p_put = 0.5, 0.5
-    else:
-        p_call /= total
-        p_put /= total
+    if not (0.0 <= p_call <= 1.0 and 0.0 <= p_put <= 1.0 and total > 1e-12):
+        raise ValueError("LAYA_RESPONSE par CALL/PUT invalido")
+    p_call /= total
+    p_put /= total
     raw_conf = entry.get("answer_confidence", entry.get("confidence"))
     if raw_conf is None:
         conf_map = raw.get("confidence") or {}

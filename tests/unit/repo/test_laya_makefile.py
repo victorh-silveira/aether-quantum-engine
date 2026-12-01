@@ -44,7 +44,7 @@ def test_make_routes_commands_and_preserves_paths_with_spaces(target, expected):
     if target == "app-train":
         assert '--profile "head"' in result.stdout
         assert '--preset "fast"' in result.stdout
-        assert '--warm-start-auto ".cache/laya-r10-gpu-run/seed-17/checkpoint_latest"' in result.stdout
+        assert "--warm-start-auto" not in result.stdout
     if target == "app-train-dry-run":
         assert '--preset "fast"' in result.stdout
     if target in {"app-run", "app-train"}:

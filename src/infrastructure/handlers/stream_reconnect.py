@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING, Any
 
 from src.application.services.orchestrator.engine_mode import training_enabled
 from src.application.services.orchestrator.reconnect_cycle_release import release_trading_cycle_after_reconnect
+from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
 from src.application.services.orchestrator.ws_bootstrap import (
     resolve_public_ws_url,
     subscribe_account_transactions,
     ws_connect_options,
 )
-from src.infrastructure.handlers.stream_timeframe import subscribe_candle_streams, subscribe_tick_streams
 
 
 if TYPE_CHECKING:
@@ -21,15 +21,6 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger("AETH")
-
-
-def _continuous_stream_active(orch: Any) -> bool:
-    """Indica sessao continua com stream OHLC ja sincronizado."""
-    cfg = getattr(orch, "config", None)
-    if isinstance(cfg, dict) and bool(cfg.get("pullback_strategy", {}).get("enabled", False)):
-        return False
-    ready_mono = float(getattr(orch, "_stream_ready_mono", 0.0))
-    return ready_mono > 0.0 and bool(getattr(orch, "running", False))
 
 
 def _needs_profit_table_audit(orch: Any) -> bool:
@@ -51,13 +42,6 @@ def _schedule_profit_audit(orch: Any, *, reason: str) -> None:
         schedule(orch, reason=reason)
 
 
-async def _resubscribe_market_channels(stream: StreamHandler) -> None:
-    """Reenvia subscribe de velas macro/micro e ticks para todos os simbolos."""
-    await subscribe_candle_streams(stream.ws, stream.symbols, stream.macro_granularity)
-    await subscribe_candle_streams(stream.ws, stream.symbols, stream.micro_granularity)
-    await subscribe_tick_streams(stream.ws, stream.symbols)
-
-
 async def _fetch_fresh_otp_ws_url(orch: Any) -> str:
     """Renova OTP REST de uso unico antes de reabrir o WebSocket."""
     refresh = getattr(orch.auth, "refresh_otp_ws_url", None)
@@ -72,35 +56,46 @@ async def execute_stream_reconnect(orch: Any, stream: StreamHandler) -> bool:
     callback = stream.candle_callback
     if callback is None:
         return False
-    skip_ohlc_resub = _continuous_stream_active(orch)
+    stream.is_synchronized = False
     opts = ws_connect_options(orch)
+    market = vars(orch).get("market_ws", orch.ws)
     try:
-        if orch.ws.ws:
-            await orch.ws.close()
-        if training_enabled(orch) or str(getattr(orch, "trading_transport", "ws")).lower() == "rest":
-            await orch.ws.connect(resolve_public_ws_url(orch.config), **opts)
+        if market.ws:
+            await market.close()
+        if (
+            market is not orch.ws
+            or training_enabled(orch)
+            or str(getattr(orch, "trading_transport", "ws")).lower() == "rest"
+        ):
+            await market.connect(resolve_public_ws_url(orch.config), **opts)
         else:
             ws_url = await _fetch_fresh_otp_ws_url(orch)
             await orch.ws.connect(ws_url, **opts)
             orch.ws.subscribe("proposal_open_contract", orch._on_contract_update)
             await subscribe_account_transactions(orch)
-        stream.ws.subscribe("ohlc", stream._on_candle)
-        stream.ws.subscribe("tick", stream._on_tick)
-        if skip_ohlc_resub:
-            logger.debug("WATCHDOG: sessao continua ativa; pulando resubscribe OHLC duplicado")
-        else:
-            await _resubscribe_market_channels(stream)
-        stream.is_synchronized = True
+            for contract_id in tuple(orch.state.active_contracts):
+                await subscribe_open_contract(orch.ws, int(contract_id), timeout=10.0)
+        stream.config["_refresh_deriv_history"] = True
+        try:
+            await stream.start_candle_stream(callback)
+        finally:
+            stream.config.pop("_refresh_deriv_history", None)
+        if any(len(stream.get_closed_candles(symbol, 300)) < 51 for symbol in stream.symbols):
+            raise ConnectionError("M5 insuficiente apos reconexao")
         stream.tick_buffer.reset_live_accumulators()
         stream.tick_buffer.mark_activity()
         loop = asyncio.get_running_loop()
         orch._stream_ready_mono = loop.time()
         release_trading_cycle_after_reconnect(orch)
-        logger.info("WATCHDOG: stream de mercado reconectado")
-        if _needs_profit_table_audit(orch):
+        logger.debug("WATCHDOG: stream de mercado reconectado")
+        if market is orch.ws and _needs_profit_table_audit(orch):
             _schedule_profit_audit(orch, reason="stream_reconnect")
         return True
     except Exception as exc:
-        logger.warning("WATCHDOG: reconnect_stream falhou: %s", exc)
-        _schedule_profit_audit(orch, reason="broker_unavailable")
+        stream.is_synchronized = False
+        market.is_running = False
+        orch._market_reconnect_error = type(exc).__name__
+        logger.debug("WATCHDOG: reconnect_stream falhou (%s)", type(exc).__name__)
+        if market is orch.ws:
+            _schedule_profit_audit(orch, reason="broker_unavailable")
         return False
