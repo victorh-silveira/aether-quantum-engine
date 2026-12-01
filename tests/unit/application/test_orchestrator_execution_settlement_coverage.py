@@ -254,3 +254,21 @@ async def test_execution_settlement_and_outcome_branches():
     assert check_session_limits_before_post_settlement(orch_sw) is True
     assert any("SESSION_STATS |" in call.args[0] for call in orch_sw.logger.info.call_args_list)
     assert any("STOP_WIN |" in call.args[0] for call in orch_sw.logger.info.call_args_list)
+
+    # Polling adaptativo perto da expiracao reduz drift sem violar rate limit
+    import time as _time
+
+    from src.application.services.orchestrator.execution_settlement import _adaptive_poll_delay
+
+    mgr_near = SimpleNamespace(
+        orch=SimpleNamespace(
+            state=SimpleNamespace(active_contracts={1: SimpleNamespace(expiry_time=int(_time.time()) + 2)})
+        )
+    )
+    mgr_far = SimpleNamespace(
+        orch=SimpleNamespace(
+            state=SimpleNamespace(active_contracts={1: SimpleNamespace(expiry_time=int(_time.time()) + 120)})
+        )
+    )
+    assert _adaptive_poll_delay(mgr_near, 3.0) == 0.5
+    assert _adaptive_poll_delay(mgr_far, 3.0) == 3.0

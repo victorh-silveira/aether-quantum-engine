@@ -22,6 +22,17 @@ async def _settlement_poll_delay(seconds: float) -> None:
     await asyncio.sleep(seconds)
 
 
+def _adaptive_poll_delay(exec_mgr: "ExecutionManager", poll: float) -> float:
+    """Acelera polling para 0.5s nos ultimos 5s/pos-expiracao para evitar drift."""
+    contracts = getattr(getattr(exec_mgr.orch, "state", None), "active_contracts", {}) or {}
+    expiries = [
+        int(getattr(c, "expiry_time", 0) or 0) for c in contracts.values() if int(getattr(c, "expiry_time", 0) or 0) > 0
+    ]
+    if expiries and min(expiries) - time.time() <= 5.0:
+        return min(poll, 0.5)
+    return poll
+
+
 def _settlement_grace_period(exec_mgr: "ExecutionManager", execution_cfg: dict, start_time: float) -> float:
     """Calcula periodo de carencia antes de contar polls estagnados."""
     static = settlement_audit.min_elapsed_before_stagnant_polls(
@@ -167,7 +178,7 @@ async def wait_for_settlement(exec_mgr: "ExecutionManager", timeout: int = 3600)
         if stagnant_action == "break":
             break
         await exec_mgr.orch.save_full_state()
-        await _settlement_poll_delay(poll)
+        await _settlement_poll_delay(_adaptive_poll_delay(exec_mgr, poll))
     clear_log_channel(exec_mgr.orch, "settle_stagnant")
 
 

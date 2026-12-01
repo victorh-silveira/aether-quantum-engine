@@ -1,14 +1,15 @@
 # Aether Quantum Engine
 
-[![Python 3.13](https://img.shields.io/badge/Python-3.13.18-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Laya System 1](https://img.shields.io/badge/Laya_System_1-0.5.5-6D28D9?style=for-the-badge)](https://huggingface.co/convaiinnovations/laya)
-[![PyTorch CUDA](https://img.shields.io/badge/PyTorch-CUDA_13.2-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Polars Zero-Copy](https://img.shields.io/badge/Polars-Zero--Copy-0B7285?style=for-the-badge&logo=polars&logoColor=white)](https://pola.rs/)
-[![Rust Native Core](https://img.shields.io/badge/Rust-Native_Core-000000?style=for-the-badge&logo=rust&logoColor=white)](native/aether_core/)
-[![Architecture DDD](https://img.shields.io/badge/Architecture-DDD_%2B_Hexagonal-1E293B?style=for-the-badge)](docs/arquitetura.md)
-[![Coverage 100%](https://img.shields.io/badge/Coverage-100%25_Required-16A34A?style=for-the-badge)](docs/engineering-standards.md)
-[![Code Style Ruff](https://img.shields.io/badge/Style-Ruff_%2B_Interrogate-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)](pyproject.toml)
-[![Asset Deriv R_10 M5](https://img.shields.io/badge/Asset-Deriv_R__10_M5-FF444F?style=for-the-badge)](docs/strategy-laya.md)
+[![Build](https://img.shields.io/badge/build-passing-brightgreen?style=for-the-badge)](https://github.com/victorh-silveira/aether-quantum-engine/actions)
+[![Python 3.13](https://img.shields.io/badge/python-3.13.18-blue?style=for-the-badge)](https://www.python.org/)
+[![Laya System 1](https://img.shields.io/badge/laya-0.5.5-purple?style=for-the-badge)](https://huggingface.co/convaiinnovations/laya)
+[![PyTorch CUDA](https://img.shields.io/badge/pytorch-cuda_13.2-orange?style=for-the-badge)](https://pytorch.org/)
+[![Polars Zero-Copy](https://img.shields.io/badge/polars-zero--copy-teal?style=for-the-badge)](https://pola.rs/)
+[![Rust Native Core](https://img.shields.io/badge/rust-native_core-black?style=for-the-badge)](native/aether_core/)
+[![Architecture DDD](https://img.shields.io/badge/architecture-ddd_%2B_hexagonal-slate?style=for-the-badge)](docs/arquitetura.md)
+[![Coverage 100%](https://img.shields.io/badge/coverage-100%25-brightgreen?style=for-the-badge)](docs/engineering-standards.md)
+[![Code Style Ruff](https://img.shields.io/badge/style-ruff_%2B_interrogate-yellow?style=for-the-badge)](pyproject.toml)
+[![Asset Deriv R_10 M5](https://img.shields.io/badge/asset-deriv_r__10_m5-red?style=for-the-badge)](docs/strategy-laya.md)
 
 Motor autonomo de trading quantitativo na **Deriv** operando contratos **Rise/Fall de 5 minutos (`CALL`/`PUT`)** no indice sintetico **`R_10`** sobre velas **M5 fechadas (`300s`)**, com **100% da decisao binaria** delegada ao modelo **Laya System 1** (`convaiinnovations/laya`, `vegaml=False`), filtros `SKIP` configuraveis, gestao de capital **Kelly + Amortizacao por Payout (`kelly_recovery`)** e encerramento gracioso por **Stop-Win** isolado pelo lucro realizado da sessao.
 

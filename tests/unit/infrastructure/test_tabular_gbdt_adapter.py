@@ -83,6 +83,7 @@ def test_orchestrator_selects_tabular_gbdt_adapter_when_configured():
     }
     orch = Orchestrator(cfg)
     assert isinstance(orch.laya, TabularGbdtDecisionAdapter)
+    assert orch.business_instrumentor is orch.business_metrics
     custom = SimpleNamespace()
     assert Orchestrator(cfg, laya=custom).laya is custom
 
@@ -101,6 +102,9 @@ async def test_place_order_logs_exec_spot_with_candle_close(caplog):
         expiry_time=1794000300,
         entry_spot=100.25,
     )
+    from unittest.mock import MagicMock
+
+    inst = MagicMock()
     orch = SimpleNamespace(
         _active_cycle_id=1,
         config={"orchestrator": {"execution": {}}, "risk_management": {"params": {"stake_min": 1.0}}},
@@ -108,6 +112,7 @@ async def test_place_order_logs_exec_spot_with_candle_close(caplog):
         trade_handler=SimpleNamespace(buy_with_parameters=AsyncMock(return_value=contract)),
         ws=SimpleNamespace(send=AsyncMock(return_value={"proposal_open_contract": {"status": "open"}})),
         trading_transport="ws",
+        business_instrumentor=inst,
     )
     executor = SimpleNamespace(orch=orch)
     with caplog.at_level("INFO", logger="AETH"):
@@ -119,4 +124,5 @@ async def test_place_order_logs_exec_spot_with_candle_close(caplog):
             metrics={"candle_close": 100.20, "laya_probability": 0.65},
         )
     assert placed is contract
+    inst.track_contract_probability.assert_called_once_with(999, 0.65)
     assert "EXEC_SPOT | RB200 CALL | close_t=100.2000 | entry_spot=100.2500 | diff=+0.0500" in caplog.text

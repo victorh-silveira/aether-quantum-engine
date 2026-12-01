@@ -12,12 +12,12 @@
     "model_id": "convaiinnovations/laya",
     "device": "auto",
     "context_candles": 6,
-    "approved_checkpoint": ".cache/laya-r10-gpu-run-v4/seed-17",
+    "approved_checkpoint": "",
     "invert_direction_demo": false,
     "minority_margin_demo_pp": 0.0,
     "minority_bollinger_demo_max": null,
-    "bollinger_consensus_demo_x": 0.05,
-    "bollinger_veto_lower_inversion_demo": true,
+    "bollinger_consensus_demo_x": null,
+    "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
       "enabled": true,
       "min_probability": 0.0,
@@ -149,19 +149,19 @@
       "duration": 5,
       "duration_unit": "m",
       "stake_min": 1.0,
-      "min_stake_pct": 0.01,
+      "min_stake_pct": 0.0,
       "max_stake_pct": 0.02,
       "min_payout_rate": 0.75,
       "stop_win_pct": 0.02
     },
     "kelly": {
-      "mode": "kelly_recovery",
-      "floor_enabled": true,
+      "mode": "kelly_selective",
+      "floor_enabled": false,
       "fraction": 0.05,
       "max_base_pct": 0.0125
     },
     "recovery": {
-      "enabled": true,
+      "enabled": false,
       "method": "payout_amortization",
       "reference_commit": "460c4f41"
     }

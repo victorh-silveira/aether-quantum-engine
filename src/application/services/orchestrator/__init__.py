@@ -124,6 +124,7 @@ class Orchestrator:
         self._profit_table_audit_task: asyncio.Task | None = None
         self.quant_collector = QuantMetricsCollector()
         self.business_metrics = BusinessMetricsInstrumentor()
+        self.business_instrumentor = self.business_metrics
         self._last_interval_cycle_check = 0.0
         self._last_cycle_was_exec_empty = False
         self._last_cycle_cluster_executed = False

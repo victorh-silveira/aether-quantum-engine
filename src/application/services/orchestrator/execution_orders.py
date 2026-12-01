@@ -116,6 +116,8 @@ async def place_order(
         inst.record_cycle(str(symbol), is_execution=True, reason="laya_continuo")
         if hasattr(inst, "runtime"):
             inst.runtime.record_quote_payout(str(symbol), float(contract.buy_price), float(contract.payout))
+        if metrics and "laya_probability" in metrics and hasattr(inst, "track_contract_probability"):
+            inst.track_contract_probability(int(contract.contract_id), float(metrics["laya_probability"]))
     executor.orch.risk_manager.contract_to_symbol[contract.contract_id] = symbol
     req_timeout = float(exec_cfg.get("settlement_request_timeout_seconds", 30.0))
     if str(getattr(executor.orch, "trading_transport", "ws")).lower() != "rest":
