@@ -47,20 +47,20 @@ def _finite_probability(value: Any, default: float = 0.5) -> float:
 _LAYA_QUESTIONS = {
     "direction": {
         "type": "choice",
-        "instructions": "Compare the next M5 close at target_end with the last known close in recent_candles.",
+        "instructions": "Based on the technical analysis below, will the next 5-minute candle close higher (CALL) or lower (PUT)?",
         "criteria": {
-            "CALL": "The next M5 closes above the last known close.",
-            "PUT": "The next M5 closes below the last known close.",
+            "CALL": "Bullish continuation or oversold rebound; price closes higher.",
+            "PUT": "Bearish continuation or overbought pullback; price closes lower.",
         },
     }
 }
 _LAYA_QUESTIONS_REVERSED = {
     "direction": {
         "type": "choice",
-        "instructions": "Compare the next M5 close at target_end with the last known close in recent_candles.",
+        "instructions": "Based on the technical analysis below, will the next 5-minute candle close higher (CALL) or lower (PUT)?",
         "criteria": {
-            "PUT": "The next M5 closes below the last known close.",
-            "CALL": "The next M5 closes above the last known close.",
+            "PUT": "Bearish continuation or overbought pullback; price closes lower.",
+            "CALL": "Bullish continuation or oversold rebound; price closes higher.",
         },
     }
 }
@@ -93,9 +93,9 @@ def _compact_trading_settings(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def _format_candles_summary(candles: list[Candle], limit: int = 6) -> list[dict[str, float | int]]:
-    """Preserva OHLC e epochs das ultimas velas fechadas."""
+    """Formata fechamentos e epochs das ultimas velas fechadas."""
     tail = candles[-max(1, limit) :]
-    return [{"epoch": bar.epoch, "o": bar.open, "h": bar.high, "l": bar.low, "c": bar.close} for bar in tail]
+    return [{"epoch": bar.epoch, "c": round(bar.close, 2)} for bar in tail]
 
 
 def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 6) -> dict:
@@ -103,7 +103,6 @@ def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, setti
     tail = candles[-max(1, limit) :]
     return {
         "analysis": build_technical_narrative(symbol, indicators, tail),
-        "indicators": indicators,
         "recent_candles": _format_candles_summary(candles, limit),
         "target_start": tail[-1].epoch + 300,
         "target_end": tail[-1].epoch + 600,

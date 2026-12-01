@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import Any
 
 from src.application.services.orchestrator.api_maintenance_guard import handle_broker_maintenance_error
@@ -28,6 +29,16 @@ async def _subscribe_open_contract_background(ws: Any, contract_id: int, *, time
         logger.warning("[%s] SETTLE.settle_subscribe: subscribe cid=%s falhou: %s", cid, int(contract_id), exc)
 
 
+def _aligned_m5_duration(duration: int, signal_epoch: Any, now: float | None = None) -> tuple[int, str]:
+    """Alinha expiracao a fronteira M5 (epoch + 600) em segundos para eliminar deriva acumulada."""
+    if int(duration) == 5 and isinstance(signal_epoch, (int, float)) and int(signal_epoch) > 0:
+        current = time.time() if now is None else float(now)
+        remaining = int(int(signal_epoch) + 600 - current)
+        if 15 <= remaining < 300:
+            return remaining, "s"
+    return int(duration), "m"
+
+
 async def place_order(
     executor: Any,
     symbol: str,
@@ -42,10 +53,11 @@ async def place_order(
     exec_cfg = executor.orch.config.get("orchestrator", {}).get("execution", {})
     risk_cfg = executor.orch.config.get("risk_management", {})
     stake_min = float(risk_cfg.get("params", {}).get("stake_min", 1.0))
+    order_duration, order_unit = _aligned_m5_duration(duration, (metrics or {}).get("_order_candle_epoch"))
     params: dict[str, Any] = {
         "contract_type": "CALL",
-        "duration": int(duration),
-        "duration_unit": "m",
+        "duration": order_duration,
+        "duration_unit": order_unit,
         "stake_min": stake_min,
     }
     if metrics and "laya_probability" in metrics:

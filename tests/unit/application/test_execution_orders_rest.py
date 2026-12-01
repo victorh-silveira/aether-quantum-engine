@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from src.application.services.orchestrator.execution_orders import place_order
+from src.application.services.orchestrator.execution_orders import _aligned_m5_duration, place_order
 from src.domain.models.trade import Contract, TradeDirection, TradeStatus
 
 
@@ -39,3 +39,11 @@ async def test_place_order_rest_transport_schedules_settlement():
     assert await place_order(executor, "R_10", TradeDirection.CALL, 0.35) is contract
     orch.auth.rest_client.assert_not_called()
     assert orch.state.balance == 100.0
+
+
+def test_aligned_m5_duration_trims_late_entry_to_candle_boundary():
+    assert _aligned_m5_duration(5, 1_700_000_000, now=1_700_000_309.4) == (290, "s")
+    assert _aligned_m5_duration(5, 1_700_000_000, now=1_700_000_300.0) == (5, "m")
+    assert _aligned_m5_duration(5, 1_700_000_000, now=1_700_000_590.0) == (5, "m")
+    assert _aligned_m5_duration(5, None, now=1_700_000_309.0) == (5, "m")
+    assert _aligned_m5_duration(15, 1_700_000_000, now=1_700_000_309.0) == (15, "m")
