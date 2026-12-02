@@ -95,7 +95,7 @@ class StreamHandler:
             existing=existing,
             quiet=quiet,
         )
-        store[symbol] = merged
+        store[symbol] = merged or store.get(symbol, [])
         self.logger.debug("DATA: Historico %s g=%ss | %d velas (alvo %d)", symbol, granularity, len(merged), count)
         return len(merged)
 

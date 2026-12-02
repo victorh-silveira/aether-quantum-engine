@@ -95,9 +95,20 @@ async def sync_triple_candle_history(handler: Any, callback) -> None:
             elif macro_count == 0:
                 handler.macro_candles.setdefault(symbol, [])
             if mini_count > 0:
-                await handler._fetch_symbol_history(
-                    symbol, mini_count, granularity=handler.mini_granularity, store=handler.mini_candles, quiet=quiet
-                )
+                if (
+                    handler.mini_granularity == handler.micro_granularity
+                    and micro_count >= mini_count
+                    and handler.micro_candles.get(symbol)
+                ):
+                    handler.mini_candles[symbol] = list(handler.micro_candles[symbol])[-mini_count:]
+                else:
+                    await handler._fetch_symbol_history(
+                        symbol,
+                        mini_count,
+                        granularity=handler.mini_granularity,
+                        store=handler.mini_candles,
+                        quiet=quiet,
+                    )
             sync_log(
                 "DATA: %s (%d/%d) | %s:%d %s:%d",
                 sym_label,

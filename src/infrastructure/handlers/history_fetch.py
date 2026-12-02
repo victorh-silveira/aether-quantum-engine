@@ -49,6 +49,15 @@ def is_rate_limit_error(payload: dict) -> bool:
     return "rate limit" in text
 
 
+def is_timeout_error(payload: dict) -> bool:
+    """Indica timeout transitivo da Deriv em resposta ticks_history."""
+    err = payload.get("error")
+    if not err:
+        return False
+    text = f"{err.get('message', '')} {err.get('code', '')}".lower() if isinstance(err, dict) else str(err).lower()
+    return "timed out" in text or "timeout" in text
+
+
 def candles_from_payload(symbol: str, history: list[dict]) -> list[Candle]:
     """Converte candles da API em objetos Candle ordenados por epoch."""
     if not isinstance(history, list):
@@ -140,10 +149,11 @@ async def fetch_paginated_candle_history(
                 continue
             if not res.get("error"):
                 break
-            if is_rate_limit_error(res) and attempt < max_retries:
+            if (is_rate_limit_error(res) or is_timeout_error(res)) and attempt < max_retries:
                 delay = min(backoff_cap, chunk_delay * (backoff_base ** (attempt + 1)))
                 logger.warning(
-                    "DATA | rate limit %s | retry %d/%d em %.2fs",
+                    "DATA | %s %s | retry %d/%d em %.2fs",
+                    "rate limit" if is_rate_limit_error(res) else "timeout",
                     symbol,
                     attempt + 1,
                     max_retries,

@@ -26,6 +26,12 @@ def current_trace_id() -> str | None:
     return _TRACE_ID.get()
 
 
+def clear_trace_context() -> None:
+    """Limpa trace_id e span_id herdados em tasks de background."""
+    _TRACE_ID.set(None)
+    _SPAN_ID.set(None)
+
+
 def current_span_id() -> str | None:
     """Retorna o span_id hex de 16 caracteres ativo no contexto."""
     return _SPAN_ID.get()

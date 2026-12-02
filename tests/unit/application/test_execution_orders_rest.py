@@ -81,3 +81,10 @@ async def test_pending_exec_spot_logs_when_open_contract_arrives():
     orch.logger.info.assert_any_call(
         "EXEC_SPOT | %s %s | close_t=%.4f | entry_spot=%.4f | diff=%+.4f", "R_10", "CALL", 4900.0, 4900.25, 0.25
     )
+
+    from src.application.services.orchestrator.orchestrator_settlement_queue import enqueue_contract_settlement
+
+    orch._pending_exec_spot[88] = ("R_10", "PUT", 4910.0)
+    await enqueue_contract_settlement(orch, {})
+    await enqueue_contract_settlement(orch, {"proposal_open_contract": {"contract_id": 88, "entry_spot": 4909.5}})
+    assert 88 not in orch._pending_exec_spot

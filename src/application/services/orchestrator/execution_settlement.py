@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from src.application.services.log_dedupe import clear_log_channel, log_debug_if_changed, log_warning_if_changed
 from src.infrastructure.api.deriv_protocol import DerivRateLimitError
+from src.infrastructure.telemetry.otel_tracer import clear_trace_context
 from src.presentation.terminal.log_context import clear_log_context
 
 from . import settlement_audit
@@ -138,12 +139,14 @@ async def _handle_stagnant_settlement(
 async def run_settlement_watch(exec_mgr: "ExecutionManager") -> None:
     """Aguarda liquidacao em background e dispara novo ciclo ao concluir."""
     clear_log_context()
+    clear_trace_context()
     try:
         await wait_for_settlement(exec_mgr)
     except Exception as e:
         exec_mgr.logger.error("SETTLE.settle_track: falha no acompanhamento: %s", e)
     finally:
         clear_log_context()
+        clear_trace_context()
         if exec_mgr.orch.running and not exec_mgr.orch.state.active_contracts:
             exec_mgr.orch.schedule_trading_cycle_after_settlement()
 

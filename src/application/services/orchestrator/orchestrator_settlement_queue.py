@@ -178,7 +178,13 @@ async def start_settlement_worker(orch: Any) -> None:
 async def enqueue_contract_settlement(orch: Any, data: dict) -> None:
     """Enfileira payload de liquidacao para processamento fora do hot path."""
     poc = data.get("proposal_open_contract") if isinstance(data, dict) else None
-    if not isinstance(poc, dict) or not confirmed_contract_outcome(poc):
+    if not isinstance(poc, dict):
+        return
+    if poc.get("contract_id") is not None:
+        from src.application.services.orchestrator.settlement_logic import maybe_log_exec_spot  # noqa: PLC0415
+
+        maybe_log_exec_spot(orch, int(poc["contract_id"]), poc)
+    if not confirmed_contract_outcome(poc):
         return
     try:
         c_id = int(poc["contract_id"])
