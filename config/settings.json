@@ -20,15 +20,15 @@
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
       "enabled": true,
-      "min_probability": 0.0,
-      "min_body_atr": 0.0,
+      "min_probability": 0.5005,
+      "min_body_atr": 0.25,
       "bb_extreme_margin": 0.0,
       "bb_extreme_requires_counter_candle": false,
       "max_counter_wick_atr": 0.0,
       "min_atr_ratio": 0.0,
       "max_atr_ratio": 0.0,
       "max_entry_delay_seconds": 30,
-      "block_counter_momentum": false,
+      "block_counter_momentum": true,
       "block_strong_counter_trend": false,
       "max_counter_streak": 0
     }
