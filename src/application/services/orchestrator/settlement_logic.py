@@ -95,11 +95,34 @@ async def process_late_settlement_from_payload(orch: Any, poc: dict) -> None:
         vars(orch).get("_settlement_pending_log_at", {}).pop(c_id, None)
 
 
+def _maybe_log_exec_spot(orch: Any, c_id: int, poc: dict) -> None:
+    """Registra EXEC_SPOT real assim que proposal_open_contract traz entry_spot."""
+    pending = vars(orch).get("_pending_exec_spot")
+    if not isinstance(pending, dict) or c_id not in pending:
+        return
+    raw_spot = poc.get("entry_spot") if poc.get("entry_spot") is not None else poc.get("entry_tick")
+    if raw_spot is None:
+        return
+    symbol, direction_name, close_t = pending.pop(c_id)
+    spot = float(raw_spot)
+    orch.logger.info(
+        "EXEC_SPOT | %s %s | close_t=%.4f | entry_spot=%.4f | diff=%+.4f",
+        symbol,
+        direction_name,
+        close_t,
+        spot,
+        spot - close_t,
+    )
+
+
 async def process_contract_settlement(orch: Any, data: dict) -> None:
     """Lida com mensagem proposal_open_contract liquidada e atualiza estado."""
     if "proposal_open_contract" not in data:
         return
     c = data["proposal_open_contract"]
+    raw_id = c.get("contract_id")
+    if raw_id is not None:
+        _maybe_log_exec_spot(orch, int(raw_id), c)
     if not confirmed_contract_outcome(c):
         return
     c_id = c.get("contract_id")

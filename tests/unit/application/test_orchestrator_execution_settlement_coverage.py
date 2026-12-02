@@ -265,10 +265,18 @@ async def test_execution_settlement_and_outcome_branches():
             state=SimpleNamespace(active_contracts={1: SimpleNamespace(expiry_time=int(_time.time()) + 2)})
         )
     )
+    mgr_mid = SimpleNamespace(
+        orch=SimpleNamespace(
+            state=SimpleNamespace(active_contracts={1: SimpleNamespace(expiry_time=int(_time.time()) + 12)})
+        )
+    )
     mgr_far = SimpleNamespace(
         orch=SimpleNamespace(
             state=SimpleNamespace(active_contracts={1: SimpleNamespace(expiry_time=int(_time.time()) + 120)})
         )
     )
+    mgr_empty = SimpleNamespace(orch=SimpleNamespace(state=SimpleNamespace(active_contracts={})))
+    assert _adaptive_poll_delay(mgr_empty, 3.0) == 3.0
     assert _adaptive_poll_delay(mgr_near, 3.0) == 0.5
-    assert _adaptive_poll_delay(mgr_far, 3.0) == 3.0
+    assert _adaptive_poll_delay(mgr_mid, 3.0) == 3.0
+    assert _adaptive_poll_delay(mgr_far, 3.0) == 30.0

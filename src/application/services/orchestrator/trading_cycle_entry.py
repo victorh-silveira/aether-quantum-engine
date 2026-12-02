@@ -228,7 +228,11 @@ async def run_trading_cycle_if_ready(orch: Any) -> bool:
         orch._active_cycle_id = orch._cycle_seq
         bind_log_context(cycle_id=orch._active_cycle_id, symbol=orch.anchor)
         mark_boundary_cycle_evaluated(orch)
-        with trace_span("aether.trading_cycle", attributes={"cycle_id": orch._active_cycle_id, "symbol": orch.anchor}):
+        with trace_span(
+            "aether.trading_cycle",
+            attributes={"cycle_id": orch._active_cycle_id, "symbol": orch.anchor},
+            new_root=True,
+        ):
             executed = await _execute_laya_cycle(orch, candles)
         commit_trading_cycle_data_signature(orch)
         await mark_bar_processed(orch, orch.anchor, candles[-1].epoch)

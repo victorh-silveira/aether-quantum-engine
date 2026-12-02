@@ -148,8 +148,16 @@ async def test_session_target_bootstrap_and_atomic_state():
     await bootstrap_active_session_targets(orch_cont, 200.0)
     assert orch_cont._session_targets_bootstrapped is True
 
-    async with orchestrator_atomic_state_context(orch):
-        assert orchestrator_balance_snapshot(orch) == 250.0
+    with patch(
+        "src.application.services.orchestrator.orchestrator_atomic_state.logger.isEnabledFor", return_value=True
+    ):
+        async with orchestrator_atomic_state_context(orch):
+            assert orchestrator_balance_snapshot(orch) == 250.0
+        import asyncio
+
+        sm_orch = SimpleNamespace(state_mgr=type("StateManager", (), {"_state_lock": asyncio.Lock()})())
+        async with orchestrator_atomic_state_context(sm_orch):
+            assert sm_orch.state_mgr._state_lock.locked() is not False
     assert _caller_function_name() != ""
     with patch(
         "src.application.services.orchestrator.orchestrator_atomic_state.inspect.currentframe", return_value=None

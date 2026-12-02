@@ -123,6 +123,10 @@ async def place_order(
             spot_txt,
             diff_txt,
         )
+        if spot is None:
+            pending = vars(executor.orch).setdefault("_pending_exec_spot", {})
+            if isinstance(pending, dict):
+                pending[int(contract.contract_id)] = (symbol, direction.name, close_t)
     inst = getattr(executor.orch, "business_instrumentor", None)
     if inst is not None:
         inst.record_cycle(str(symbol), is_execution=True, reason="laya_continuo")

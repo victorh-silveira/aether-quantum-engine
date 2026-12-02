@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from src.application.services.infra_timing_config import resolve_orchestrator_timing_config
+from src.shared.log_levels import TRACE
 
 
 logger = logging.getLogger("AETH")
@@ -41,8 +42,9 @@ async def orchestrator_atomic_state_context(orch: Any) -> AsyncIterator[None]:
     state_mgr = getattr(orch, "state_mgr", None)
     if state_mgr is not None and type(state_mgr).__name__ == "StateManager":
         lock = state_mgr._state_lock
-        caller = inspect.stack()[1].function
-        logger.debug("[LOCK_TRACE] Tentando adquirir _state_lock invocado por: %s", caller)
+        if logger.isEnabledFor(TRACE):
+            caller = inspect.stack()[1].function
+            logger.log(TRACE, "[LOCK_TRACE] Tentando adquirir _state_lock invocado por: %s", caller)
         try:
             await asyncio.wait_for(lock.acquire(), timeout=_state_lock_timeout())
         except TimeoutError as exc:

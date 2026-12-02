@@ -23,13 +23,18 @@ async def _settlement_poll_delay(seconds: float) -> None:
 
 
 def _adaptive_poll_delay(exec_mgr: "ExecutionManager", poll: float) -> float:
-    """Acelera polling para 0.5s nos ultimos 5s/pos-expiracao para evitar drift."""
+    """Reduz polling longe da expiracao (30s) e acelera para 0.5s nos ultimos 5s."""
     contracts = getattr(getattr(exec_mgr.orch, "state", None), "active_contracts", {}) or {}
     expiries = [
         int(getattr(c, "expiry_time", 0) or 0) for c in contracts.values() if int(getattr(c, "expiry_time", 0) or 0) > 0
     ]
-    if expiries and min(expiries) - time.time() <= 5.0:
+    if not expiries:
+        return poll
+    remaining = min(expiries) - time.time()
+    if remaining <= 5.0:
         return min(poll, 0.5)
+    if remaining > 20.0:
+        return max(poll, min(30.0, remaining - 15.0))
     return poll
 
 

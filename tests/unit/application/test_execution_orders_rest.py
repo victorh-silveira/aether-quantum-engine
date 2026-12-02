@@ -47,3 +47,37 @@ def test_aligned_m5_duration_trims_late_entry_to_candle_boundary():
     assert _aligned_m5_duration(5, 1_700_000_000, now=1_700_000_590.0) == (5, "m")
     assert _aligned_m5_duration(5, None, now=1_700_000_309.0) == (5, "m")
     assert _aligned_m5_duration(15, 1_700_000_000, now=1_700_000_309.0) == (15, "m")
+
+
+@pytest.mark.asyncio
+async def test_pending_exec_spot_logs_when_open_contract_arrives():
+    from src.application.services.orchestrator.settlement_logic import process_contract_settlement
+
+    orch = MagicMock()
+    orch._active_cycle_id = 1
+    orch.trading_transport = "rest"
+    orch.state.balance = 100.0
+    orch.config = {"risk_management": {"params": {"stake_min": 0.35, "duration": 5, "duration_unit": "m"}}}
+    orch.risk_manager.contract_to_symbol = {}
+    contract = Contract(
+        contract_id=77,
+        proposal_id="p77",
+        status=TradeStatus.OPEN,
+        buy_price=1.0,
+        payout=1.78,
+        symbol="R_10",
+        direction=TradeDirection.CALL,
+        stake=1.0,
+        expiry_time=600,
+        longcode="x",
+    )
+    orch.trade_handler.buy_with_parameters = AsyncMock(return_value=contract)
+    executor = MagicMock(orch=orch)
+    await place_order(executor, "R_10", TradeDirection.CALL, 1.0, metrics={"candle_close": 4900.0})
+    await process_contract_settlement(orch, {"proposal_open_contract": {"contract_id": 77}})
+    assert 77 in orch._pending_exec_spot
+    await process_contract_settlement(orch, {"proposal_open_contract": {"contract_id": 77, "entry_spot": 4900.25}})
+    assert 77 not in orch._pending_exec_spot
+    orch.logger.info.assert_any_call(
+        "EXEC_SPOT | %s %s | close_t=%.4f | entry_spot=%.4f | diff=%+.4f", "R_10", "CALL", 4900.0, 4900.25, 0.25
+    )
