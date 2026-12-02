@@ -8,7 +8,7 @@
   },
   "laya": {
     "engine": "laya",
-    "tabular_parquet": ".cache/laya-r10-context-v4/candles.parquet",
+    "tabular_parquet": ".cache/laya-r10-context-v5/candles.parquet",
     "model_id": "convaiinnovations/laya",
     "device": "auto",
     "context_candles": 6,
@@ -21,14 +21,14 @@
     "skip_policy": {
       "enabled": true,
       "min_probability": 0.5005,
-      "min_body_atr": 0.25,
+      "min_body_atr": 0.0,
       "bb_extreme_margin": 0.0,
       "bb_extreme_requires_counter_candle": false,
       "max_counter_wick_atr": 0.0,
       "min_atr_ratio": 0.0,
       "max_atr_ratio": 0.0,
       "max_entry_delay_seconds": 30,
-      "block_counter_momentum": true,
+      "block_counter_momentum": false,
       "block_strong_counter_trend": false,
       "max_counter_streak": 0
     }
@@ -161,7 +161,7 @@
       "max_base_pct": 0.0125
     },
     "recovery": {
-      "enabled": true,
+      "enabled": false,
       "method": "payout_amortization",
       "reference_commit": "460c4f41"
     }
