@@ -61,23 +61,44 @@ async def test_purchase_intent_survives_new_executor(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_quarantine_audit_checks_broker_after_900_seconds(monkeypatch, caplog):
+async def test_reconcile_pending_checks_broker_and_releases_when_settled_or_absent(monkeypatch, caplog):
     mock_portfolio = AsyncMock(return_value=[{"contract_id": 25, "proposal_id": "original"}])
     mock_history = AsyncMock(return_value=[])
     module = "src.application.services.orchestrator.purchase_intent"
     monkeypatch.setattr(f"{module}.fetch_portfolio", mock_portfolio)
     monkeypatch.setattr(f"{module}.fetch_profit_table", mock_history)
     monkeypatch.setattr(f"{module}.time.time", lambda: 1000.0)
-    intent = PurchaseIntent(SimpleNamespace(ws=object(), deriv_account_id="demo"), "R_10", 300, "CALL")
-    await intent.audit_unconfirmed(None)
-    await intent.audit_unconfirmed(json.dumps({"requested_at": 101}))
+    client = SimpleNamespace(set=AsyncMock(return_value=True), delete=AsyncMock(return_value=1))
+    intent = PurchaseIntent(SimpleNamespace(ws=object(), deriv_account_id="demo"), "R_10", 600, "PUT")
+    assert await intent.reconcile_pending(client, None) is True
+    assert await intent.reconcile_pending(client, json.dumps({"requested_at": 990})) is False
     mock_portfolio.assert_not_awaited()
-    payload = json.dumps({"requested_at": 100, "epoch": 300, "proposal": "original"})
-    await intent.audit_unconfirmed(payload)
-    mock_history.assert_awaited_once()
+    payload = json.dumps(
+        {
+            "requested_at": 900,
+            "epoch": 300,
+            "symbol": "R_10",
+            "direction": "PUT",
+            "stake": 80.87,
+            "proposal": "original",
+        }
+    )
+    assert await intent.reconcile_pending(client, payload) is False
     assert "25" in caplog.text
+    mock_portfolio.return_value = []
+    mock_history.return_value = [
+        {"contract_id": 31, "shortcode": "PUT_R_10_100_900_1200", "purchase_time": 902, "buy_price": 80.87}
+    ]
+    assert await intent.reconcile_pending(client, payload) is True
+    client.set.assert_awaited_once_with("aether:deriv:purchase-intent:demo:confirmed:R_10:300", "1", ex=900)
+    client.delete.assert_awaited_once()
+    assert not intent._matches_intent({"proposal_id": "original"}, json.loads(payload))
+    assert not intent._matches_intent({"contract_id": 1, "shortcode": "CALL_R_25_1"}, json.loads(payload))
+    assert not intent._matches_intent({"contract_id": 1, "shortcode": "CALL_R_10_1"}, json.loads(payload))
+    mock_history.return_value = []
+    assert await intent.reconcile_pending(client, payload) is True
     mock_portfolio.side_effect = TimeoutError
-    await intent.audit_unconfirmed(payload)
+    assert await intent.reconcile_pending(client, payload) is False
     assert "auditoria de compra incerta falhou" in caplog.text
 
 
