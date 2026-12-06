@@ -1,3 +1,47 @@
+## [6.0.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v5.13.0...v6.0.0) (2026-12-06)
+
+### ⚠ BREAKING CHANGES
+
+* **all:** substitui integralmente a estrategia M15 anterior pelo
+motor continuo Laya System 1 no R_10 M5 e inaugura a versao 6.0.0.
+
+### Funcionalidades
+
+* **all:** adicione adaptador tabular, log de entrada e filtro de contratos reais ([e5ca496](https://github.com/victorh-silveira/aether-quantum-engine/commit/e5ca496b54c9c556702e62c05529adb08b5a9e55))
+* **all:** adicione canal duplo, guarda de compra e auditoria de ciclo ([794cb89](https://github.com/victorh-silveira/aether-quantum-engine/commit/794cb8939cb15c1a92892fb49b920a6b4cb79c68))
+* **all:** adicione evolucao de calibracao, adaptacao de pesos, risco e telemetria ([103ee93](https://github.com/victorh-silveira/aether-quantum-engine/commit/103ee938ca777142a09f06e2677197a7b5708a4c))
+* **all:** consolidar motor continuo laya system 1 no r10 m5 ([fda0d35](https://github.com/victorh-silveira/aether-quantum-engine/commit/fda0d35fad81297bb65af46f39ad11a7a6ced674))
+* **all:** migre risco para modo seletivo e adicione varredura de sinteticos ([9064ec0](https://github.com/victorh-silveira/aether-quantum-engine/commit/9064ec0b14586ebd8aa94d556c5e68ad5f183b90))
+* **engine:** adicione guardas senior de execucao e telemetria de sessao ([0660ec1](https://github.com/victorh-silveira/aether-quantum-engine/commit/0660ec122a81dd2a80b10371a3509faa4f7a19cd))
+* **engine:** aprimore inferencia laya, risco kelly, ddd e documentacao ([46d5968](https://github.com/victorh-silveira/aether-quantum-engine/commit/46d5968a33a8e7636b640b74b43231fd6c0319df))
+* **engine:** habilite cuda e integre fluxo laya ao makefile ([e80ed7e](https://github.com/victorh-silveira/aether-quantum-engine/commit/e80ed7ef744e07870eff35833f0ae754fbfff6fc))
+* **engine:** integre kelly e prepare treinamento temporal do laya ([61edc1c](https://github.com/victorh-silveira/aether-quantum-engine/commit/61edc1c127dca210e405a2ed68c6f21fef9e8f3d))
+* **engine:** refatorar motor continuo R_10 M5 com decisao 100% Laya System 1 ([adcaf8a](https://github.com/victorh-silveira/aether-quantum-engine/commit/adcaf8ac1679005b2c02fb88e49ee0eddce6bd1d))
+* **tools:** adicione fase 1 ml com simetria, gate ev, bf16 e benchmark ([1e61dc3](https://github.com/victorh-silveira/aether-quantum-engine/commit/1e61dc35496137bc556a54297bf16315f0a99f52))
+* **tools:** melhore paginacao historica e adicione auditoria de retorno ao vivo ([6178e1e](https://github.com/victorh-silveira/aether-quantum-engine/commit/6178e1e650b829a766b0c8c91ae755a49904151f))
+
+### Correcoes de Bug
+
+* **all:** ativar modo seletivo e protecao contra derrapagem adversa ([5a5c166](https://github.com/victorh-silveira/aether-quantum-engine/commit/5a5c1663595cca3500ee870eba5a1b16b69c6846))
+* **all:** corrija telemetria, deriva de liquidacao, configuracao e distintivos ([1399bbd](https://github.com/victorh-silveira/aether-quantum-engine/commit/1399bbd6ebb2376ffade5d6d0a7e22dbb2bd35b3))
+* **config:** desativar recuperacao por payout e alinhar filtros do R_10 ([c77b262](https://github.com/victorh-silveira/aether-quantum-engine/commit/c77b2623947369edb31ba3913a26a31075fa174f))
+* **engine:** corrija dados M5 e contexto completo do laya ([7048ed9](https://github.com/victorh-silveira/aether-quantum-engine/commit/7048ed9b8c3916e6d3bb14cd1efb4fc79f8110f7))
+* **orchestrator:** alinha expiracao M5, compacta contexto e reativa recuperacao ([caac337](https://github.com/victorh-silveira/aether-quantum-engine/commit/caac3379e9ffe5bf353cfd4af3d62a1d4575d324))
+* **orchestrator:** otimiza monitoramento de liquidacao, isola rastreamento e registra entrada ([7125e19](https://github.com/victorh-silveira/aether-quantum-engine/commit/7125e1904cbdef50f06319b13ff0fc0cac02d5c6))
+* **orchestrator:** reconcilia intencao de compra pendente apos queda de conexao ([de31cab](https://github.com/victorh-silveira/aether-quantum-engine/commit/de31cabb4f1e2ee2f76655b743ec4599efbc6798))
+* **orchestrator:** trata tempo esgotado na reconexao, isola rastreamento e antecipa entrada ([a24efaa](https://github.com/victorh-silveira/aether-quantum-engine/commit/a24efaa35c28bc00076defe77e4ebd9594e57cc4))
+* **pres:** padronize logs numericos com duas casas decimais ([760cc43](https://github.com/victorh-silveira/aether-quantum-engine/commit/760cc43d82c1518fd9653b1a73c176a63b0f52d5))
+* **test:** remover dependencia scipy no replay e cobrir ramo windows ([a05813b](https://github.com/victorh-silveira/aether-quantum-engine/commit/a05813bfb3d651f4547c86d6b7ea1b18686d133c))
+
+### Refatoracoes Tecnicas
+
+* **all:** remover ajuste fino local e operar apenas com o modelo base ([32d879b](https://github.com/victorh-silveira/aether-quantum-engine/commit/32d879bed4ec6017d6b4363b490ba521c6aaf82e))
+
+### Documentacao
+
+* **repo:** atualizar descricao do projeto para laya system 1 no r10 m5 ([4d8599e](https://github.com/victorh-silveira/aether-quantum-engine/commit/4d8599ec7103a0419288a07da4a3f3614b28342e))
+* **repo:** organize ajuda do make com descricoes objetivas ([087b6ee](https://github.com/victorh-silveira/aether-quantum-engine/commit/087b6eef45e73335a094f742df46d0df27fe9c34))
+
 ## [5.13.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v5.12.0...v5.13.0) (2026-11-25)
 
 ### Funcionalidades
