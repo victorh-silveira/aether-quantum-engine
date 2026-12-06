@@ -8,11 +8,9 @@
   },
   "laya": {
     "engine": "laya",
-    "tabular_parquet": ".cache/laya-r10-context-v5/candles.parquet",
     "model_id": "convaiinnovations/laya",
     "device": "auto",
     "context_candles": 6,
-    "approved_checkpoint": ".cache/laya-r10-gpu-run-v5/seed-17",
     "invert_direction_demo": false,
     "minority_margin_demo_pp": 0.0,
     "minority_bollinger_demo_max": null,

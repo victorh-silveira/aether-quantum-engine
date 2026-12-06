@@ -6,7 +6,7 @@ O harness de agentes reside na pasta canonica [`.agents/`](../.agents/) e e vers
 
 A sincronizacao e testada automaticamente em `tests/unit/repo/test_agent_coverage_matrix.py`.
 
-O menu Make agrupa App, CI/CD e Docker com comandos essenciais e descricoes objetivas em uma frase; a ordem diaria e os fluxos opcionais de treinamento e pre-commit estao documentados em [laya-training.md](laya-training.md).
+O menu Make agrupa App, CI/CD e Docker com comandos essenciais e descricoes objetivas em uma frase; a ordem diaria e o pre-commit seguem a politica operacional em [strategy-laya.md](strategy-laya.md).
 
 A superficie do motor inclui o contrato de exibicao com duas casas decimais nos logs, preservando a precisao interna e as metricas Prometheus.
 
@@ -25,7 +25,7 @@ A superficie do motor inclui o contrato de exibicao com duas casas decimais nos 
 | Redis hiredis / settlement ZSET | [engineering-settlement.md](engineering-settlement.md) + [engineering-devops-cloudops-senior.md](engineering-devops-cloudops-senior.md) | `aether-settlement.mdc` | `aether-redis-hiredis` |
 | Doutrina / sessao continua | [llm-trading-doctrine.md](llm-trading-doctrine.md) | `aether-llm-doctrine.mdc` | `aether-session-review` |
 | Kelly fracionado e recuperacao por payout [1%, 5%] | [strategy-laya.md](strategy-laya.md) + [llm-trading-doctrine.md](llm-trading-doctrine.md) | `aether-risk-sizing.mdc` | `aether-session-review` |
-| Treinamento GPU, Make e promocao temporal Laya | [laya-training.md](laya-training.md) + [engineering-python-deps.md](engineering-python-deps.md) | `aether-laya-decision.mdc` | `aether-laya-engine` + `aether-torch-cuda-infer` |
+| Modelo base Laya, Make e CUDA | [strategy-laya.md](strategy-laya.md) + [engineering-python-deps.md](engineering-python-deps.md) | `aether-laya-decision.mdc` | `aether-laya-engine` + `aether-torch-cuda-infer` |
 | Orchestrator / ciclo M5 | [engineering-orchestrator.md](engineering-orchestrator.md) | `aether-orchestrator.mdc` | `aether-cycle-debug` |
 | Integridade M5 e contexto Laya sem truncamento | [engineering-orchestrator.md](engineering-orchestrator.md) + [strategy-laya.md](strategy-laya.md) | `aether-orchestrator.mdc` + `aether-laya-decision.mdc` | `aether-cycle-debug` + `aether-laya-engine` |
 | Settlement / Redis fila | [engineering-settlement.md](engineering-settlement.md) | `aether-settlement.mdc` | `aether-settlement-debug` |

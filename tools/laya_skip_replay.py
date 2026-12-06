@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import json
 import math
 import time
@@ -223,16 +222,6 @@ def passes(candidate: dict, baseline: dict) -> bool:
     )
 
 
-def checkpoint_cutoff(config: dict, manifest_path: Path) -> int:
-    """Vincula o corte temporal ao manifesto efetivamente usado pelo checkpoint."""
-    checkpoint = Path(config["laya"]["approved_checkpoint"])
-    approval = json.loads((checkpoint / "approval.json").read_text(encoding="utf-8"))
-    raw_manifest = manifest_path.read_bytes()
-    if hashlib.sha256(raw_manifest).hexdigest() != approval["dataset_sha256"]:
-        raise ValueError("Manifesto não corresponde ao dataset do checkpoint ativo")
-    return int(json.loads(raw_manifest)["cutoff"])
-
-
 async def compare_bollinger(adapter, config: dict, selection: list, test: list) -> dict:
     """Seleciona X cronologicamente e mede apenas o candidato congelado no teste."""
     policy = config["laya"].get("skip_policy", {})
@@ -276,13 +265,13 @@ async def run(args: argparse.Namespace) -> dict:
     end = min(args.test_end, int(time.time()))
     selection = list(windows(candles, args.selection_start, args.test_start))
     test = list(windows(candles, args.test_start, end))
+    cutoff: int | None = None
     if manifest := getattr(args, "bollinger_manifest", None):
-        cutoff = checkpoint_cutoff(config, manifest)
+        cutoff = int(json.loads(manifest.read_text(encoding="utf-8"))["cutoff"])
         selection = [pair for pair in selection if pair[0][0].epoch >= cutoff]
         test = [pair for pair in test if pair[0][0].epoch >= cutoff]
     report = {
         "modelo": config["laya"]["model_id"],
-        "checkpoint": config["laya"].get("approved_checkpoint"),
         "periodos_utc_epoch": {"selecao": [args.selection_start, args.test_start], "teste": [args.test_start, end]},
         "amostras": {"selecao": len(selection), "teste": len(test)},
         "alvo": "Fechamento M5 seguinte, aproximação do contrato. Empate conta como perda.",
@@ -297,7 +286,6 @@ async def run(args: argparse.Namespace) -> dict:
         model_id=laya["model_id"],
         device=laya.get("device", "auto"),
         context_candles=int(laya.get("context_candles", 6)),
-        approved_checkpoint=laya.get("approved_checkpoint", ""),
     )
     if getattr(args, "minority", False):
         report.pop("aprovada")

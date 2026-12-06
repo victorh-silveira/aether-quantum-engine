@@ -241,3 +241,9 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
     lazy_adapter = LayaDecisionAdapter(model_id="convaiinnovations/laya", device="auto")
     assert lazy_adapter._ensure_agent() is fake
     assert called["args"] == ("convaiinnovations/laya", "cpu", False)
+
+    from src.infrastructure.inference.laya_decision_adapter import reverse_direction_questions
+
+    rev = reverse_direction_questions({"q1": {"criteria": {"CALL": "up", "PUT": "down"}}, "q2": "plain"})
+    assert list(rev["q1"]["criteria"].keys()) == ["PUT", "CALL"]
+    assert rev["q2"] == "plain"

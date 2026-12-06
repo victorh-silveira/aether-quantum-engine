@@ -94,7 +94,6 @@ async def test_replay_loads_the_configured_checkpoint(monkeypatch):
             "model_id": "base",
             "device": "cuda",
             "context_candles": 7,
-            "approved_checkpoint": "local-checkpoint",
         },
         "risk_management": {"kelly": {}},
     }
@@ -110,9 +109,7 @@ async def test_replay_loads_the_configured_checkpoint(monkeypatch):
     result = await laya_skip_replay.run(
         Namespace(parquet=Path("candles.parquet"), selection_start=120 * 300, test_start=185 * 300, test_end=251 * 300)
     )
-    loader.assert_called_once_with(
-        model_id="base", device="cuda", context_candles=7, approved_checkpoint="local-checkpoint"
-    )
+    loader.assert_called_once_with(model_id="base", device="cuda", context_candles=7)
     assert result["selecao"]["comparacao_direcional"] == compare_directions(observations, {})
 
 

@@ -38,4 +38,4 @@ Implementado em `src/domain/risk/kelly_recovery.py`, adaptado da main `460c4f41`
 - Etapas `ceil(pending/(payout*cap))`; parcela `pending/etapas`. Stake final e o maior valor entre Kelly com piso e parcela/payout, limitada ao teto absoluto de `5.00%` (`RECOVERY`).
 - Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.05`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
 
-O modelo base permanece ativo ate existir checkpoint local aprovado conforme [laya-training.md](laya-training.md). Nao ha promessa de rentabilidade ou eliminacao de losses.
+O motor opera exclusivamente com o modelo base `convaiinnovations/laya` (`vegaml=False`). Nao ha promessa de rentabilidade ou eliminacao de losses.

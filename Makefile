@@ -31,14 +31,7 @@ PYTHON := $(RESOLVE_PY)
 INDICATOR_PYTHON ?= $(PYTHON)
 INDICATOR_TRAIN_MEMORY_MB ?= 3072
 QA_PYTHON ?= $(INDICATOR_PYTHON)
-LAYA_DATA ?= .cache/laya-r10-context-v4
-LAYA_RUN ?= .cache/laya-r10-gpu-run-v4
 LAYA_SETTINGS ?= config/settings.json
-LAYA_DEVICE ?= cuda
-LAYA_TRAIN_PROFILE ?= auto
-LAYA_TRAIN_PRESET ?= fast
-LAYA_WARM_START ?=
-LAYA_ARGS ?=
 
 GREEN  := \033[1;32m
 YELLOW := \033[1;33m
@@ -50,7 +43,7 @@ RESET  := \033[0m
 .DEFAULT_GOAL := help
 
 .PHONY: app-run app-test app-lint app-workflows-lint app-validate app-security app-build app-clean app-install \
-	app-prepare app-train app-train-dry-run app-evaluate app-promote app-benchmark app-cuda-install app-cuda-check app-cuda-runtime-check app-cuda-train-check \
+	app-cuda-install app-cuda-check app-cuda-runtime-check \
 	app-pre-commit app-pre-commit-run app-commit app-setup-wsl help docker-up docker-down \
 	docker-restart docker-reset docker-clean docker-ps docker-logs \
 	docker-smoke docker-bash docker-hydrate docker-timescale-lifecycle lint test
@@ -72,12 +65,7 @@ help:
 	$(call help_command,app-install,Instala dependencias do projeto no ambiente Conda)
 	$(call help_command,app-cuda-install,Instala PyTorch com CUDA e verifica o acesso a GPU)
 	$(call help_command,app-cuda-check,Executa inferencia real do Laya na GPU sem enviar ordens)
-	$(call help_command,app-prepare,Prepara 90 dias de velas R_10 M5 e separa as particoes)
-	$(call help_command,app-train-dry-run,Valida o dataset e o limite de tokens sem carregar pesos)
-	$(call help_command,app-train,Treina o Laya na GPU e seleciona o melhor candidato)
-	$(call help_command,app-evaluate,Compara o candidato com o modelo base no teste reservado)
-	$(call help_command,app-promote,Aprova o checkpoint validado sem ativar sua execucao)
-	$(call help_command,app-run,Verifica CUDA e inicia o motor com o checkpoint configurado)
+	$(call help_command,app-run,Verifica CUDA e inicia o motor com o modelo base Laya)
 	@printf '\n$(YELLOW)CI/CD$(RESET)\n'
 	$(call help_subcategory,Local)
 	$(call help_command,app-lint,Verifica estilo e qualidade de codigo e configuracoes)
@@ -175,27 +163,6 @@ app-cuda-runtime-check:
 
 app-cuda-check:
 	$(PYTHON) -m tools.laya_cuda_check --mode laya --settings "$(LAYA_SETTINGS)"
-
-app-cuda-train-check:
-	$(PYTHON) -m tools.laya_cuda_check --mode training --settings "$(LAYA_SETTINGS)"
-
-app-prepare:
-	$(PYTHON) -m tools.laya_workflow prepare --data "$(LAYA_DATA)" --settings "$(LAYA_SETTINGS)" $(LAYA_ARGS)
-
-app-train: app-cuda-runtime-check
-	$(PYTHON) -m tools.laya_workflow train --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --profile "$(LAYA_TRAIN_PROFILE)" --preset "$(LAYA_TRAIN_PRESET)" $(if $(strip $(LAYA_WARM_START)),--warm-start-auto "$(LAYA_WARM_START)") $(LAYA_ARGS)
-
-app-train-dry-run:
-	$(PYTHON) -m tools.laya_workflow train --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --dry-run --preset "$(LAYA_TRAIN_PRESET)" $(if $(strip $(LAYA_WARM_START)),--warm-start-auto "$(LAYA_WARM_START)") $(LAYA_ARGS)
-
-app-evaluate:
-	$(PYTHON) -m tools.laya_workflow evaluate --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" --device "$(LAYA_DEVICE)" $(LAYA_ARGS)
-
-app-promote:
-	$(PYTHON) -m tools.laya_workflow promote --data "$(LAYA_DATA)" --run "$(LAYA_RUN)" $(LAYA_ARGS)
-
-app-benchmark:
-	$(PYTHON) -m tools.laya_workflow benchmark --data "$(LAYA_DATA)" $(LAYA_ARGS)
 
 app-run: app-cuda-runtime-check
 	$(PYTHON) run.py

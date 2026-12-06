@@ -13,7 +13,6 @@ from typing import Any
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
-from src.infrastructure.inference.laya_checkpoint import resolve_approved_checkpoint
 from src.infrastructure.inference.laya_context import encode_laya_context, validate_laya_usage
 from src.infrastructure.inference.laya_narrative import build_technical_narrative
 
@@ -189,13 +188,11 @@ class LayaDecisionAdapter:
         device: str = "auto",
         context_candles: int = 6,
         agent: Any | None = None,
-        approved_checkpoint: str = "",
     ) -> None:
         self.model_id = model_id
         self.device = device
         self.context_candles = max(1, int(context_candles))
         self._agent = agent
-        self.approved_checkpoint = approved_checkpoint
         self.model_version = model_id
 
     def _ensure_agent(self) -> Any:
@@ -213,8 +210,8 @@ class LayaDecisionAdapter:
         import torch  # noqa: PLC0415
 
         resolved_device = ("cuda" if torch.cuda.is_available() else "cpu") if self.device == "auto" else self.device
-        checkpoint, self.model_version = resolve_approved_checkpoint(self.model_id, self.approved_checkpoint)
-        self._agent = laya.load(checkpoint, device=resolved_device, vegaml=False)
+        self.model_version = self.model_id
+        self._agent = laya.load(self.model_id, device=resolved_device, vegaml=False)
         return self._agent
 
     def _predict_sync(

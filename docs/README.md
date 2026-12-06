@@ -5,7 +5,6 @@ Indice central de documentacao tecnica de engenharia, arquitetura, treinamento G
 ## Estrategia, Risco & Treinamento
 
 - **Estrategia Continua Laya System 1:** [`strategy-laya.md`](strategy-laya.md)
-- **Treinamento GPU, Calibracao & Promocao:** [`laya-training.md`](laya-training.md)
 - **Playbook de Execucao Senior:** [`binary-senior-playbook.md`](binary-senior-playbook.md)
 - **Doutrina de Trading & Inferencia:** [`llm-trading-doctrine.md`](llm-trading-doctrine.md)
 - **Matematica, Kelly e Risco:** [`medallion.md`](medallion.md) e [`sample-size-lln.md`](sample-size-lln.md)

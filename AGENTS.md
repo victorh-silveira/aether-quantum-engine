@@ -39,9 +39,9 @@ Ponto de entrada unico e soberano para agentes autonomos de IA e desenvolvedores
 - **Kelly Fracionado:** `f=(b*p-(1-p))/b`, multiplicador e teto base configuraveis via `risk_management.kelly.fraction` (atual `0.05`) e `risk_management.kelly.max_base_pct` (atual `0.0125`) com payout liquido cotado. Nao elevar probabilidades para fabricar edge.
 - **Modo Seletivo (`kelly_selective`):** Com `floor_enabled: false` e `skip_policy.min_probability: 0.562`, ciclos sem vantagem matematica positiva (`edge <= 0`) sao vetados (`SKIP`), preservando o teto absoluto de 5% por ordem quando houver edge positivo.
 - **Protecao de Derrapagem:** `orchestrator.execution.max_adverse_spot_slippage_atr` (`0.10 ATR`) veta compras cujo `spot` na cotacao ja se deslocou contra a direcao acima do limite configurado.
-- **Treinamento GPU:** Preparar 90 dias R_10 M5, dividir temporalmente 60/10/10/20 e calibrar fora do treino; treinamento exige CUDA. Promover e ativar por padrao o checkpoint selecionado em `laya.approved_checkpoint` (via `make app-promote` ou `--allow-unapproved-override` em Demo, preservando validacao de hashes e `approval.json`). Referencia: `docs/laya-training.md`.
-- **Make e CUDA:** `make app-cuda-install` instala PyTorch CUDA; `app-cuda-check` e `app-cuda-train-check` validam inferencia e backward sem ordens. Usar `app-prepare`, `app-train`, `app-evaluate`, `app-promote` e `app-run`; perfil auto=head em GPUs de ate 12 GiB. Full exige 12 GiB livres, head exige 3 GiB livres. Runtime e treino verificam CUDA antes de iniciar pelo Makefile.
-- **Organizacao do Make:** Ajuda compacta em App, CI/CD e Docker, somente comandos e descricoes objetivas em uma frase; CI/CD subdividido em Local, Pre-commit e Workflows. Sem metadados, caminhos ou tutoriais no menu. Rotina diaria: docker-up seguido de app-run; orientacoes completas em docs/laya-training.md.
+- **Modelo Base Laya:** Operacao exclusiva com o modelo base `convaiinnovations/laya` (`vegaml=False`), sem fine-tuning local ou checkpoints promovidos.
+- **Make e CUDA:** `make app-cuda-install` instala PyTorch CUDA; `make app-cuda-check` e `make app-cuda-runtime-check` validam inferencia e GPU sem ordens. `make app-run` verifica CUDA antes de iniciar pelo Makefile.
+- **Organizacao do Make:** Ajuda compacta em App, CI/CD e Docker, somente comandos e descricoes objetivas em uma frase; CI/CD subdividido em Local, Pre-commit e Workflows. Sem metadados, caminhos ou tutoriais no menu. Rotina diaria: docker-up seguido de app-run.
 
 ---
 

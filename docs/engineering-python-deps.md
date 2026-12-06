@@ -4,7 +4,7 @@
 
 O host usa CPython 3.13 e PyTorch 2.15.0. `make app-cuda-install` instala `torch==2.15.0+cu132` a partir do indice oficial fixado em requirements-cuda.txt, incluindo runtime CUDA 13.2. O driver NVIDIA deve estar acessivel ao host Windows usado pelo Python Conda, mesmo que os comandos sejam disparados pelo WSL.
 
-Validar com `make app-cuda-check` (tensor e Laya na GPU) e `make app-cuda-train-check` (backward e otimizador sem salvar pesos). `make app-run` e `make app-train` verificam CUDA antes de iniciar. A RTX 4060 de 8 GiB utiliza o perfil head por padrao; detalhes em [laya-training.md](laya-training.md).
+Validar com `make app-cuda-check` (tensor e Laya na GPU) e `make app-cuda-runtime-check` (CUDA runtime). `make app-run` verifica CUDA antes de iniciar o motor com o modelo base `convaiinnovations/laya`.
 
 Pins: [`app/requirements.txt`](../app/requirements.txt), [`app/requirements-dev.txt`](../app/requirements-dev.txt), Docker `infra/docker/*/requirements.txt`. Runtime: [`engineering-python-313-runtime.md`](engineering-python-313-runtime.md). CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md).
 

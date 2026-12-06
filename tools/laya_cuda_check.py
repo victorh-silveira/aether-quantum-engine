@@ -9,9 +9,7 @@ from pathlib import Path
 
 from src.domain.indicators.technical_indicators import compute_indicators
 from src.domain.models.market_data import Candle
-from src.infrastructure.inference.laya_context import encode_laya_context
-from src.infrastructure.inference.laya_decision_adapter import _LAYA_QUESTIONS, LayaDecisionAdapter, build_laya_state
-from tools.laya_workflow.training import cuda_preflight, resolve_training_profile
+from src.infrastructure.inference.laya_decision_adapter import LayaDecisionAdapter
 
 
 def runtime_check(torch) -> dict:
@@ -47,15 +45,12 @@ def sample_bars() -> list[Candle]:
     return bars
 
 
-async def check_laya(settings: dict, mode: str, torch) -> dict:
-    """Comprova forwards na GPU e, opcionalmente, atualiza cabeca somente em memoria."""
-    from laya.train import TrainConfig, items_from_rows, train_model  # noqa: PLC0415
-
+async def check_laya(settings: dict, torch) -> dict:
+    """Comprova forwards do modelo base Laya na GPU sem gravar ou enviar ordens."""
     config = settings.get("laya", {})
     adapter = LayaDecisionAdapter(
         model_id=config.get("model_id", "convaiinnovations/laya"),
         device=config.get("device", "auto"),
-        approved_checkpoint=config.get("approved_checkpoint", ""),
     )
     agent = adapter._ensure_agent()
     forwards = []
@@ -72,52 +67,14 @@ async def check_laya(settings: dict, mode: str, torch) -> dict:
         bars = sample_bars()
         indicators = compute_indicators(bars).to_dict()
         decision = await adapter.decide("R_10", bars, indicators, settings)
-        report = {
+        return {
             "model_version": decision.model_version,
             "forward_device": forwards[-1],
             "direction": decision.direction.name,
             "probability": decision.probability,
             "latency_ms": round(decision.latency_ms, 2),
+            "cuda_forwards": len(forwards),
         }
-        if mode == "training":
-            gpu = cuda_preflight(torch)
-            profile = resolve_training_profile(gpu)
-            state = build_laya_state("R_10", bars, indicators, settings)
-            text, budget, _ = encode_laya_context(agent, state, _LAYA_QUESTIONS)
-            rows = [
-                {"state": text, "questions": _LAYA_QUESTIONS, "expected": {"direction": label}}
-                for label in ("CALL", "PUT")
-            ]
-            items, skipped = items_from_rows(agent.tok, rows, budget, agent.cfg.get("head_max_len", 192))
-            if skipped or len(items) != 2:
-                raise RuntimeError("Exemplos de diagnostico rejeitados")
-            parameters = {
-                name: param for name, param in agent.model.named_parameters() if not name.startswith("encoder.")
-            }
-            before = {name: param.detach().clone() for name, param in parameters.items()}
-            history = train_model(
-                agent.model,
-                agent.tok,
-                items,
-                TrainConfig(
-                    epochs=1,
-                    micro_batch=1,
-                    grad_accum=1,
-                    # Isola o backward CUDA de overflow do escalonador FP16 do SDK.
-                    amp=False,
-                    freeze_encoder=profile == "head",
-                    gradient_checkpointing=True,
-                ),
-                torch.device("cuda"),
-                budget,
-                agent.cfg.get("head_max_len", 192),
-            )
-            changed = any(not torch.equal(before[name], param.detach()) for name, param in parameters.items())
-            if not changed or not all(math.isfinite(value) for value in history):
-                raise RuntimeError("Backward/otimizador Laya nao atualizaram a cabeca corretamente")
-            report.update(training_profile=profile, training_loss=history, optimizer_updated=True)
-        report["cuda_forwards"] = len(forwards)
-        return report
     finally:
         hook.remove()
 
@@ -127,12 +84,12 @@ def main() -> None:
     import torch  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("runtime", "laya", "training"), default="laya")
+    parser.add_argument("--mode", choices=("runtime", "laya"), default="laya")
     parser.add_argument("--settings", type=Path, default=Path("config/settings.json"))
     args = parser.parse_args()
     report = runtime_check(torch)
     if args.mode != "runtime":
-        report.update(asyncio.run(check_laya(json.loads(args.settings.read_text(encoding="utf-8")), args.mode, torch)))
+        report.update(asyncio.run(check_laya(json.loads(args.settings.read_text(encoding="utf-8")), torch)))
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

@@ -13,7 +13,6 @@ Mapa SSOT das fontes de log do motor continuo Laya System 1. Contrato normativo:
 | Decisao & Skip | [`trading_cycle_entry.py`](../src/application/services/orchestrator/trading_cycle_entry.py) | `INIT`, `SKIP \| ...`, `EXEC_ERR` | `SKIP` registrado sem chamada `proposal` |
 | Sizing & Ordem | [`laya_quote_sizing.py`](../src/infrastructure/handlers/laya_quote_sizing.py) e [`execution_orders.py`](../src/application/services/orchestrator/execution_orders.py) | `KELLY`, `RECOVERY`, `EXEC` | stake final revalidada na Deriv |
 | Liquidacao & Stop | [`settlement_outcome.py`](../src/application/services/orchestrator/settlement_outcome.py) e [`settle_log.py`](../src/presentation/terminal/settle_log.py) | `SETTLE`, `STOP_WIN` | `STOP_WIN` disparado por `realized_session_pnl` |
-| Treino GPU | `tools/laya_workflow/` | `TRAIN_*`, `CALIB_*`, `EVAL_*` | pipeline offline CUDA (`app-prepare`, `app-train`, `app-evaluate`) |
 | Scripts QA | `scripts/operations/clean_workspace.py` | `print` estruturado | lint, validate, test e security |
 
 ## Nomes de Logger

@@ -335,3 +335,20 @@ async def test_laya_cycle_skips_when_payout_below_minimum(monkeypatch):
     ]
     assert any("motivo=payout_baixo(0.65<0.75)" in line for line in logged)
     instrumentor.record_cycle.assert_called_once()
+
+
+def test_orchestrator_accepts_injected_laya_adapter():
+    from src.application.services.orchestrator import Orchestrator
+
+    cfg = {
+        "anchor": "R_10",
+        "symbols": ["R_10"],
+        "trading": {"mode": "demo"},
+        "api_config": {"request_timeout_seconds": 30},
+        "data_handler": {"buffer_limit": 512, "granularity": 86400, "micro_granularity": 300},
+        "laya": {"engine": "laya"},
+        "infra": {"enabled": False},
+        "risk_management": {"params": {"stake_min": 1.0}},
+    }
+    custom = SimpleNamespace()
+    assert Orchestrator(cfg, laya=custom).laya is custom

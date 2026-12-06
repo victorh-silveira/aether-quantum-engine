@@ -296,3 +296,11 @@ def test_business_metrics_instrumentor_confirmed_setups_count():
     instrumentor.update_confirmed_setups_count(3)
     payload = instrumentor.format_prometheus_metrics()
     assert "aether_indicator_confirmed_setups_count 3" in payload
+
+
+def test_business_metrics_instrumentor_calibration_drift_alert():
+    instrumentor = BusinessMetricsInstrumentor()
+    for idx in range(20):
+        instrumentor.track_contract_probability(idx, 0.90)
+        instrumentor.record_trade("R_10", "CALL", contract_id=idx, won=False, profit=-10.0)
+    assert instrumentor.is_calibration_drift_alert() is True

@@ -68,14 +68,11 @@ Implementada em [`kelly_recovery.py`](src/domain/risk/kelly_recovery.py) e confi
 | `make app-run` | Verifica CUDA e inicia o motor continuo no `R_10` M5 com logs estruturados |
 | `make docker-ps` / `make docker-logs` | Inspeciona o estado e os logs dos containers |
 
-### Treinamento GPU (CUDA)
+### GPU (CUDA) & Modelo Base Laya
 
 | Comando | Descricao |
 | --- | --- |
-| `make app-cuda-install` / `make app-cuda-check` | Instala PyTorch CUDA e valida inferencia na GPU sem enviar ordens |
-| `make app-prepare` | Coleta e particiona 90 dias de velas `R_10` M5 (`60/10/10/20`) |
-| `make app-train` | Executa fine-tuning e calibracao na GPU (`profile=auto`, `preset=fast` ou `complete`) |
-| `make app-evaluate` / `make app-promote` | Compara candidato vs base no `test.jsonl` reservado e aprova checkpoint valido |
+| `make app-cuda-install` / `make app-cuda-check` | Instala PyTorch CUDA e valida inferencia do modelo base `convaiinnovations/laya` na GPU |
 
 ### Qualidade, Testes & CI/CD
 
@@ -95,6 +92,5 @@ Implementada em [`kelly_recovery.py`](src/domain/risk/kelly_recovery.py) e confi
 - **Guia de Agentes & Regras Globais:** [`AGENTS.md`](AGENTS.md)
 - **Arquitetura DDD & Hexagonal:** [`docs/arquitetura.md`](docs/arquitetura.md)
 - **Estrategia Laya System 1:** [`docs/strategy-laya.md`](docs/strategy-laya.md)
-- **Treinamento GPU & Promocao:** [`docs/laya-training.md`](docs/laya-training.md)
 - **Orquestrador & Ciclo M5:** [`docs/engineering-orchestrator.md`](docs/engineering-orchestrator.md)
 - **Configuracoes SSOT:** [`docs/engineering-settings-ssot.md`](docs/engineering-settings-ssot.md)

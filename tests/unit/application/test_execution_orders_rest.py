@@ -115,3 +115,45 @@ async def test_place_order_returns_none_on_spot_slippage_veto():
     assert res is None
     guard = orch.trade_handler.buy_with_parameters.await_args.kwargs["params"]["_laya_spot_guard"]
     assert guard == {"candle_close": 4976.6, "atr_14": 2.5, "max_slip_atr": 0.1}
+
+
+@pytest.mark.asyncio
+async def test_place_order_logs_exec_spot_with_candle_close(caplog):
+    from types import SimpleNamespace
+
+    from src.domain.risk.risk_manager import RiskManager
+
+    contract = Contract(
+        contract_id=999,
+        proposal_id="p1",
+        status=TradeStatus.OPEN,
+        symbol="RB200",
+        direction=TradeDirection.CALL,
+        buy_price=10.0,
+        payout=19.53,
+        stake=10.0,
+        expiry_time=1794000300,
+        entry_spot=100.25,
+    )
+    inst = MagicMock()
+    orch = SimpleNamespace(
+        _active_cycle_id=1,
+        config={"orchestrator": {"execution": {}}, "risk_management": {"params": {"stake_min": 1.0}}},
+        risk_manager=RiskManager(),
+        trade_handler=SimpleNamespace(buy_with_parameters=AsyncMock(return_value=contract)),
+        ws=SimpleNamespace(send=AsyncMock(return_value={"proposal_open_contract": {"status": "open"}})),
+        trading_transport="ws",
+        business_instrumentor=inst,
+    )
+    executor = SimpleNamespace(orch=orch)
+    with caplog.at_level("INFO", logger="AETH"):
+        placed = await place_order(
+            executor,
+            "RB200",
+            TradeDirection.CALL,
+            10.0,
+            metrics={"candle_close": 100.20, "laya_probability": 0.65},
+        )
+    assert placed is contract
+    inst.track_contract_probability.assert_called_once_with(999, 0.65)
+    assert "EXEC_SPOT | RB200 CALL | close_t=100.2000 | entry_spot=100.2500 | diff=+0.0500" in caplog.text

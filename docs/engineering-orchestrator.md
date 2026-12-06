@@ -1,6 +1,6 @@
 # Orchestrator e Ciclo Continuo M5 (`R_10`)
 
-O orquestrador (`src/application/services/orchestrator/`) opera em loop continuo no `R_10` com velas M5 fechadas (`period_seconds=300`) e filtros `SKIP` opcionais configurados exclusivamente via `laya.skip_policy` em `config/settings.json`. `make app-run` verifica CUDA e inicia o motor; `make app-train` executa o treinamento offline separado, sem enviar ordens.
+O orquestrador (`src/application/services/orchestrator/`) opera em loop continuo no `R_10` com velas M5 fechadas (`period_seconds=300`) e filtros `SKIP` opcionais configurados exclusivamente via `laya.skip_policy` em `config/settings.json`. `make app-run` verifica CUDA e inicia o motor com o modelo base `convaiinnovations/laya`.
 
 ## Fluxo de Cada Ciclo M5
 
