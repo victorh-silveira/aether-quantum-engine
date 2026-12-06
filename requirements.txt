@@ -20,3 +20,12 @@ minio>=7.2                     # SDK para integração com armazenamento de obje
 # ---- DEEP LEARNING & INFERENCIA ----
 torch==2.15.0                  # Host/CI; variante NVIDIA em requirements-cuda.txt
 laya==0.5.5                    # Motor System 1 nao-autoregressivo para decisao binaria calibrada CALL/PUT
+
+# ---- OBSERVABILIDADE & OPENTELEMETRY ----
+opentelemetry-api==1.46.1
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1
+opentelemetry-instrumentation-httpx==0.67b1
+opentelemetry-instrumentation-asyncpg==0.67b1
+opentelemetry-instrumentation-redis==0.67b1
+opentelemetry-instrumentation-logging==0.67b1
