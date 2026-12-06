@@ -13,7 +13,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
-from scipy.stats import binomtest
 
 from src.domain.indicators.technical_indicators import IndicatorSnapshot, compute_indicators
 from src.domain.models.laya_decision import LayaDecision
@@ -193,7 +192,18 @@ def minority_score(observations: list[Observation], threshold_pp: float) -> dict
         "erros_corrigidos": restored,
         "acertos_perdidos": lost,
         "inversoes_com_alvo_binario": changes,
-        "p_valor_unilateral": float(binomtest(restored, changes, 0.5, alternative="greater").pvalue)
+        "p_valor_unilateral": min(
+            1.0,
+            sum(
+                math.exp(
+                    math.lgamma(changes + 1)
+                    - math.lgamma(i + 1)
+                    - math.lgamma(changes - i + 1)
+                    + changes * math.log(0.5)
+                )
+                for i in range(restored, changes + 1)
+            ),
+        )
         if changes
         else None,
     }
