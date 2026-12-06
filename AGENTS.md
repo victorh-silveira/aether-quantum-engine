@@ -1,6 +1,6 @@
-# AGENTS.md — Aether Quantum Engine (Branch Laya Continuo R_10)
+# AGENTS.md — Aether Quantum Engine (v6.0.0 — Laya System 1 R_10)
 
-Ponto de entrada unico e soberano para agentes autonomos de IA e desenvolvedores nesta branch de refatoracao 100% orientada ao **Laya System 1**.
+Ponto de entrada unico e soberano para agentes autonomos de IA e desenvolvedores do motor **Laya System 1**.
 
 ---
 
@@ -29,7 +29,7 @@ Ponto de entrada unico e soberano para agentes autonomos de IA e desenvolvedores
 
 - **Ativo Unico:** **`R_10`** (Volatility 10 Index — Deriv).
 - **Contrato Operacional:** Rise/Fall (`CALL`/`PUT`) com duracao fixa de **5 minutos** (`duration=5`, `duration_unit="m"`, velas M5 `period_seconds=300`).
-- **Politica de Continuidade e SKIP Configuravel:** A direcao binaria (`CALL`/`PUT`) e 100% decidida pelo Laya (em empate exato `0.5 / 0.5`, `ema_20 >= ema_50 -> CALL`, senao `PUT`). Filtros de `SKIP` sao opcionais e configuraveis exclusivamente via `laya.skip_policy` em `config/settings.json` (`min_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`), registrando `SKIP | ...` no log. O encerramento gracioso da sessao ocorre quando o stop-win configuravel em `risk_management.params.stop_win_pct` (atualmente `0.05` = `5%`) e atingido.
+- **Politica de Continuidade e SKIP Configuravel:** A direcao binaria (`CALL`/`PUT`) e 100% decidida pelo Laya (em empate exato `0.5 / 0.5`, `ema_20 >= ema_50 -> CALL`, senao `PUT`). Filtros de `SKIP` sao opcionais e configuraveis exclusivamente via `laya.skip_policy` em `config/settings.json` (`min_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`), registrando `SKIP | ...` no log. O encerramento gracioso da sessao ocorre quando o stop-win configuravel em `risk_management.params.stop_win_pct` (atualmente `0.02` = `2%`) e atingido.
 - **Pacote de Indicadores Passado ao Laya (`compute_indicators`):** `EMA(9,20,21,50)`, `ema_spread_atr`, `ema20_slope`, `ema50_slope`, `RSI(7,14)`, `MACD(12,26,9)`, `Stochastic(14,3)`, `CCI(14)`, `CMO(14)`, `Williams%R(14)`, `ROC(14)`, `ADX/DI(14,20)`, `ATR(14,50)`, `atr_ratio`, `Bollinger %B/Width`, `Keltner %B`, `Hurst(14)`, `body_atr`, `upper/lower_wick_atr`, `candle_dir`, `streak` e `session_zscore`.
 - **Logs Obrigatorios no `make app-run`:** Todo ciclo M5 imprime `INDICATORS | ...` (todos os indicadores calculados) e `LAYA_DECISION | ...` (`dir`, `P(CALL)`, `P(PUT)`, `prob`, `conf`, `lat`, `stake`, `banca`).
 - **Integridade de Inferencia:** Usar exclusivamente o buffer M5 fechado, com pelo menos 51 barras e identidade preservada durante a inferencia. Dimensionar o contexto pelo tokenizer real e rejeitar truncamento; `LAYA_CONTEXT` registra epoch, assinatura e consumo de tokens. Nao alterar probabilidades artificialmente nem interpretar confianca como taxa de acerto financeiro validada.

@@ -13,10 +13,10 @@ O arquivo `config/settings.json` e a fonte unica de verdade (SSOT) para configur
 - O pacote M5 usa EMA(9, 20, 21, 50), RSI(7, 14), MACD(12, 26, 9), estocástico(14, 3), CCI/CMO/Williams %R/ROC(14), ADX e DI(14, 20), ATR(14, 50), Bollinger(20, 2 desvios), Keltner(EMA20, ±2 ATR14) e Hurst(14). O mesmo cálculo inclui estrutura da vela, sequência direcional e z-score da sessão UTC sobre as velas disponíveis na janela causal.
 - O carregamento inicial pede 121 velas para poder usar até 120 velas fechadas mesmo quando o histórico traz também a vela corrente. Indicadores e decisão são registrados logo após a inferência. O dimensionamento é registrado após a política ou a cotação.
 - Em demo, `bb_extreme_margin: 0.10` e `bb_extreme_requires_counter_candle: true` vetam PUT com BB%B de até 0,10 se a última vela fechada subiu, ou CALL com BB%B de pelo menos 0,90 se ela caiu. O motivo permanece `extremo_banda`. Sem a exigência de vela contrária, o filtro de extremos conserva o comportamento original.
-- `risk_management.params`: fonte unica de `duration: 5`, `duration_unit: "m"`, `stake_min: 1.0`, `min_stake_pct: 0.01`, `max_stake_pct: 0.02`, `stop_win_pct: 0.02`.
-- `risk_management.kelly`: `fraction: 0.05` (multiplicador da fracao Kelly positiva) e `max_base_pct: 0.0125` (teto base de 1,25% sem `RECOVERY`); nao fabricar probabilidade minima.
-- `risk_management.recovery`: `enabled: true`, `method: "payout_amortization"`, `reference_commit: "460c4f41"`. Amortizacao da perda pendente pelo payout efetivamente cotado, sem duplicar a stake por loss.
-- `orchestrator`: `engine_mode: "execute"`, intervalos de reconciliacao e cadencia M5 sem bloqueios ou vetos de horario/regime/stop-win.
+- `risk_management.params`: fonte unica de `duration: 5`, `duration_unit: "m"`, `stake_min: 1.0`, `min_stake_pct: 0.01`, `max_stake_pct: 0.05`, `min_payout_rate: 0.75`, `stop_win_pct: 0.02`.
+- `risk_management.kelly`: `mode: "kelly_selective"`, `floor_enabled: false`, `fraction: 0.05` (multiplicador da fracao Kelly positiva) e `max_base_pct: 0.0125` (teto base de 1,25%); nao fabricar probabilidade minima.
+- `risk_management.recovery`: `enabled: false`, `method: "payout_amortization"`, `reference_commit: "460c4f41"`.
+- `orchestrator`: intervalos de reconciliacao, cadencia M5 (`300s`) e `execution.max_adverse_spot_slippage_atr: 0.1` (`SPOT_SLIP_VETO` pre-compra em unidades de `ATR(14)`).
 - `infra` e `telemetry`: configuracao de Redis, TimescaleDB, MinIO e servidor Prometheus local.
 - `trading`: `mode` (`demo` ou `real`) e `deriv_app_id` (lido em conjunto com variaveis de ambiente).
 

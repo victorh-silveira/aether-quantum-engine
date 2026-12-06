@@ -15,7 +15,7 @@ A superficie do motor inclui o contrato de exibicao com duas casas decimais nos 
 | Superficie | Doc | Rule (`.agents/rules/`) | Skill (`.agents/skills/`) |
 |------------|-----|-------------------------|---------------------------|
 | Arquitetura senior (host/DDD/asyncio/Laya/infra) | [engineering-architecture-senior.md](engineering-architecture-senior.md) + [arquitetura.md](arquitetura.md) | `aether-architecture-senior.mdc` | `aether-architecture-senior` |
-| Motor continuo Laya System 1 (R_10 M5, zero SKIP) | [strategy-laya.md](strategy-laya.md) + [arquitetura.md](arquitetura.md) | `aether-laya-decision.mdc` | `aether-laya-engine` |
+| Motor continuo Laya System 1 (R_10 M5, SKIP configuravel) | [strategy-laya.md](strategy-laya.md) + [arquitetura.md](arquitetura.md) | `aether-laya-decision.mdc` | `aether-laya-engine` |
 | Indicadores tecnicos causais unificados | [strategy-laya.md](strategy-laya.md) | `aether-laya-decision.mdc` + `aether-domain-pure.mdc` | `aether-laya-engine` |
 | Runtime CPython 3.13 / GIL / GC / Tier2 | [engineering-python-313-runtime.md](engineering-python-313-runtime.md) | `aether-python-313-runtime.mdc` | `aether-python-313-runtime` |
 | Asyncio TaskGroup / supervisor | [engineering-python-313-runtime.md](engineering-python-313-runtime.md) + [engineering-architecture-senior.md](engineering-architecture-senior.md) | `aether-python-313-runtime.mdc` | `aether-asyncio-supervisor` |
@@ -24,7 +24,7 @@ A superficie do motor inclui o contrato de exibicao com duas casas decimais nos 
 | asyncpg / Timescale | [infra-docker.md](infra-docker.md) + [engineering-devops-cloudops-senior.md](engineering-devops-cloudops-senior.md) | `aether-infra.mdc` | `aether-asyncpg-timescale` |
 | Redis hiredis / settlement ZSET | [engineering-settlement.md](engineering-settlement.md) + [engineering-devops-cloudops-senior.md](engineering-devops-cloudops-senior.md) | `aether-settlement.mdc` | `aether-redis-hiredis` |
 | Doutrina / sessao continua | [llm-trading-doctrine.md](llm-trading-doctrine.md) | `aether-llm-doctrine.mdc` | `aether-session-review` |
-| Kelly fracionado e recuperacao por payout [1%, 5%] | [strategy-laya.md](strategy-laya.md) + [llm-trading-doctrine.md](llm-trading-doctrine.md) | `aether-risk-sizing.mdc` | `aether-session-review` |
+| Kelly seletivo e protecao de derrapagem (`kelly_selective`) | [strategy-laya.md](strategy-laya.md) + [llm-trading-doctrine.md](llm-trading-doctrine.md) | `aether-risk-sizing.mdc` | `aether-session-review` |
 | Modelo base Laya, Make e CUDA | [strategy-laya.md](strategy-laya.md) + [engineering-python-deps.md](engineering-python-deps.md) | `aether-laya-decision.mdc` | `aether-laya-engine` + `aether-torch-cuda-infer` |
 | Orchestrator / ciclo M5 | [engineering-orchestrator.md](engineering-orchestrator.md) | `aether-orchestrator.mdc` | `aether-cycle-debug` |
 | Integridade M5 e contexto Laya sem truncamento | [engineering-orchestrator.md](engineering-orchestrator.md) + [strategy-laya.md](strategy-laya.md) | `aether-orchestrator.mdc` + `aether-laya-decision.mdc` | `aether-cycle-debug` + `aether-laya-engine` |

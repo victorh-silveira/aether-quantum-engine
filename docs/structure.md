@@ -1,6 +1,6 @@
 # Estrutura do Repositorio
 
-Organizacao canonica do Aether Quantum Engine na branch `feat/laya-continuous-r10`:
+Organizacao canonica do Aether Quantum Engine (`v6.0.0`, branch `main`):
 
 - `run.py`: ponto de entrada unico (`make app-run`), com deteccao limpa de encerramento gracioso (`STOP_WIN` -> `exit 0`).
 - `config/settings.json`: configuracao SSOT (`R_10` M5, `laya.skip_policy`, `risk_management.kelly`, `stop_win_pct`, `infra`).

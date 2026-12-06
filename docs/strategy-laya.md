@@ -2,7 +2,7 @@
 
 ## 1. Visao Geral
 
-Nesta branch (`feat/laya-continuous-r10`), o motor substitui todas as heuristicas, vetos e modelos TCN legados por inferencia direta e continua via **Laya System 1** (`laya==0.5.5`, `convaiinnovations/laya`, `vegaml=False`):
+Na versao `6.0.0` (`main`), o motor opera exclusivamente com inferencia direta e continua via modelo base **Laya System 1** (`laya==0.5.5`, `convaiinnovations/laya`, `vegaml=False`):
 
 - **Ativo:** `R_10` (Volatility 10 Index — operacao 24/7).
 - **Timeframe e Contrato:** velas fechadas **M5 (`300s`)**, contratos Rise/Fall de **5 minutos** (`duration=5`, `duration_unit="m"`).
@@ -28,14 +28,13 @@ A inferencia executa duas passadas simetricas (`CALL/PUT` e `PUT/CALL`) e usa a 
 
 ---
 
-## 3. Dimensionamento de Stake (`kelly_recovery`) e Stop-Win
+## 3. Dimensionamento de Stake (`kelly_selective`), Slippage e Stop-Win
 
-Implementado em `src/domain/risk/kelly_recovery.py`, adaptado da main `460c4f41`:
+Implementado em `src/domain/risk/kelly_recovery.py` e `src/infrastructure/handlers/trade_handler_proposal_quote.py`:
 
-- Kelly bruto `f=(b*p-(1-p))/b`; aplicar `risk_management.kelly.fraction` (atual `0.05`) somente a parte positiva, limitado pelo teto base `risk_management.kelly.max_base_pct` (atual `0.0125` = `1.25%`).
-- Piso continuo de `1.00%` e minimo `$1.00` mesmo quando Kelly nao recomenda aposta (`FLOOR`).
-- A perda pendente (`pending_loss`) aumenta pelo loss realizado e diminui pelo lucro liquido dos wins. Win parcial nao zera divida.
-- Etapas `ceil(pending/(payout*cap))`; parcela `pending/etapas`. Stake final e o maior valor entre Kelly com piso e parcela/payout, limitada ao teto absoluto de `5.00%` (`RECOVERY`).
-- Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.05`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
+- Kelly bruto `f=(b*p-(1-p))/b`; aplicar `risk_management.kelly.fraction` (`0.05`) somente a parte positiva, limitado pelo teto base `risk_management.kelly.max_base_pct` (`0.0125` = `1.25%`) e teto absoluto `5.00%`.
+- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.562`): ciclos com `edge <= 0` retornam `SKIP`, evitando apostas com expectativa matematica negativa.
+- Guarda pre-compra (`SPOT_SLIP_VETO`): `max_adverse_spot_slippage_atr = 0.10` bloqueia ordens cujo `spot` da cotacao ja se deslocou contra a direcao alem de `0.10 ATR` em relacao a `close_t`.
+- Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.02`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
 
 O motor opera exclusivamente com o modelo base `convaiinnovations/laya` (`vegaml=False`). Nao ha promessa de rentabilidade ou eliminacao de losses.

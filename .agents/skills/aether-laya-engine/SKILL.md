@@ -15,7 +15,7 @@ O menu `make help` e compacto: App, CI/CD e Docker, somente comandos essenciais 
 ## Manutencao
 - Indicadores: `src/domain/indicators/technical_indicators.py`
 - Modelo de decisao: `src/domain/models/laya_decision.py`
-- Kelly e recuperacao `[1%, 5%]`: `src/domain/risk/kelly_recovery.py`, com saldo e payout revalidados na proposta final.
+- Kelly Seletivo e Slippage: `src/domain/risk/kelly_recovery.py` (`kelly_selective`, `floor_enabled: false`, `max_base_pct: 0.0125`, teto `5%`) + `SPOT_SLIP_VETO` (`0.10 ATR`), com saldo e payout revalidados na proposta final.
 - Adapter Laya: `src/infrastructure/inference/laya_decision_adapter.py`
 - Contexto completo: `src/infrastructure/inference/laya_context.py`; conferir `LAYA_CONTEXT` com zero tokens descartados.
 - Exibicao: indicadores, probabilidades, confianca, latencia e dinheiro com duas casas decimais; nao arredondar dados internos ou metricas Prometheus.

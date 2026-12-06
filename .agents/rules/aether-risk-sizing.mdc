@@ -1,25 +1,24 @@
 ---
-description: Kelly fracionado, piso continuo de 1% e recuperacao por payout limitada a 5%
+description: Kelly fracionado seletivo (kelly_selective), bloqueio de edge negativo e teto absoluto de 5%
 alwaysApply: true
 ---
 
-# Gestão de Risco e Dimensionamento de Lote
+# Gestao de Risco e Dimensionamento de Lote
 
 ## 1. Contexto e Escopo
-A preservacao de capital e o imperativo supremo do motor. O dimensionamento e governado pelo modelo de risco institucional senior em src/domain/risk/.
+A preservacao de capital e o imperativo supremo do motor. O dimensionamento e governado pelo modulo puro `src/domain/risk/kelly_recovery.py` e configurado exclusivamente via `config/settings.json` (`SSOT`).
 
-## 2. Hard Gates Inegociáveis
-- **Kelly Fracionado:** Multiplicador 0,25 da fracao positiva, probabilidade sem inflacao e payout efetivamente cotado. Fonte unica de limites em `risk_management.params`.
-- **Piso Continuo:** 1% e minimo $1,00, inclusive com Kelly negativo, por mandato do operador. Registrar FLOOR explicitamente.
-- **Recuperacao por Payout:** Adaptar formulas da main 460c4f41. Losses somam divida, lucros realizados a abatem; win parcial nao zera divida.
-- **Teto:** 5% por ordem; amortizar em etapas quando a recuperacao integral nao couber no teto. Nao aplicar Martingale 2x ou progressao geometrica.
-- **Idempotencia:** Persistir divida e IDs liquidados para nao reaplicar resultados apos reconexao ou reinicio.
+## 2. Hard Gates Inegociaveis
+- **Kelly Fracionado (`kelly_selective`):** `f = (b * p - (1 - p)) / b` com multiplicador `fraction = 0.05`, teto base `max_base_pct = 0.0125` (`1.25%`), probabilidade sem inflacao e payout liquido cotado na Deriv (`min_payout_rate = 0.75`).
+- **Bloqueio de Edge Negativo:** Com `floor_enabled = false`, `recovery.enabled = false` e `skip_policy.min_probability = 0.562`, ciclos com `edge <= 0` retornam `SKIP` sem envio de ordem.
+- **Teto Absoluto e Sem Martingale:** Limite maximo de `5.00%` da banca por ordem; proibida qualquer progressao geometrica ou Martingale 2x.
+- **Stop-Win Realizado:** `stop_win_pct = 0.02` (`2.00%`), avaliado exclusivamente sobre `realized_session_pnl` (imune a movimentacoes externas de saldo).
+- **Idempotencia:** Persistir IDs liquidados para nao reaplicar resultados apos reconexao ou reinicio.
 
-## 3. Padrões de Implementação
-- **Consulta de Saldo Dinâmico:** O saldo da banca e verificado diretamente na resposta da conta antes da requisicao de proposta de contrato.
-- **Isolamento de Payout:** Payout cotado nulo, zero ou ausente na resposta da corretora aborta a negociacao imediatamente.
-- **Sem Stop-Win Curto:** A configuracao vigente nao utiliza stop-win diario curto assimetrico. Nao introduza limites financeiros arbitrarios sem mandato do operador.
+## 3. Padroes de Implementacao
+- **Revalidacao de Saldo e Payout:** `resize_laya_proposal` valida saldo atual (`{"balance": 1}`), payout real e teto antes do envio de `buy`.
+- **Isolamento de Payout:** Payout cotado nulo, zero ou abaixo de `min_payout_rate` aborta a operacao imediatamente.
 
-## 4. Proibições Estritas
-- Proibido aumento discricionario de stake fora da formula de recuperacao autorizada.
+## 4. Proibicoes Estritas
+- Proibido fabricar edge minimo ou aumentar stake discricionariamente fora da formula Kelly configurada.
 - Proibido remover tetos de protecao financeira ou travas de saldo minimo.

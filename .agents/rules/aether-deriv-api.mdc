@@ -1,23 +1,24 @@
 ---
-description: Integracao com WebSocket Deriv, handshake seguro, PAT/OTP e resiliencia de conexao
+description: Integracao com WebSocket Deriv, handshake seguro, PAT/OTP, guarda de slippage e reconciliacao ativa
 alwaysApply: true
 ---
 
-# Integração WebSocket Deriv API
+# Integracao WebSocket Deriv API
 
 ## 1. Contexto e Escopo
-A Options API usa o gateway público `/trading/v1/options/ws/public` para dados de mercado. A execução e a reconciliação usam a URL autenticada emitida pelo endpoint REST de OTP.
+A Options API usa o gateway publico `/trading/v1/options/ws/public` para dados de mercado (`R_10` M5) e a URL autenticada emitida via OTP para proposta, compra e reconciliacao.
 
-## 2. Hard Gates Inegociáveis
-- **Segurança de Credenciais:** Tokens PAT (Personal Access Token) e OTP nunca sao persistidos em disco ou expostos em logs. A leitura ocorre exclusivamente via variaveis de ambiente ou memoria protegida.
-- **Validação de Mensagens:** Todo payload de requisicao e resposta deve passar por validacao estrita de esquema antes de processamento pela camada de aplicacao.
-- **Quarentena por Timeout de Compra:** Se ocorrer timeout ou perda de conexao durante o envio da requisicao de buy, o ativo entra imediatamente em quarentena de 900 segundos no Redis para evitar compras duplicadas, consultando o portfolio antes de qualquer reabertura.
+## 2. Hard Gates Inegociaveis
+- **Seguranca de Credenciais:** Tokens PAT e OTP nunca sao persistidos em disco ou expostos em logs; a leitura ocorre exclusivamente via variaveis de ambiente ou memoria protegida.
+- **Validacao de Mensagens:** Todo payload de requisicao e resposta deve passar por validacao estrita antes do processamento na camada de aplicacao.
+- **Reconciliacao Ativa de Intencao (`PurchaseIntent`):** Em timeout ou queda de conexao durante `buy`, o sistema reconcilia ativamente o contrato contra `portfolio` e `profit_table` antes de liberar o proximo ciclo, impedindo compras duplicadas sem travar em quarentena cega.
+- **Guarda de Derrapagem (`SPOT_SLIP_VETO`):** `validate_adverse_spot_slippage` compara `proposal["spot"]` contra `close_t` antes do `buy`, vetando entradas que se deslocaram contra a direcao alem de `max_adverse_spot_slippage_atr` (`0.10 ATR`).
 
-## 3. Padrões de Implementação
-- **Reconexão Exponencial:** Implementar reconexao automatica com backoff exponencial e jitter para evitar sobrecarga (thundering herd).
-- **Keepalive Ativo:** Monitoramento continuo de latencia com mensagens de ping/pong a cada 30 segundos.
-- **Rejeição de Proposta:** Caso a Deriv rejeite um ID de proposta com 'Unknown contract proposal', apenas a rota especifica do indicador tenta uma compra direta por parametros no mesmo socket, uma unica vez, validando a vela M15 atual.
+## 3. Padroes de Implementacao
+- **Reconexao Exponencial:** Backoff exponencial com jitter e limpeza de contexto de trace (`clear_trace_context`) entre ciclos.
+- **Keepalive Ativo:** Monitoramento continuo com ping/pong periodico e watchdog de ticks/ciclo ocioso.
+- **Alinhamento M5:** Vencimento calculado para o fechamento exato da vela futura (`epoch + 600` em segundos) quando dentro da janela valida.
 
-## 4. Proibições Estritas
+## 4. Proibicoes Estritas
 - Nunca executar reconexoes em loop apertado sem backoff.
-- Nunca ignorar respostas de erro do broker; toda rejeicao deve ser registrada e contabilizada nos gates de risco.
+- Nunca ignorar respostas de erro do broker; toda rejeicao deve ser registrada e contabilizada nos gates de execucao.
