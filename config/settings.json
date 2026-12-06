@@ -20,7 +20,7 @@
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
       "enabled": true,
-      "min_probability": 0.5005,
+      "min_probability": 0.562,
       "min_body_atr": 0.0,
       "bb_extreme_margin": 0.0,
       "bb_extreme_requires_counter_candle": false,
@@ -124,6 +124,7 @@
     "watchdog_stale_tick_seconds": 300,
     "ws_reconnect_delay_seconds": 8,
     "execution": {
+      "max_adverse_spot_slippage_atr": 0.1,
       "proposal_retry_scales": [
         0.85,
         0.7,
@@ -155,8 +156,8 @@
       "stop_win_pct": 0.02
     },
     "kelly": {
-      "mode": "kelly_recovery",
-      "floor_enabled": true,
+      "mode": "kelly_selective",
+      "floor_enabled": false,
       "fraction": 0.05,
       "max_base_pct": 0.0125
     },

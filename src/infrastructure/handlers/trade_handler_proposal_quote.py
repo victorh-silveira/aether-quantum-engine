@@ -8,7 +8,29 @@ import time
 from typing import Any
 
 from src.domain.models.trade import TradeDirection
+from src.infrastructure.handlers.trade_handler_errors import SpotSlippageVetoError
 from src.infrastructure.handlers.trade_handler_requests import build_proposal_request
+
+
+def validate_adverse_spot_slippage(direction: TradeDirection, proposal: dict[str, Any], params: dict[str, Any]) -> None:
+    """Veta compra quando o spot da proposta ja derrapou contra a direcao alem do limite ATR."""
+    guard = params.get("_laya_spot_guard")
+    if not isinstance(guard, dict) or not isinstance(proposal, dict):
+        return
+    max_slip = float(guard.get("max_slip_atr", 0.0) or 0.0)
+    atr_14 = float(guard.get("atr_14", 0.0) or 0.0)
+    close_t = guard.get("candle_close")
+    raw_spot = proposal.get("spot")
+    if max_slip <= 0.0 or atr_14 <= 0.0 or close_t is None or raw_spot is None:
+        return
+    spot = float(raw_spot)
+    close_val = float(close_t)
+    if not (math.isfinite(spot) and math.isfinite(close_val)):
+        return
+    sign = 1.0 if direction == TradeDirection.CALL else -1.0
+    adverse_atr = ((spot - close_val) * sign) / atr_14
+    if adverse_atr > max_slip:
+        raise SpotSlippageVetoError(f"spot_slippage({adverse_atr:.2f}ATR>{max_slip:.2f}ATR)")
 
 
 def contract_profit_rate(payout: float, buy_price: float) -> float | None:

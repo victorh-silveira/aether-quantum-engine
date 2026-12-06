@@ -88,3 +88,30 @@ async def test_pending_exec_spot_logs_when_open_contract_arrives():
     await enqueue_contract_settlement(orch, {})
     await enqueue_contract_settlement(orch, {"proposal_open_contract": {"contract_id": 88, "entry_spot": 4909.5}})
     assert 88 not in orch._pending_exec_spot
+
+
+@pytest.mark.asyncio
+async def test_place_order_returns_none_on_spot_slippage_veto():
+    from src.domain.risk.risk_manager import RiskManager
+    from src.infrastructure.handlers.trade_handler_errors import SpotSlippageVetoError
+
+    orch = MagicMock()
+    orch.config = {
+        "orchestrator": {"execution": {"max_adverse_spot_slippage_atr": 0.1}},
+        "risk_management": {"params": {"stake_min": 1.0, "duration": 5, "duration_unit": "m"}},
+    }
+    orch.risk_manager = RiskManager()
+    orch.trade_handler.buy_with_parameters = AsyncMock(
+        side_effect=SpotSlippageVetoError("spot_slippage(0.15ATR>0.10ATR)")
+    )
+    executor = MagicMock(orch=orch)
+    res = await place_order(
+        executor,
+        "R_10",
+        TradeDirection.PUT,
+        10.0,
+        metrics={"laya_probability": 0.57, "candle_close": 4976.6, "atr_14": 2.5},
+    )
+    assert res is None
+    guard = orch.trade_handler.buy_with_parameters.await_args.kwargs["params"]["_laya_spot_guard"]
+    assert guard == {"candle_close": 4976.6, "atr_14": 2.5, "max_slip_atr": 0.1}

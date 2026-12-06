@@ -11,3 +11,7 @@ class StaleProposalSessionError(RuntimeError):
 
 class SignalExpiredError(RuntimeError):
     """A janela do sinal terminou antes do envio da compra."""
+
+
+class SpotSlippageVetoError(RuntimeError):
+    """A cotacao atual ja se deslocou contra a direcao alem do limite em ATR."""

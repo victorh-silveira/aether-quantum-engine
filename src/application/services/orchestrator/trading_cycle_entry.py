@@ -91,6 +91,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         return False
     log_laya_cycle_decision(orch, snapshot, decision)
     orch._last_candle_close = getattr(candles[-1], "close", None)
+    orch._last_atr_14 = float(getattr(snapshot, "atr_14", 0.0) or 0.0)
     balance = float(getattr(orch.state, "balance", 0.0) or 0.0)
     entry_delay = max(0.0, time.time() - closed_at)
     verdict = evaluate_laya_skip(decision, snapshot, orch.config, entry_delay_seconds=entry_delay)

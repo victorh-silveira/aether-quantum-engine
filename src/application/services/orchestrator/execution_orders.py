@@ -16,7 +16,11 @@ from src.application.services.orchestrator.execution_proposal import (
 from src.application.services.orchestrator.purchase_intent import PurchaseIntent
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
 from src.domain.models.trade import Contract, TradeDirection
-from src.infrastructure.handlers.trade_handler_errors import PurchaseOutcomeUnknownError, StaleProposalSessionError
+from src.infrastructure.handlers.trade_handler_errors import (
+    PurchaseOutcomeUnknownError,
+    SpotSlippageVetoError,
+    StaleProposalSessionError,
+)
 from src.infrastructure.telemetry.otel_tracer import trace_span
 
 
@@ -77,6 +81,13 @@ async def place_order(
                 executor.orch, symbol, params["_signal_candle_epoch"], direction.name
             )
         params["_indicator_model_version"] = metrics.get("laya_model_version", "convaiinnovations/laya")
+        max_slip_atr = float(exec_cfg.get("max_adverse_spot_slippage_atr", 0.0) or 0.0)
+        if max_slip_atr > 0.0 and metrics.get("candle_close") is not None and metrics.get("atr_14") is not None:
+            params["_laya_spot_guard"] = {
+                "candle_close": float(metrics["candle_close"]),
+                "atr_14": float(metrics["atr_14"]),
+                "max_slip_atr": max_slip_atr,
+            }
     attempts = proposal_stake_attempts(float(stake), stake_min, proposal_retry_scales(exec_cfg))
     if not attempts:
         return None
@@ -92,6 +103,9 @@ async def place_order(
                     contract = await buy(symbol, direction, attempt_stake, params=params)
                 stake = float(attempt_stake)
                 break
+            except SpotSlippageVetoError as exc:
+                logger.info("SKIP | %s M5 | motivo=%s", symbol, exc)
+                return None
             except PurchaseOutcomeUnknownError:
                 raise
             except RuntimeError as exc:

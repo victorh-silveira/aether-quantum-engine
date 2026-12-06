@@ -177,3 +177,19 @@ async def test_order_passes_financial_context_to_final_quote(monkeypatch):
     assert params["_indicator_model_version"] == "test-model"
     params["_laya_sizing"]["on_balance"](1234.56)
     assert orch.state.balance == 1234.56
+
+
+def test_validate_adverse_spot_slippage_guards():
+    from src.infrastructure.handlers.trade_handler_errors import SpotSlippageVetoError
+    from src.infrastructure.handlers.trade_handler_proposal_quote import validate_adverse_spot_slippage
+
+    validate_adverse_spot_slippage(TradeDirection.CALL, {"spot": 100.0}, {})
+    guard = {"candle_close": 100.0, "atr_14": 2.0, "max_slip_atr": 0.1}
+    validate_adverse_spot_slippage(TradeDirection.CALL, {}, {"_laya_spot_guard": guard})
+    validate_adverse_spot_slippage(TradeDirection.CALL, {"spot": float("nan")}, {"_laya_spot_guard": guard})
+    validate_adverse_spot_slippage(TradeDirection.CALL, {"spot": 100.15}, {"_laya_spot_guard": guard})
+    validate_adverse_spot_slippage(TradeDirection.PUT, {"spot": 99.85}, {"_laya_spot_guard": guard})
+    with pytest.raises(SpotSlippageVetoError, match="spot_slippage"):
+        validate_adverse_spot_slippage(TradeDirection.CALL, {"spot": 100.30}, {"_laya_spot_guard": guard})
+    with pytest.raises(SpotSlippageVetoError, match="spot_slippage"):
+        validate_adverse_spot_slippage(TradeDirection.PUT, {"spot": 99.70}, {"_laya_spot_guard": guard})

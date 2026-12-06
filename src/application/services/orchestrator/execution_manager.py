@@ -61,6 +61,7 @@ class ExecutionManager:
                     "laya_model_version": decision.model_version,
                     "_order_candle_epoch": candle_epoch,
                     "candle_close": getattr(self.orch, "_last_candle_close", None),
+                    "atr_14": getattr(self.orch, "_last_atr_14", None),
                 },
             )
             if contract is None:

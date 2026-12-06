@@ -17,6 +17,7 @@ from src.infrastructure.handlers.trade_handler_proposal_quote import (
     contract_profit_rate,
     fetch_proposal_snapshot,
     resolve_order_proposal,
+    validate_adverse_spot_slippage,
 )
 from src.infrastructure.handlers.trade_handler_purchase_audit import record_purchase_audit
 from src.infrastructure.handlers.trade_handler_quote_guard import validate_quote_guard_params
@@ -100,6 +101,7 @@ class TradeHandler:
         prop_id, ask_price, payout_val, proposal = await resolve_order_proposal(
             self, symbol, direction, stake, p_cfg, proposal_req, timeout
         )
+        validate_adverse_spot_slippage(direction, proposal, p_cfg)
         if "_laya_sizing" in p_cfg:
             stake = ask_price
             proposal_req = dict(proposal_req, amount=stake)
