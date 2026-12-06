@@ -1,4 +1,4 @@
-"""Estado e renderizacao de metricas operacionais estendidas Prometheus."""
+"""Estado e renderizacao de metricas operacionais e SRE Prometheus."""
 
 from __future__ import annotations
 
@@ -7,11 +7,21 @@ from dataclasses import dataclass, field
 
 @dataclass
 class RuntimeTelemetryState:
-    """Acumula latencia de ciclos, bloqueios, RTT Deriv, Stop-Win e payout real."""
+    """Acumula latencia Laya, VRAM, event loop lag, skips, RTT Deriv e payout real."""
 
     last_cycle_duration_seconds: float | None = None
     last_history_sync_seconds: float | None = None
     stop_win_reached: bool = False
+    laya_inference_latency_ms: float | None = None
+    laya_context_tokens: int | None = None
+    laya_context_dropped_total: int = 0
+    gpu_vram_free_bytes: int | None = None
+    gpu_vram_total_bytes: int | None = None
+    last_spot_slippage_atr: float | None = None
+    spot_slippage_vetos_total: int = 0
+    event_loop_lag_ms: float | None = None
+    ws_reconnects_total: int = 0
+    infra_health: dict[str, bool] = field(default_factory=dict)
     cycle_skips: dict[str, int] = field(default_factory=dict)
     deriv_rtt_ms: dict[str, float] = field(default_factory=dict)
     deriv_errors: dict[str, int] = field(default_factory=dict)
@@ -21,6 +31,35 @@ class RuntimeTelemetryState:
     def record_cycle_duration(self, duration_seconds: float) -> None:
         """Atualiza duracao do ultimo ciclo de avaliacao/execucao."""
         self.last_cycle_duration_seconds = max(0.0, float(duration_seconds))
+
+    def record_laya_inference(self, latency_ms: float, tokens: int = 0, dropped: int = 0) -> None:
+        """Registra latencia da inferencia Laya CUDA e consumo de tokens do contexto."""
+        self.laya_inference_latency_ms = max(0.0, float(latency_ms))
+        self.laya_context_tokens = max(0, int(tokens))
+        self.laya_context_dropped_total += max(0, int(dropped))
+
+    def record_gpu_vram(self, free_bytes: int, total_bytes: int) -> None:
+        """Atualiza leitura de VRAM livre e total da GPU CUDA."""
+        self.gpu_vram_free_bytes = max(0, int(free_bytes))
+        self.gpu_vram_total_bytes = max(0, int(total_bytes))
+
+    def record_spot_slippage(self, slippage_atr: float, *, vetoed: bool = False) -> None:
+        """Registra derrapagem observada em ATR e eventuais vetos pre-compra."""
+        self.last_spot_slippage_atr = float(slippage_atr)
+        if vetoed:
+            self.spot_slippage_vetos_total += 1
+
+    def record_event_loop_lag(self, lag_ms: float) -> None:
+        """Registra atraso instantaneo do event loop asyncio em milissegundos."""
+        self.event_loop_lag_ms = max(0.0, float(lag_ms))
+
+    def record_ws_reconnect(self) -> None:
+        """Incrementa contador de reconexoes WebSocket Deriv."""
+        self.ws_reconnects_total += 1
+
+    def record_infra_health(self, dependency: str, *, ok: bool) -> None:
+        """Atualiza estado de saude de dependencia externa (redis, timescaledb, minio, tempo)."""
+        self.infra_health[str(dependency or "unknown")] = bool(ok)
 
     def record_cycle_skip(self, reason: str) -> None:
         """Incrementa contador de ciclo ignorado por guarda operacional."""
@@ -42,6 +81,38 @@ class RuntimeTelemetryState:
         self.quote_payout_rate[sym] = (float(payout) - float(price)) / float(price)
         self.quote_breakeven_prob[sym] = float(price) / float(payout)
 
+    def _render_sre_lines(self) -> list[str]:
+        """Serializa metricas SRE, Laya CUDA e execucao."""
+        lines: list[str] = []
+        if self.laya_inference_latency_ms is not None:
+            lines.append("# TYPE aether_laya_inference_latency_ms gauge")
+            lines.append(f"aether_laya_inference_latency_ms {self.laya_inference_latency_ms:.3f}")
+        if self.laya_context_tokens is not None:
+            lines.append("# TYPE aether_laya_context_tokens gauge")
+            lines.append(f"aether_laya_context_tokens {self.laya_context_tokens}")
+            lines.append("# TYPE aether_laya_context_dropped_total counter")
+            lines.append(f"aether_laya_context_dropped_total {self.laya_context_dropped_total}")
+        if self.gpu_vram_free_bytes is not None and self.gpu_vram_total_bytes is not None:
+            lines.append("# TYPE aether_gpu_vram_free_bytes gauge")
+            lines.append(f"aether_gpu_vram_free_bytes {self.gpu_vram_free_bytes}")
+            lines.append("# TYPE aether_gpu_vram_total_bytes gauge")
+            lines.append(f"aether_gpu_vram_total_bytes {self.gpu_vram_total_bytes}")
+        if self.last_spot_slippage_atr is not None:
+            lines.append("# TYPE aether_exec_spot_slippage_atr gauge")
+            lines.append(f"aether_exec_spot_slippage_atr {self.last_spot_slippage_atr:.4f}")
+        lines.append("# TYPE aether_exec_spot_slippage_vetos_total counter")
+        lines.append(f"aether_exec_spot_slippage_vetos_total {self.spot_slippage_vetos_total}")
+        if self.event_loop_lag_ms is not None:
+            lines.append("# TYPE aether_sre_event_loop_lag_ms gauge")
+            lines.append(f"aether_sre_event_loop_lag_ms {self.event_loop_lag_ms:.3f}")
+        lines.append("# TYPE aether_deriv_ws_reconnects_total counter")
+        lines.append(f"aether_deriv_ws_reconnects_total {self.ws_reconnects_total}")
+        if self.infra_health:
+            lines.append("# TYPE aether_infra_dependency_up gauge")
+            for dep, ok in sorted(self.infra_health.items()):
+                lines.append(f'aether_infra_dependency_up{{dependency="{dep}"}} {int(ok)}')
+        return lines
+
     def render_prometheus_lines(self) -> list[str]:
         """Formata linhas Prometheus com nome, tipo e labels padrao Aether."""
         lines = [
@@ -54,6 +125,7 @@ class RuntimeTelemetryState:
         if self.last_history_sync_seconds is not None:
             lines.append("# TYPE aether_history_sync_duration_seconds gauge")
             lines.append(f"aether_history_sync_duration_seconds {self.last_history_sync_seconds:.3f}")
+        lines.extend(self._render_sre_lines())
         if self.cycle_skips:
             lines.append("# TYPE aether_cycle_skips_total counter")
             for reason, total in sorted(self.cycle_skips.items()):

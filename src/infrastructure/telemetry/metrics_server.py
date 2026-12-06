@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from typing import TYPE_CHECKING, Any
 
 from src.infrastructure.telemetry.prometheus_exporter import PrometheusMetricsExporter
@@ -46,6 +47,15 @@ class MetricsServer:
             req_line = line.decode("utf-8", errors="ignore").strip()
 
             if req_line.startswith("GET /metrics"):
+                if self._instrumentor is not None and hasattr(self._instrumentor, "runtime"):
+                    t0 = asyncio.get_running_loop().time()
+                    await asyncio.sleep(0)
+                    lag_ms = max(0.0, (asyncio.get_running_loop().time() - t0) * 1000.0)
+                    self._instrumentor.runtime.record_event_loop_lag(lag_ms)
+                    torch_mod = sys.modules.get("torch")
+                    if torch_mod is not None and torch_mod.cuda.is_available():
+                        free_b, total_b = torch_mod.cuda.mem_get_info()
+                        self._instrumentor.runtime.record_gpu_vram(int(free_b), int(total_b))
                 body = PrometheusMetricsExporter.format_metrics(self._collector)
                 if self._instrumentor is not None and hasattr(self._instrumentor, "format_prometheus_metrics"):
                     body += self._instrumentor.format_prometheus_metrics()

@@ -13,6 +13,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
+from opentelemetry import trace as otel_trace
 
 
 _logger = logging.getLogger("AETH")
@@ -75,29 +76,35 @@ def trace_span(
     start_ns = time.time_ns()
     status = {"code": 1}
     attrs = dict(attributes or {})
-    try:
-        yield trace_id
-    except Exception as exc:
-        status = {"code": 2, "message": f"{type(exc).__name__}: {exc}"}
-        raise
-    finally:
-        end_ns = max(start_ns + 1, time.time_ns())
-        span_row: dict[str, Any] = {
-            "traceId": trace_id,
-            "spanId": span_id,
-            "name": str(name),
-            "kind": 1,
-            "startTimeUnixNano": str(start_ns),
-            "endTimeUnixNano": str(end_ns),
-            "attributes": [_to_otlp_attr(k, v) for k, v in attrs.items() if v is not None],
-            "status": status,
-            "service_name": service_name,
-        }
-        if parent_span:
-            span_row["parentSpanId"] = parent_span
-        _SPAN_BUFFER.append(span_row)
-        _TRACE_ID.reset(tok_t)
-        _SPAN_ID.reset(tok_s)
+    otel_ctx = otel_trace.get_tracer("aether.otel").start_as_current_span(str(name))
+    with otel_ctx as otel_span:
+        for k, v in attrs.items():
+            if v is not None:
+                otel_span.set_attribute(str(k), v)
+        try:
+            yield trace_id
+        except Exception as exc:
+            status = {"code": 2, "message": f"{type(exc).__name__}: {exc}"}
+            otel_span.record_exception(exc)
+            raise
+        finally:
+            end_ns = max(start_ns + 1, time.time_ns())
+            span_row: dict[str, Any] = {
+                "traceId": trace_id,
+                "spanId": span_id,
+                "name": str(name),
+                "kind": 1,
+                "startTimeUnixNano": str(start_ns),
+                "endTimeUnixNano": str(end_ns),
+                "attributes": [_to_otlp_attr(k, v) for k, v in attrs.items() if v is not None],
+                "status": status,
+                "service_name": service_name,
+            }
+            if parent_span:
+                span_row["parentSpanId"] = parent_span
+            _SPAN_BUFFER.append(span_row)
+            _TRACE_ID.reset(tok_t)
+            _SPAN_ID.reset(tok_s)
 
 
 def build_otlp_payload(spans: list[dict[str, Any]]) -> dict[str, Any]:

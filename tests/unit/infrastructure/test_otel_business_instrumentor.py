@@ -98,17 +98,40 @@ def test_business_metrics_instrumentor_sliding_window_pop():
 
 
 def test_business_metrics_instrumentor_with_mock_otel(monkeypatch):
+    class MockInstrument:
+        def __init__(self) -> None:
+            self.calls: list[tuple[object, dict[str, str]]] = []
+
+        def add(self, value: object, attributes: dict[str, str] | None = None) -> None:
+            self.calls.append((value, attributes or {}))
+
+        def record(self, value: object, attributes: dict[str, str] | None = None) -> None:
+            self.calls.append((value, attributes or {}))
+
+    class MockMeter:
+        def create_counter(self, name: str, description: str = "") -> MockInstrument:
+            _ = (name, description)
+            return MockInstrument()
+
+        def create_histogram(self, name: str, description: str = "") -> MockInstrument:
+            _ = (name, description)
+            return MockInstrument()
+
+    mock_meter = MockMeter()
+
     class MockOtelMetrics:
         @staticmethod
         def get_meter(name: str):
             _ = name
-            return "mock_meter"
+            return mock_meter
 
     monkeypatch.setattr(otel_mod, "_OTEL_SDK_AVAILABLE", True)
     monkeypatch.setattr(otel_mod, "otel_metrics", MockOtelMetrics)
 
     instrumentor = BusinessMetricsInstrumentor()
-    assert instrumentor._meter == "mock_meter"
+    assert instrumentor._meter is mock_meter
+    instrumentor.record_cycle("R_10", is_execution=True)
+    instrumentor.record_inference_radar(symbol="R_10", direction="CALL", stake=10.0, metrics={"latency_ms": 120.0})
 
 
 def test_business_metrics_instrumentor_with_mock_otel_exception(monkeypatch):
@@ -137,8 +160,11 @@ def test_business_metrics_instrumentor_reload_with_mock(monkeypatch):
     importlib.reload(otel_mod)
     assert otel_mod._OTEL_SDK_AVAILABLE is True
 
-    monkeypatch.delitem(sys.modules, "opentelemetry.metrics", raising=False)
-    monkeypatch.delitem(sys.modules, "opentelemetry", raising=False)
+    monkeypatch.setitem(sys.modules, "opentelemetry.metrics", None)
+    monkeypatch.setitem(sys.modules, "opentelemetry", None)
+    importlib.reload(otel_mod)
+    assert otel_mod._OTEL_SDK_AVAILABLE is False
+    monkeypatch.undo()
     importlib.reload(otel_mod)
 
 
@@ -291,11 +317,23 @@ def test_business_metrics_session_uptime_and_stop_win():
     assert instrumentor2._session_stop_win_time is not None
 
 
-def test_business_metrics_instrumentor_confirmed_setups_count():
+def test_business_metrics_instrumentor_sre_and_laya_metrics():
     instrumentor = BusinessMetricsInstrumentor()
-    instrumentor.update_confirmed_setups_count(3)
+    instrumentor.record_cycle("R_10", is_execution=True, reason="ok", duration_ms=420.0)
+    instrumentor.runtime.record_laya_inference(350.5, tokens=392, dropped=0)
+    instrumentor.runtime.record_gpu_vram(6_800_000_000, 8_589_934_592)
+    instrumentor.runtime.record_spot_slippage(0.12, vetoed=True)
+    instrumentor.runtime.record_event_loop_lag(1.5)
+    instrumentor.runtime.record_ws_reconnect()
+    instrumentor.runtime.record_infra_health("redis", ok=True)
     payload = instrumentor.format_prometheus_metrics()
-    assert "aether_indicator_confirmed_setups_count 3" in payload
+    assert "aether_laya_inference_latency_ms 350.500" in payload
+    assert "aether_laya_context_tokens 392" in payload
+    assert "aether_gpu_vram_free_bytes 6800000000" in payload
+    assert "aether_exec_spot_slippage_vetos_total 1" in payload
+    assert "aether_sre_event_loop_lag_ms 1.500" in payload
+    assert "aether_deriv_ws_reconnects_total 1" in payload
+    assert 'aether_infra_dependency_up{dependency="redis"} 1' in payload
 
 
 def test_business_metrics_instrumentor_calibration_drift_alert():

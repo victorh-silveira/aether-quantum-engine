@@ -90,6 +90,23 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     if decision is None:
         return False
     log_laya_cycle_decision(orch, snapshot, decision)
+    if (inst := getattr(orch, "business_instrumentor", None)) is not None:
+        if hasattr(inst, "runtime"):
+            inst.runtime.record_laya_inference(
+                decision.latency_ms,
+                tokens=int(getattr(orch.laya, "last_context_tokens", 0) or 0),
+                dropped=int(getattr(orch.laya, "last_context_dropped", 0) or 0),
+            )
+        inst.record_inference_radar(
+            str(symbol),
+            prob=float(decision.probability),
+            cal=float(decision.probability),
+            margin=abs(float(decision.prob_call) - float(decision.prob_put)),
+            edge=0.0,
+            conviction=float(decision.confidence),
+            direction=decision.direction.name,
+            stake_usd=0.0,
+        )
     orch._last_candle_close = getattr(candles[-1], "close", None)
     orch._last_atr_14 = float(getattr(snapshot, "atr_14", 0.0) or 0.0)
     balance = float(getattr(orch.state, "balance", 0.0) or 0.0)
@@ -146,6 +163,17 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         )
     stake = sizing.stake
     stake_pct = (stake / balance) if balance > 0.0 else 0.0
+    if (inst := getattr(orch, "business_instrumentor", None)) is not None:
+        inst.record_inference_radar(
+            str(symbol),
+            prob=float(decision.probability),
+            cal=float(decision.probability),
+            margin=abs(float(decision.prob_call) - float(decision.prob_put)),
+            edge=float(getattr(sizing, "edge", 0.0) or 0.0),
+            conviction=float(decision.confidence),
+            direction=decision.direction.name,
+            stake_usd=float(stake),
+        )
     log_laya_cycle_sizing(orch, decision, stake, stake_pct, balance)
     min_rate = float(orch.config.get("risk_management", {}).get("params", {}).get("min_payout_rate", 0.0) or 0.0)
     if min_rate > 0.0 and sizing.payout_rate < min_rate:

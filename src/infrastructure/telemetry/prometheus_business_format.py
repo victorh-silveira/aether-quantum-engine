@@ -18,7 +18,6 @@ def format_business_prometheus_metrics(inst: Any) -> str:
         f"aether_trading_balance_usd {round(inst._current_balance, 2)}",
         f"aether_trading_pnl_usd {round(inst._total_pnl, 4)}",
         f"aether_trading_max_drawdown_pct {round(inst._max_drawdown_pct, 2)}",
-        f"aether_indicator_confirmed_setups_count {inst._confirmed_setups_count}",
     ]
     brier = inst.compute_rolling_brier_score()
     if brier is not None:

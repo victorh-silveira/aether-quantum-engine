@@ -231,6 +231,8 @@ class LayaDecisionAdapter:
         latency_ms = (time.perf_counter() - t0) * 1000.0
         usage = validate_laya_usage(raw_cp)
         validate_laya_usage(raw_pc)
+        self.last_context_tokens = int(usage.get("state_tokens") or 0)
+        self.last_context_dropped = int(usage.get("state_tokens_dropped", 0) or 0)
         logging.getLogger("AETH").info(
             "LAYA_CONTEXT | %s g=300s bars=%d epoch=%d sig=%s tokens=%s dropped=%s max_len=%d",
             symbol,

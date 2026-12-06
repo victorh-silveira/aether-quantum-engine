@@ -138,6 +138,7 @@ async def test_place_order_logs_exec_spot_with_candle_close(caplog):
     inst = MagicMock()
     orch = SimpleNamespace(
         _active_cycle_id=1,
+        _last_atr_14=2.5,
         config={"orchestrator": {"execution": {}}, "risk_management": {"params": {"stake_min": 1.0}}},
         risk_manager=RiskManager(),
         trade_handler=SimpleNamespace(buy_with_parameters=AsyncMock(return_value=contract)),
@@ -156,4 +157,5 @@ async def test_place_order_logs_exec_spot_with_candle_close(caplog):
         )
     assert placed is contract
     inst.track_contract_probability.assert_called_once_with(999, 0.65)
+    inst.runtime.record_spot_slippage.assert_called_once()
     assert "EXEC_SPOT | RB200 CALL | close_t=100.2000 | entry_spot=100.2500 | diff=+0.0500" in caplog.text

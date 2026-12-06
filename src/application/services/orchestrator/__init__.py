@@ -43,6 +43,7 @@ from src.infrastructure.state.persistence_manager import PersistenceManager
 from src.infrastructure.state.state_manager import StateManager
 from src.infrastructure.state.trading_state import TradingState
 from src.infrastructure.telemetry.metrics_server import MetricsServer
+from src.infrastructure.telemetry.otel_auto import configure_otel_auto_instrumentation
 from src.infrastructure.telemetry.otel_business_instrumentor import BusinessMetricsInstrumentor
 
 
@@ -118,6 +119,8 @@ class Orchestrator:
         self._profit_table_audit_task: asyncio.Task | None = None
         self.quant_collector = QuantMetricsCollector()
         self.business_metrics = BusinessMetricsInstrumentor()
+        if self.infra.enabled:
+            configure_otel_auto_instrumentation((config.get("telemetry") or {}).get("otlp_endpoint"))
         self.business_instrumentor = self.business_metrics
         self._last_interval_cycle_check = 0.0
         self._last_cycle_was_exec_empty = False

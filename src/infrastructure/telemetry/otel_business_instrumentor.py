@@ -38,12 +38,15 @@ class BusinessMetricsInstrumentor:
         self._indicator_contracts: dict[int, tuple[str, float, float | None, int]] = {}
         self._gate_verdicts: dict[tuple[str, str, str], int] = {}
         self._radar: dict[str, dict[str, float | None]] = {}
-        self._confirmed_setups_count: int = 0
         self.runtime = RuntimeTelemetryState()
         self._meter = None
+        self._otel_cycle_counter = None
+        self._otel_latency_histogram = None
         if _OTEL_SDK_AVAILABLE and otel_metrics is not None:
             try:
                 self._meter = otel_metrics.get_meter(self._service_name)
+                self._otel_cycle_counter = self._meter.create_counter("aether.cycle.verdicts")
+                self._otel_latency_histogram = self._meter.create_histogram("aether.cycle.duration_ms")
             except Exception:
                 self._meter = None
 
@@ -76,10 +79,6 @@ class BusinessMetricsInstrumentor:
         """Atualiza contagem instantanea de contratos em aberto no broker."""
         self._active_contracts_count = max(0, int(count))
 
-    def update_confirmed_setups_count(self, count: int) -> None:
-        """Atualiza a contagem instantanea de setups institucionais M15 confirmados."""
-        self._confirmed_setups_count = max(0, int(count))
-
     def update_balance(self, balance_usd: float) -> None:
         """Atualiza a banca operacional e recalcula o drawdown instantaneo."""
         val = float(balance_usd)
@@ -93,11 +92,15 @@ class BusinessMetricsInstrumentor:
             self.mark_stop_win()
 
     def record_cycle(self, symbol: str, *, is_execution: bool, reason: str = "ok", duration_ms: float = 0.0) -> None:
-        """Registra automaticamente conclusao do ciclo com veredito de gates."""
-        _ = duration_ms
+        """Registra automaticamente conclusao do ciclo com veredito de gates e metricas OTel."""
         verdict = "EXEC" if is_execution else "SKIP"
-        key = (str(symbol), verdict, str(reason).strip() or "ok")
+        clean_reason = str(reason).strip() or "ok"
+        key = (str(symbol), verdict, clean_reason)
         self._gate_verdicts[key] = self._gate_verdicts.get(key, 0) + 1
+        if self._otel_cycle_counter is not None:
+            self._otel_cycle_counter.add(1, {"symbol": str(symbol), "verdict": verdict, "reason": clean_reason})
+        if self._otel_latency_histogram is not None and duration_ms > 0.0:
+            self._otel_latency_histogram.record(float(duration_ms), {"symbol": str(symbol)})
 
     def record_inference_radar(
         self,

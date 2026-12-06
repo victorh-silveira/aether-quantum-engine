@@ -104,6 +104,10 @@ async def place_order(
                 stake = float(attempt_stake)
                 break
             except SpotSlippageVetoError as exc:
+                if (inst := getattr(executor.orch, "business_instrumentor", None)) is not None and hasattr(
+                    inst, "runtime"
+                ):
+                    inst.runtime.record_spot_slippage(0.0, vetoed=True)
                 logger.info("SKIP | %s M5 | motivo=%s", symbol, exc)
                 return None
             except PurchaseOutcomeUnknownError:
@@ -146,6 +150,10 @@ async def place_order(
         inst.record_cycle(str(symbol), is_execution=True, reason="laya_continuo")
         if hasattr(inst, "runtime"):
             inst.runtime.record_quote_payout(str(symbol), float(contract.buy_price), float(contract.payout))
+            atr_14 = float(getattr(executor.orch, "_last_atr_14", 0.0) or 0.0)
+            spot = getattr(contract, "entry_spot", None)
+            if atr_14 > 0.0 and spot is not None and metrics and metrics.get("candle_close") is not None:
+                inst.runtime.record_spot_slippage(abs(float(spot) - float(metrics["candle_close"])) / atr_14)
         if metrics and "laya_probability" in metrics and hasattr(inst, "track_contract_probability"):
             inst.track_contract_probability(int(contract.contract_id), float(metrics["laya_probability"]))
     executor.orch.risk_manager.contract_to_symbol[contract.contract_id] = symbol
