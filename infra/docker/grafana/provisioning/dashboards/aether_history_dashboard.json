@@ -1,412 +1,152 @@
 {
-  "annotations": {
-    "list": []
-  },
-  "description": "Amostras hist\u00f3ricas do Prometheus. Resolu\u00e7\u00e3o autom\u00e1tica com m\u00ednimo de 5 s; pontos sem linhas ou preenchimento.",
+  "annotations": { "list": [] },
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
   "id": null,
-  "links": [
-    {
-      "title": "Vis\u00e3o operacional",
-      "type": "dashboards",
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": true,
-      "tags": [
-        "aether-overview-m5"
-      ],
-      "targetBlank": false
-    }
-  ],
-  "liveNow": false,
+  "links": [],
+  "liveNow": true,
   "panels": [
     {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "panels": [],
+      "title": "Calibracao Quantitativa Laya (Janela Rolling)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 0.25 }, { "color": "red", "value": 0.30 }] }
+        }
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 0, "y": 1 },
       "id": 1,
-      "title": "Saldo da sess\u00e3o",
-      "description": "Amostras de saldo emitidas durante a sess\u00e3o; n\u00e3o h\u00e1 valor antes da inicializa\u00e7\u00e3o.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 0
-      },
-      "maxDataPoints": 1200,
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "aether_session_balance_usd and (time() - timestamp(aether_session_balance_usd) < 25)",
-          "instant": false,
-          "range": true,
-          "interval": "$__interval",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#73BF69"
-          },
-          "custom": {
-            "drawStyle": "points",
-            "lineWidth": 0,
-            "fillOpacity": 0,
-            "pointSize": 5,
-            "showPoints": "always",
-            "spanNulls": false,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "hidden",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      }
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_trading_brier_score", "refId": "A" }],
+      "title": "Brier Score Rolling",
+      "type": "stat"
     },
     {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 0.08 }, { "color": "red", "value": 0.15 }] }
+        }
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 5, "y": 1 },
       "id": 2,
-      "title": "Lucro da sess\u00e3o",
-      "description": "Lucro acumulado desde a abertura da sess\u00e3o, conforme o motor.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 0
-      },
-      "maxDataPoints": 1200,
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "aether_session_profit_usd and (time() - timestamp(aether_session_profit_usd) < 25)",
-          "instant": false,
-          "range": true,
-          "interval": "$__interval",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#73BF69"
-          },
-          "custom": {
-            "drawStyle": "points",
-            "lineWidth": 0,
-            "fillOpacity": 0,
-            "pointSize": 5,
-            "showPoints": "always",
-            "spanNulls": false,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "hidden",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      }
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_trading_ece_score", "refId": "A" }],
+      "title": "Expected Calibration Error (ECE)",
+      "type": "stat"
     },
     {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 2 } },
+      "gridPos": { "h": 4, "w": 5, "x": 10, "y": 1 },
       "id": 3,
-      "title": "Evolu\u00e7\u00e3o do PnL Acumulado (USD)",
-      "description": "Hist\u00f3rico do PnL ao longo da sess\u00e3o.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 9
-      },
-      "maxDataPoints": 1200,
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "aether_trading_pnl_usd",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#5794F2"
-          },
-          "custom": {
-            "drawStyle": "points",
-            "lineWidth": 0,
-            "fillOpacity": 0,
-            "pointSize": 5,
-            "showPoints": "always",
-            "spanNulls": false,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "hidden",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      }
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_trading_wr_zscore", "refId": "A" }],
+      "title": "Win Rate Z-Score",
+      "type": "stat"
     },
     {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 1, "unit": "percent" } },
+      "gridPos": { "h": 4, "w": 5, "x": 15, "y": 1 },
       "id": 4,
-      "title": "Evolu\u00e7\u00e3o do Drawdown M\u00e1ximo (%)",
-      "description": "Hist\u00f3rico do drawdown m\u00e1ximo da sess\u00e3o.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 9
-      },
-      "maxDataPoints": 1200,
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "aether_trading_max_drawdown_pct",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#5794F2"
-          },
-          "custom": {
-            "drawStyle": "points",
-            "lineWidth": 0,
-            "fillOpacity": 0,
-            "pointSize": 5,
-            "showPoints": "always",
-            "spanNulls": false,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "hidden",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      }
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_trading_predicted_call_fraction * 100", "refId": "A" }],
+      "title": "Proporcao CALL (Ultimos 50)",
+      "type": "stat"
     },
     {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "options": { "0": { "color": "green", "text": "ESTAVEL" }, "1": { "color": "red", "text": "DRIFT" } }, "type": "value" }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
       "id": 5,
-      "title": "Uptime da sess\u00e3o do bot (HH:MM:SS)",
-      "description": "Evolu\u00e7\u00e3o temporal do tempo decorrido da sess\u00e3o do bot em formato HH:MM:SS desde o in\u00edcio at\u00e9 o Stop Win.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 24,
-        "x": 0,
-        "y": 18
-      },
-      "maxDataPoints": 1200,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_trading_drift_alert", "refId": "A" }],
+      "title": "Alerta de Drift",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "id": 101,
+      "panels": [],
+      "title": "Historico TimescaleDB (contract_executions & contract_label_audit)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "timescale" },
+      "fieldConfig": { "defaults": { "decimals": 2 } },
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 6 },
+      "id": 6,
+      "options": { "showHeader": true },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "aether_session_uptime_seconds and (time() - timestamp(aether_session_uptime_seconds) < 25)",
-          "instant": false,
-          "range": true,
-          "interval": "$__interval",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS total_ordens, COUNT(*) FILTER (WHERE profit > 0) AS wins, COUNT(*) FILTER (WHERE profit <= 0 AND settlement_source = 'broker') AS losses, ROUND((100.0 * COUNT(*) FILTER (WHERE profit > 0) / NULLIF(COUNT(*) FILTER (WHERE settlement_source = 'broker'), 0))::numeric, 2) AS win_rate_pct, ROUND(COALESCE(SUM(profit), 0)::numeric, 2) AS pnl_usd, ROUND(COALESCE(SUM(buy_price), 0)::numeric, 2) AS volume_usd FROM contract_executions WHERE updated_at >= NOW() - INTERVAL '24 hours';",
           "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "dthms",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#5794F2"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 15,
-            "pointSize": 5,
-            "showPoints": "auto",
-            "spanNulls": false,
-            "gradientMode": "opacity",
-            "axisPlacement": "auto",
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
+      "title": "Consolidado 24h (TimescaleDB)",
+      "type": "table"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "timescale" },
+      "gridPos": { "h": 9, "w": 14, "x": 0, "y": 10 },
+      "id": 7,
+      "options": { "showHeader": true },
+      "targets": [
+        {
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT contract_id, symbol, direction, status, ROUND(buy_price::numeric, 2) AS buy_price, ROUND(payout::numeric, 2) AS payout, ROUND(profit::numeric, 2) AS profit, ROUND(signal_prob::numeric, 4) AS prob, settlement_source, to_timestamp(date_start) AS started_at FROM contract_executions ORDER BY date_start DESC NULLS LAST LIMIT 50;",
+          "refId": "A"
         }
-      }
+      ],
+      "title": "Auditoria Recente de Contratos (contract_executions)",
+      "type": "table"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "timescale" },
+      "gridPos": { "h": 9, "w": 10, "x": 14, "y": 10 },
+      "id": 8,
+      "options": { "showHeader": true },
+      "targets": [
+        {
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT contract_id, direction, m5_win, spot_win, broker_win, ROUND(broker_brier::numeric, 4) AS broker_brier, is_label_mismatched FROM contract_label_audit ORDER BY date_start DESC LIMIT 30;",
+          "refId": "A"
+        }
+      ],
+      "title": "Paridade M5 vs Spot (contract_label_audit)",
+      "type": "table"
     }
   ],
-  "refresh": "5s",
-  "schemaVersion": 38,
-  "style": "dark",
-  "tags": [
-    "aether",
-    "aether-history-m15",
-    "historico",
-    "m15",
-    "pullback",
-    "telemetria"
-  ],
-  "time": {
-    "from": "now-1h",
-    "to": "now"
-  },
-  "timepicker": {
-    "refresh_intervals": [
-      "5s",
-      "10s",
-      "30s",
-      "1m",
-      "5m"
-    ]
-  },
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "tags": ["aether", "laya", "quant", "timescaledb", "calibration"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
   "timezone": "browser",
-  "title": "Aether | Hist\u00f3rico M15",
-  "uid": "aether-history-m5",
-  "version": 3,
-  "templating": {
-    "list": [
-      {
-        "name": "symbol",
-        "label": "\u00cdndice",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "query": "label_values(aether_indicator_close, symbol)",
-        "definition": "label_values(aether_indicator_close, symbol)",
-        "refresh": 1,
-        "includeAll": true,
-        "allValue": ".*",
-        "multi": true,
-        "current": {
-          "text": "Todos",
-          "value": "$__all"
-        }
-      }
-    ]
-  }
+  "title": "Aether | Calibracao Quantitativa & TimescaleDB",
+  "uid": "aether-laya-history-v6",
+  "version": 2
 }

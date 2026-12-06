@@ -2,115 +2,182 @@
   "annotations": { "list": [] },
   "editable": true,
   "fiscalYearStartMonth": 0,
-  "graphTooltip": 0,
+  "graphTooltip": 1,
   "id": null,
-  "liveNow": false,
+  "links": [],
+  "liveNow": true,
   "panels": [
     {
-      "id": 1,
-      "title": "Stop Win Alcancado (Sessao)",
-      "description": "1 = meta diaria Stop-Win atingida; 0 = operacao ativa.",
-      "type": "stat",
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "panels": [],
+      "title": "SLIs de Runtime, GPU CUDA & Conectividade WSS",
+      "type": "row"
+    },
+    {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "aether_session_stop_win_reached",
-          "instant": true,
-          "range": false,
-          "refId": "A"
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1000 }, { "color": "red", "value": 2500 }] },
+          "unit": "ms"
         }
-      ],
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "id": 1,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_laya_inference_latency_ms", "refId": "A" }],
+      "title": "Latencia Laya (CUDA)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 0, "unit": "short" } },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "id": 2,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_laya_context_tokens", "refId": "A" }],
+      "title": "Tokens Contexto Laya",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 80 }, { "color": "red", "value": 92 }] },
+          "unit": "percent"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "id": 3,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "100 * (1 - (aether_gpu_vram_free_bytes / clamp_min(aether_gpu_vram_total_bytes, 1)))", "refId": "A" }],
+      "title": "Uso GPU VRAM (%)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 25 }, { "color": "red", "value": 100 }] },
+          "unit": "ms"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "id": 4,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "aether_sre_event_loop_lag_ms", "refId": "A" }],
+      "title": "Asyncio Event Loop Lag",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
           "mappings": [
-            { "options": { "0": { "text": "OPERACAO_ATIVA", "color": "green" }, "1": { "text": "STOP_WIN", "color": "blue" } }, "type": "value" }
+            { "options": { "0": { "color": "red", "text": "DOWN" }, "1": { "color": "green", "text": "UP" } }, "type": "value" }
           ],
-          "noValue": "DESCONECTADO"
-        },
-        "overrides": []
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
       },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none" }
-    },
-    {
-      "id": 2,
-      "title": "Latencia Ciclo Motor (s) & Sync Historico (s)",
-      "type": "timeseries",
-      "gridPos": { "h": 6, "w": 9, "x": 6, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "aether_cycle_duration_seconds", "legendFormat": "Ciclo Motor (s)", "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "aether_indicator_tick_duration_seconds", "legendFormat": "Tick Indicador (s)", "refId": "B" },
-        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "aether_history_sync_duration_seconds", "legendFormat": "Sync Inicial (s)", "refId": "C" }
-      ],
-      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
-    },
-    {
-      "id": 3,
-      "title": "Latencia WebSocket API Deriv (ms)",
-      "type": "timeseries",
-      "gridPos": { "h": 6, "w": 9, "x": 15, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "aether_indicator_deriv_ws_rtt_ms", "legendFormat": "Indicador {{method}}", "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "aether_deriv_ws_rtt_ms", "legendFormat": "Motor {{method}}", "refId": "B" }
-      ],
-      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] }
-    },
-    {
-      "id": 4,
-      "title": "Motivos de Bloqueio do Indicador M15 (Acumulado)",
-      "type": "timeseries",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 6 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (reason) (aether_indicator_reason_total{period=\"900\"})",
-          "legendFormat": "{{reason}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
-    },
-    {
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
       "id": 5,
-      "title": "Mercado Real Aberto vs Sessao Estendida Deriv OTC",
-      "type": "table",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 6 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "aether_indicator_real_market_open", "format": "table", "instant": true, "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "aether_indicator_deriv_otc_open", "format": "table", "instant": true, "refId": "B" }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "min(aether_deriv_ws_up)", "refId": "A" }],
+      "title": "Canais Deriv WSS",
+      "type": "stat"
     },
     {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 0, "unit": "short" } },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
       "id": 6,
-      "title": "Auditoria M15: Payout Observado, Break-Even e Rastreio (trace_id)",
-      "type": "table",
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 13 },
-      "datasource": { "type": "timescale", "uid": "timescale" },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "sum(aether_deriv_ws_connections_total)", "refId": "A" }],
+      "title": "Geracoes Conexao WSS",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "id": 101,
+      "panels": [],
+      "title": "Series Temporais SRE & Rede",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 1, "unit": "ms" } },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 6 },
+      "id": 7,
+      "targets": [
+        { "expr": "aether_laya_inference_latency_ms", "legendFormat": "Inferencia Laya", "refId": "A" },
+        { "expr": "aether_sre_event_loop_lag_ms", "legendFormat": "Event Loop Lag", "refId": "B" }
+      ],
+      "title": "Latencia Laya vs Event Loop Lag (ms)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 1, "unit": "ms" } },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 6 },
+      "id": 8,
+      "targets": [
+        { "expr": "aether_deriv_ws_last_rtt_seconds * 1000", "legendFormat": "RTT {{channel}}", "refId": "A" }
+      ],
+      "title": "Deriv WSS RTT por Canal (ms)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 2, "unit": "bytes" } },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 6 },
+      "id": 9,
+      "targets": [
+        { "expr": "aether_gpu_vram_free_bytes", "legendFormat": "VRAM Livre", "refId": "A" },
+        { "expr": "aether_gpu_vram_total_bytes - aether_gpu_vram_free_bytes", "legendFormat": "VRAM Alocada", "refId": "B" }
+      ],
+      "title": "GPU VRAM Livre vs Alocada",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 },
+      "id": 102,
+      "panels": [],
+      "title": "Tracing Distribuido OpenTelemetry (Grafana Tempo)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 14 },
+      "id": 10,
+      "options": { "showHeader": true },
       "targets": [
         {
-          "datasource": { "type": "timescale", "uid": "timescale" },
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT to_timestamp(date_start) AS horario, symbol AS ativo, account_mode AS conta, contract_id, contract_type AS direcao, round(buy_price::numeric, 2) AS stake, round(payout::numeric, 2) AS payout, observed_payout_rate AS payout_liq, observed_breakeven_prob AS breakeven_prob, round(profit::numeric, 2) AS lucro, status, settlement_source AS fonte, trace_id FROM contract_label_audit_m15 ORDER BY date_start DESC LIMIT 100",
-          "refId": "A"
+          "filters": [
+            { "id": "service-name", "operator": "=", "scope": "resource", "tag": "service.name", "value": ["aether-quantum-engine"], "valueType": "string" }
+          ],
+          "limit": 20,
+          "queryType": "traceqlSearch",
+          "refId": "A",
+          "tableType": "traces"
         }
       ],
-      "fieldConfig": { "defaults": {}, "overrides": [] }
+      "title": "Traces Recentes OpenTelemetry (aether-quantum-engine)",
+      "type": "table"
     }
   ],
-  "refresh": "10s",
+  "refresh": "5s",
   "schemaVersion": 39,
-  "tags": ["aether-health-m15", "telemetry"],
+  "tags": ["aether", "sre", "cuda", "otel", "tempo"],
   "templating": { "list": [] },
-  "time": { "from": "now-24h", "to": "now" },
-  "timezone": "America/Sao_Paulo",
-  "title": "Aether | Saude API, Latencia & Bloqueios M15",
-  "uid": "aether-health-m15",
-  "version": 1
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "browser",
+  "title": "Aether | SRE, GPU CUDA & OpenTelemetry",
+  "uid": "aether-laya-sre-v6",
+  "version": 2
 }

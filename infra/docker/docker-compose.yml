@@ -64,6 +64,18 @@ services:
         "checkpoint_completion_target=0.95",
         "-c",
         "max_wal_size=2GB",
+        "-c",
+        "shared_buffers=256MB",
+        "-c",
+        "effective_cache_size=768MB",
+        "-c",
+        "work_mem=8MB",
+        "-c",
+        "maintenance_work_mem=64MB",
+        "-c",
+        "timescaledb.telemetry_level=off",
+        "-c",
+        "log_min_duration_statement=500",
       ]
     environment:
       POSTGRES_USER: ${AETHER_PG_USER:-aether}
@@ -83,6 +95,7 @@ services:
       - ./sql/008_contract_model_attribution.sql:/docker-entrypoint-initdb.d/008_contract_model_attribution.sql:ro
       - ./sql/009_contract_label_audit_m5.sql:/docker-entrypoint-initdb.d/009_contract_label_audit_m5.sql:ro
       - ./sql/010_m15_observability_lifecycle.sql:/docker-entrypoint-initdb.d/010_m15_observability_lifecycle.sql:ro
+      - ./sql/011_laya_v6_audit_and_cleanup.sql:/docker-entrypoint-initdb.d/011_laya_v6_audit_and_cleanup.sql:ro
       - ./sql/004_timescale-lifecycle.sql:/docker-scripts/004_timescale-lifecycle.sql:ro
       - ./sql/005_timescale_crags.sql:/docker-scripts/005_timescale_crags.sql:ro
       - ./sql/006_contract_executions.sql:/docker-scripts/006_contract_executions.sql:ro
@@ -90,6 +103,7 @@ services:
       - ./sql/008_contract_model_attribution.sql:/docker-scripts/008_contract_model_attribution.sql:ro
       - ./sql/009_contract_label_audit_m5.sql:/docker-scripts/009_contract_label_audit_m5.sql:ro
       - ./sql/010_m15_observability_lifecycle.sql:/docker-scripts/010_m15_observability_lifecycle.sql:ro
+      - ./sql/011_laya_v6_audit_and_cleanup.sql:/docker-scripts/011_laya_v6_audit_and_cleanup.sql:ro
     mem_limit: 1g
     mem_swappiness: 0
     cpus: 1.0
@@ -123,6 +137,7 @@ services:
     environment:
       MINIO_ROOT_USER: ${AETHER_MINIO_ACCESS_KEY:-aether}
       MINIO_ROOT_PASSWORD: ${AETHER_MINIO_SECRET_KEY:-aethersecret}
+      MINIO_PROMETHEUS_AUTH_TYPE: public
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -159,13 +174,25 @@ services:
     container_name: aether-observe-metrics-prometheus
     profiles: [telemetry]
     restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--storage.tsdb.retention.size=512MB"
+      - "--web.enable-lifecycle"
     ports:
       - "127.0.0.1:9090:9090"
     mem_limit: 512m
     mem_swappiness: 0
     cpus: 0.50
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    ulimits:
+      nofile:
+        soft: 16384
+        hard: 32768
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - aether_prom_data:/prometheus
@@ -196,8 +223,14 @@ services:
     mem_limit: 256m
     mem_swappiness: 0
     cpus: 0.50
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    ulimits:
+      nofile:
+        soft: 16384
+        hard: 32768
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:-aether}
       - GF_USERS_ALLOW_SIGN_UP=false
@@ -206,12 +239,13 @@ services:
       - AETHER_PG_DB=${AETHER_PG_DB:-aether}
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/indicator-dashboards:/etc/grafana/indicator-dashboards:ro
       - aether_grafana_data:/var/lib/grafana
     depends_on:
       aether-observe-metrics-prometheus:
         condition: service_healthy
       aether-core-data-timescaledb:
+        condition: service_healthy
+      aether-observe-traces-tempo:
         condition: service_healthy
     logging: *aether-logging
     healthcheck:
