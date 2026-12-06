@@ -108,7 +108,7 @@ async def test_bulk_purchase_error_branches():
             "src.infrastructure.api.deriv_rest_client.read_http_response",
             return_value=json.dumps({"data": {"transactions": [{"error": "x"}]}}).encode(),
         ),
-        pytest.raises(DerivRestError, match="conta falhou"),
+        pytest.raises(DerivRestError, match="conta rejeitada"),
     ):
         await client.bulk_purchase(mode="demo", account_id="D1", pat_token="p", contract_parameters={})
 
@@ -132,21 +132,22 @@ def test_request_pat_body_http_and_url_errors():
         patch(
             "src.infrastructure.api.deriv_rest_client.read_http_response",
             side_effect=[urllib.error.URLError("down"), json.dumps({"ok": True}).encode()],
-        ),
-        patch("src.infrastructure.api.deriv_rest_client.time.sleep"),
+        ) as transport,
+        pytest.raises(DerivRestError, match="transporte"),
     ):
-        assert client._request_pat_body("POST", "/bulk", body={"a": 1}) == {"ok": True}
+        client._request_pat_body("POST", "/bulk", body={"a": 1})
+    transport.assert_called_once()
     with (
         patch(
             "src.infrastructure.api.deriv_rest_client.read_http_response",
             side_effect=urllib.error.URLError("down"),
         ),
         patch("src.infrastructure.api.deriv_rest_client.time.sleep"),
-        pytest.raises(DerivRestError, match="falhou"),
+        pytest.raises(DerivRestError, match="transporte"),
     ):
         client._request_pat_body("POST", "/bulk", body={"a": 1})
     with (
         patch("src.infrastructure.api.deriv_rest_client.read_http_response", return_value=b"[1,2,3]"),
-        pytest.raises(DerivRestError, match="JSON invalida"),
+        pytest.raises(DerivRestError, match="envelope inv"),
     ):
         client._request_pat_body("POST", "/bulk", body={"a": 1})

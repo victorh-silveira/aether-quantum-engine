@@ -153,26 +153,26 @@ async def test_fetch_inferred_rest_and_backfill_paths():
 
     writer = TimescaleMarketWriter(dsn="postgresql://u:p@localhost/db")
     conn = AsyncMock()
-    conn.fetch = AsyncMock(return_value=[{"contract_id": 101}, {"contract_id": 202}])
+    conn.fetch = AsyncMock(return_value=[{"contract_id": 101, "profit": 1.0}, {"contract_id": 202, "profit": None}])
     pool = MagicMock()
     pool.acquire.return_value.__aenter__ = AsyncMock(return_value=conn)
     pool.acquire.return_value.__aexit__ = AsyncMock(return_value=False)
     with patch.object(writer, "_ensure_pool", AsyncMock(return_value=pool)):
-        assert await writer.fetch_inferred_rest_contract_ids(limit=10) == [101, 202]
+        assert await writer.fetch_inferred_rest_profits(limit=10) == {101: 1.0, 202: None}
     with patch.object(writer, "_ensure_pool", AsyncMock(side_effect=RuntimeError("db off"))):
-        assert await writer.fetch_inferred_rest_contract_ids(limit=10) == []
+        assert await writer.fetch_inferred_rest_profits(limit=10) == {}
     writer._closed = True
-    assert await writer.fetch_inferred_rest_contract_ids(limit=10) == []
+    assert await writer.fetch_inferred_rest_profits(limit=10) == {}
 
     orch = SimpleNamespace(market_writer=None, ws=AsyncMock(), anchor="OTC_SSMI", config={"trading": {"mode": "demo"}})
     assert await backfill_inferred_rest_contracts(orch) == 0
 
     mw = MagicMock()
-    mw.fetch_inferred_rest_contract_ids = AsyncMock(return_value=[])
+    mw.fetch_inferred_rest_profits = AsyncMock(return_value={})
     orch.market_writer = mw
     assert await backfill_inferred_rest_contracts(orch) == 0
 
-    mw.fetch_inferred_rest_contract_ids = AsyncMock(return_value=[101, 202])
+    mw.fetch_inferred_rest_profits = AsyncMock(return_value={101: -1.0, 202: None})
     orch.ws.send = AsyncMock(side_effect=RuntimeError("ws down"))
     assert await backfill_inferred_rest_contracts(orch) == 0
 

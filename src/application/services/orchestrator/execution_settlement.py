@@ -5,7 +5,9 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from src.application.services.log_dedupe import clear_log_channel, log_warning_if_changed
+from src.application.services.log_dedupe import clear_log_channel, log_debug_if_changed, log_warning_if_changed
+from src.infrastructure.api.deriv_protocol import DerivRateLimitError
+from src.infrastructure.telemetry.otel_tracer import clear_trace_context
 from src.presentation.terminal.log_context import clear_log_context
 
 from . import settlement_audit
@@ -19,6 +21,22 @@ if TYPE_CHECKING:
 async def _settlement_poll_delay(seconds: float) -> None:
     """Aguarda intervalo de polling entre reconciliacoes de liquidacao."""
     await asyncio.sleep(seconds)
+
+
+def _adaptive_poll_delay(exec_mgr: "ExecutionManager", poll: float) -> float:
+    """Reduz polling longe da expiracao (30s) e acelera para 0.5s nos ultimos 5s."""
+    contracts = getattr(getattr(exec_mgr.orch, "state", None), "active_contracts", {}) or {}
+    expiries = [
+        int(getattr(c, "expiry_time", 0) or 0) for c in contracts.values() if int(getattr(c, "expiry_time", 0) or 0) > 0
+    ]
+    if not expiries:
+        return poll
+    remaining = min(expiries) - time.time()
+    if remaining <= 5.0:
+        return min(poll, 0.5)
+    if remaining > 20.0:
+        return max(poll, min(30.0, remaining - 15.0))
+    return poll
 
 
 def _settlement_grace_period(exec_mgr: "ExecutionManager", execution_cfg: dict, start_time: float) -> float:
@@ -39,8 +57,7 @@ def _settlement_timed_out(exec_mgr: "ExecutionManager", start_time: float, timeo
     """Encerra rastreamento quando o timeout de liquidacao e atingido."""
     if time.time() - start_time <= timeout:
         return False
-    exec_mgr.logger.error("EXEC: Timeout fatal aguardando liquidacao.")
-    exec_mgr.orch.risk_manager.active_contract_ids = []
+    exec_mgr.logger.error("EXEC: Timeout aguardando liquidacao; contratos permanecem pendentes.")
     return True
 
 
@@ -60,7 +77,7 @@ async def _wait_broker_offline_settlement(exec_mgr: "ExecutionManager", poll: fl
         clear_log_channel(exec_mgr.orch, "settle_offline")
         return False
     pending_key = ",".join(str(x) for x in exec_mgr.orch.risk_manager.active_contract_ids)
-    log_warning_if_changed(
+    log_debug_if_changed(
         exec_mgr.orch,
         exec_mgr.logger,
         "settle_offline",
@@ -122,12 +139,14 @@ async def _handle_stagnant_settlement(
 async def run_settlement_watch(exec_mgr: "ExecutionManager") -> None:
     """Aguarda liquidacao em background e dispara novo ciclo ao concluir."""
     clear_log_context()
+    clear_trace_context()
     try:
         await wait_for_settlement(exec_mgr)
     except Exception as e:
         exec_mgr.logger.error("SETTLE.settle_track: falha no acompanhamento: %s", e)
     finally:
         clear_log_context()
+        clear_trace_context()
         if exec_mgr.orch.running and not exec_mgr.orch.state.active_contracts:
             exec_mgr.orch.schedule_trading_cycle_after_settlement()
 
@@ -150,7 +169,7 @@ async def wait_for_settlement(exec_mgr: "ExecutionManager", timeout: int = 3600)
         if await _wait_broker_offline_settlement(exec_mgr, poll):
             stagnant_polls = 0
             continue
-        if not await exec_mgr.reconcile():
+        if not await exec_mgr.reconcile_contracts():
             stagnant_polls = 0
             await _settlement_poll_delay(max(poll, 3.0))
             continue
@@ -166,8 +185,8 @@ async def wait_for_settlement(exec_mgr: "ExecutionManager", timeout: int = 3600)
             continue
         if stagnant_action == "break":
             break
-        await exec_mgr.orch._save_full_state()
-        await _settlement_poll_delay(poll)
+        await exec_mgr.orch.save_full_state()
+        await _settlement_poll_delay(_adaptive_poll_delay(exec_mgr, poll))
     clear_log_channel(exec_mgr.orch, "settle_stagnant")
 
 
@@ -181,6 +200,16 @@ async def reconcile_contracts(exec_mgr: "ExecutionManager") -> bool:
         try:
             await reconcile_single_contract(exec_mgr.orch, int(c_id))
             await asyncio.sleep(0.2)
+        except DerivRateLimitError:
+            log_warning_if_changed(
+                exec_mgr.orch,
+                logger,
+                "settle_rate_limit",
+                str(c_id),
+                "RECONCILE: limite local de consultas | cid=%s | aguardando nova tentativa",
+                c_id,
+            )
+            return False
         except Exception as e:
             if settlement_audit.is_transient_broker_error(e):
                 settlement_audit.mark_ws_offline(ws)

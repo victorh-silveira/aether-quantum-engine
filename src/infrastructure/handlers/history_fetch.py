@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from src.application.services.infra_timing_config import resolve_history_fetch_config
 from src.domain.models.market_data import Candle
 from src.domain.symbols.drift_symbols import symbol_display_name
+from src.infrastructure.api.deriv_protocol import DerivProtocolError
 
 
 if TYPE_CHECKING:
@@ -47,23 +49,31 @@ def is_rate_limit_error(payload: dict) -> bool:
     return "rate limit" in text
 
 
+def is_timeout_error(payload: dict) -> bool:
+    """Indica timeout transitivo da Deriv em resposta ticks_history."""
+    err = payload.get("error")
+    if not err:
+        return False
+    text = f"{err.get('message', '')} {err.get('code', '')}".lower() if isinstance(err, dict) else str(err).lower()
+    return "timed out" in text or "timeout" in text
+
+
 def candles_from_payload(symbol: str, history: list[dict]) -> list[Candle]:
     """Converte candles da API em objetos Candle ordenados por epoch."""
-    batch: list[Candle] = []
+    if not isinstance(history, list):
+        raise DerivProtocolError("Deriv candles: coleção inválida")
+    batch: dict[int, Candle] = {}
     for row in history:
-        batch.append(
-            Candle(
-                symbol=symbol,
-                open=float(row["open"]),
-                high=float(row["high"]),
-                low=float(row["low"]),
-                close=float(row["close"]),
-                time=datetime.fromtimestamp(row["epoch"]),
-                epoch=row["epoch"],
-            )
-        )
-    batch.sort(key=lambda candle: int(candle.epoch))
-    return batch
+        try:
+            epoch = int(str(row["epoch"]))
+            prices = [float(row[key]) for key in ("open", "high", "low", "close")]
+            timestamp = datetime.fromtimestamp(epoch)
+        except (KeyError, TypeError, ValueError, OSError, OverflowError) as exc:
+            raise DerivProtocolError("Deriv candles: linha inválida") from exc
+        if epoch <= 0 or not all(math.isfinite(price) for price in prices):
+            raise DerivProtocolError("Deriv candles: epoch ou preço inválido")
+        batch[epoch] = Candle(symbol, *prices, timestamp, epoch)
+    return [batch[epoch] for epoch in sorted(batch)]
 
 
 def merge_candle_pages(existing: list[Candle], batch: list[Candle]) -> list[Candle]:
@@ -128,7 +138,7 @@ async def fetch_paginated_candle_history(
                     raise
                 delay = min(backoff_cap, backoff_base**attempt)
                 logger.warning(
-                    "DATA | timeout %s | granularity=%ss | pagina=%d | retry %d/2 em %.1fs",
+                    "DATA | timeout %s | granularity=%ss | pagina=%d | retry %d/2 em %.2fs",
                     symbol,
                     granularity,
                     chunk_index,
@@ -139,10 +149,11 @@ async def fetch_paginated_candle_history(
                 continue
             if not res.get("error"):
                 break
-            if is_rate_limit_error(res) and attempt < max_retries:
+            if (is_rate_limit_error(res) or is_timeout_error(res)) and attempt < max_retries:
                 delay = min(backoff_cap, chunk_delay * (backoff_base ** (attempt + 1)))
                 logger.warning(
-                    "DATA | rate limit %s | retry %d/%d em %.1fs",
+                    "DATA | %s %s | retry %d/%d em %.2fs",
+                    "rate limit" if is_rate_limit_error(res) else "timeout",
                     symbol,
                     attempt + 1,
                     max_retries,

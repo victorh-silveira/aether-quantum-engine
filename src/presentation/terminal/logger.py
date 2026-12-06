@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import copy
 import io
 import logging
 import sys
 import time
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from src.presentation.terminal.log_context import format_log_context_prefix
 from src.presentation.terminal.settle_log import extract_settle_channel
+from src.shared.log_levels import LEVEL_FILES
 
 
 def configure_stream_unbuffered(stream: object) -> None:
@@ -76,6 +79,8 @@ class SettlementSpamFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         """Descarta spam do mesmo canal no mesmo segundo."""
+        if record.levelno >= logging.ERROR:
+            return True
         msg = str(record.getMessage() or "")
         channel = self._channel(msg)
         if channel is None:
@@ -85,33 +90,30 @@ class SettlementSpamFilter(logging.Filter):
             tick = int(loop.time())
         except RuntimeError:
             tick = int(time.time())
-        if self._last_seen.get(channel) == tick:
+        key = f"{record.levelno}:{channel}"
+        if self._last_seen.get(key) == tick:
             return False
-        self._last_seen[channel] = tick
+        self._last_seen[key] = tick
         return True
 
 
 class AetherFormatter(logging.Formatter):
-    """Formatador personalizado para impor niveis de 4 letras e contexto de ciclo."""
+    """Formata severidade e contexto sem alterar o registro compartilhado."""
 
-    LEVEL_MAP = {"DEBUG": "DEBG ", "INFO": "INFO ", "WARNING": "AVISO", "ERROR": "ERRO ", "CRITICAL": "CRIT "}
+    LEVEL_MAP = {"WARNING": "WARN", "FATAL": "CRITICAL"}
 
     def format(self, record):
         """Formata o registro de log com nomes de niveis truncados e prefixo de contexto."""
         if not str(record.getMessage() or "").strip():
             return ""
-        record.levelname = self.LEVEL_MAP.get(record.levelname, record.levelname[:4])
+        record = copy.copy(record)
+        record.levelname = self.LEVEL_MAP.get(record.levelname, record.levelname)
         prefix = format_log_context_prefix()
         if not prefix:
             return super().format(record)
-        original_msg, original_args = record.msg, record.args
-        try:
-            record.msg = f"{prefix}{record.getMessage()}"
-            record.args = ()
-            return super().format(record)
-        finally:
-            record.msg = original_msg
-            record.args = original_args
+        record.msg = f"{prefix}{record.getMessage()}"
+        record.args = ()
+        return super().format(record)
 
 
 def get_logger(name: str = "AETH") -> logging.Logger:
@@ -124,34 +126,55 @@ def setup_logger(
     log_file: str | None = None,
     *,
     level: int = logging.INFO,
+    file_level: int | None = None,
     quiet_channels: tuple[str, ...] | list[str] | None = None,
 ):
     """Configura logger Aether de forma idempotente (handlers nao duplicam)."""
     configure_stream_unbuffered(sys.stdout)
 
     logger = logging.getLogger(name)
-    logger.setLevel(level)
+    disk_level = level if file_level is None else file_level
+    logger.setLevel(min(level, disk_level) if log_file else level)
     logger.quiet_channels = tuple(quiet_channels or ())
-    if getattr(logger, "_aether_configured", False):
+    configuration = (log_file, level, disk_level)
+    if getattr(logger, "_aether_configured", None) == configuration:
         return logger
 
-    logger.handlers.clear()
+    for handler in logger.handlers[:]:
+        logger.removeHandler(handler)
+        handler.close()
     logger.filters.clear()
-    logger.addFilter(BlankLineSquasher())
-    logger.addFilter(SettlementSpamFilter())
     logger.propagate = False
 
-    formatter = AetherFormatter("%(asctime)s | %(levelname)s | %(message)s", datefmt="%H:%M:%S")
+    formatter = AetherFormatter("%(asctime)s | %(levelname)-8s | %(message)s", datefmt="%H:%M:%S")
     stdout_handler = _FlushStreamHandler(sys.stdout)
     stdout_handler.setFormatter(formatter)
+    stdout_handler.setLevel(level)
+    stdout_handler.addFilter(BlankLineSquasher())
+    stdout_handler.addFilter(SettlementSpamFilter())
     logger.addHandler(stdout_handler)
 
     if log_file:
         log_path = Path(log_file)
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        file_handler = logging.FileHandler(str(log_path), encoding="utf-8")
-        file_handler.setFormatter(formatter)
-        logger.addHandler(file_handler)
+        disk_formatter = AetherFormatter(
+            "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+        )
+        for severity, path in [
+            (None, log_path),
+            *(
+                (number, log_path.with_name(f"{log_path.stem}.{suffix}{log_path.suffix}"))
+                for number, suffix in LEVEL_FILES.items()
+            ),
+        ]:
+            file_handler = RotatingFileHandler(
+                path, maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8", delay=True
+            )
+            file_handler.setLevel(disk_level)
+            if severity is not None:
+                file_handler.addFilter(lambda record, expected=severity: record.levelno == expected)
+            file_handler.setFormatter(disk_formatter)
+            logger.addHandler(file_handler)
 
-    logger._aether_configured = True
+    logger._aether_configured = configuration
     return logger

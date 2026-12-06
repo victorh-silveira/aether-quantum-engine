@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
+import logging
+import math
 import time
 from typing import Any
 
+from src.application.services.orchestrator.engine_supervisor import spawn_background
 from src.application.services.orchestrator.settlement_audit import is_transient_broker_error, mark_ws_offline
-from src.application.services.orchestrator.settlement_helpers import contract_payload_is_settled
+from src.application.services.orchestrator.settlement_helpers import confirmed_contract_outcome, settlement_seen
 from src.application.services.orchestrator.settlement_logic import process_contract_settlement
-from src.application.services.orchestrator.settlement_rest import settle_rest_contract_when_due
+from src.infrastructure.api.deriv_protocol import query_profit_table
+
+
+logger = logging.getLogger("AETH")
 
 
 def _profit_from_row(row: dict) -> float:
@@ -21,6 +28,18 @@ def _profit_from_row(row: dict) -> float:
     if sell_p or buy_p:
         return sell_p - buy_p
     return 0.0
+
+
+def profit_row_is_complete(row: dict) -> bool:
+    """Exige lucro finito ou ambos os preços em uma linha do histórico."""
+    if str(row.get("contract_status") or row.get("status") or "").upper() in {"OPEN", "ACTIVE"}:
+        return False
+    if row.get("profit") is None and (row.get("buy_price") is None or row.get("sell_price") is None):
+        return False
+    try:
+        return math.isfinite(_profit_from_row(row))
+    except (TypeError, ValueError):
+        return False
 
 
 def _extract_underlying_from_row(row: dict) -> str | None:
@@ -94,50 +113,57 @@ async def fetch_open_contract(ws: Any, contract_id: int, *, timeout: float, subs
     return poc if isinstance(poc, dict) else None
 
 
-async def _reconcile_expired_contract_via_rest(orch: Any, contract_id: int) -> bool:
-    """Fallback para liquidar contrato expirado via saldo REST quando WS nao responde."""
-    active = getattr(getattr(orch, "state", None), "active_contracts", None)
-    if not isinstance(active, dict):
-        return False
-    contract = active.get(contract_id)
-    if not contract:
-        return False
-    try:
-        expiry = float(getattr(contract, "expiry_time", 0.0) or 0.0)
-    except (TypeError, ValueError):
-        return False
-    now = time.time()
-    if expiry <= 0 or now < expiry + 3.0:
-        return False
-    auth = getattr(orch, "auth", None)
-    if not auth or not hasattr(auth, "rest_client"):
-        return False
-    try:
-        balance_after_buy = float(getattr(orch.state, "balance", 0.0) or 0.0)
-        await settle_rest_contract_when_due(orch, contract, balance_after_buy=balance_after_buy)
-        return True
-    except Exception:
-        return False
-
-
 async def reconcile_single_contract(orch: Any, contract_id: int) -> bool:
-    """Tenta liquidar um contrato via poll; retorna True se processou settlement."""
+    """Compartilha uma consulta oficial em andamento por contrato."""
+    if contract_id in settlement_seen(orch):
+        return True
+    pending = vars(orch).setdefault("_contract_reconcile_tasks", {})
+    task = pending.get(contract_id)
+    if task is None:
+        task = spawn_background(orch, _query_contract_outcome(orch, contract_id), name=f"reconcile-{contract_id}")
+        pending[contract_id] = task
+
+        def finish(done: asyncio.Task) -> None:
+            """Limpa o registro e coleta exceções mesmo sem consumidores ativos."""
+            pending.pop(contract_id, None)
+            if not done.cancelled():
+                done.exception()
+
+        task.add_done_callback(finish)
+    return await asyncio.shield(task)
+
+
+async def _query_contract_outcome(orch: Any, contract_id: int) -> bool:
+    """Consulta o resultado oficial sem alterar o saldo fora da liquidação."""
     ex = orch.config.get("orchestrator", {}).get("execution", {})
     timeout = float(ex.get("settlement_request_timeout_seconds", 30.0))
     try:
-        poc = await fetch_open_contract(orch.ws, contract_id, timeout=timeout, subscribe=True)
+        poc = await fetch_open_contract(orch.ws, contract_id, timeout=timeout, subscribe=False)
     except Exception as exc:
         if is_transient_broker_error(exc):
             mark_ws_offline(orch.ws)
         raise
-    if poc and contract_payload_is_settled(poc):
+    if poc and str(poc.get("contract_id")) == str(contract_id) and confirmed_contract_outcome(poc):
         await process_contract_settlement(orch, {"proposal_open_contract": poc})
+        return bool(orch.ws.is_running)
+    contract = getattr(orch.state, "active_contracts", {}).get(contract_id)
+    expiry = getattr(contract, "expiry_time", None)
+    if (
+        poc
+        and str(poc.get("contract_id")) == str(contract_id)
+        and str(poc.get("status", "")).upper() in {"OPEN", "ACTIVE"}
+        and isinstance(expiry, (int, float))
+        and expiry > time.time()
+    ):
+        return False
+    if await backfill_contract_from_profit_table(orch, contract_id):
         return True
-    if not poc:
-        settled = await backfill_contract_from_profit_table(orch, contract_id)
-        if settled:
-            return True
-        return await _reconcile_expired_contract_via_rest(orch, contract_id)
+    if contract_id in orch.state.active_contracts:
+        last = vars(orch).setdefault("_settlement_pending_log_at", {})
+        now = time.monotonic()
+        if now - last.get(contract_id, -math.inf) >= 60.0:
+            last[contract_id] = now
+            logger.debug("SETTLE | cid=%s | aguardando confirmação oficial", contract_id)
     return False
 
 
@@ -146,27 +172,21 @@ async def backfill_contract_from_profit_table(orch: Any, contract_id: int) -> bo
     c_id = int(contract_id)
     limit = int(orch.config.get("orchestrator", {}).get("execution", {}).get("settlement_profit_table_limit", 60))
     try:
-        res = await orch.ws.send({"profit_table": 1, "description": 1, "limit": limit, "offset": 0}, timeout=30.0)
+        async with asyncio.timeout(30.0):
+            for page in range(3):
+                rows = await query_profit_table(orch.ws, limit=limit, offset=page * limit, timeout=30.0)
+                for row in rows:
+                    if str(row.get("contract_id")) == str(c_id) and profit_row_is_complete(row):
+                        payload = settlement_payload_from_profit_row(c_id, row)
+                        await _enrich_profit_payload_ticks(orch, c_id, payload)
+                        await process_contract_settlement(orch, payload)
+                        return bool(orch.ws.is_running)
+                if len(rows) < limit:
+                    break
     except Exception as exc:
         if is_transient_broker_error(exc):
             mark_ws_offline(orch.ws)
-        return False
-    if "error" in res:
-        return False
-    table = res.get("profit_table")
-    rows = table.get("transactions") if isinstance(table, dict) else None
-    if not isinstance(rows, list):
-        return False
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        row_id = row.get("contract_id")
-        if row_id is None or int(row_id) != c_id:
-            continue
-        payload = settlement_payload_from_profit_row(c_id, row)
-        await _enrich_profit_payload_ticks(orch, c_id, payload)
-        await process_contract_settlement(orch, payload)
-        return True
+        logger.debug("Deriv profit_table indisponível para cid=%s (%s)", c_id, type(exc).__name__)
     return False
 
 
@@ -190,7 +210,7 @@ async def backfill_pending_contracts(orch: Any, contract_ids: list[int]) -> int:
     """Tenta liquidar contratos pendentes via profit_table; retorna quantidade processada."""
     settled = 0
     for c_id in list(contract_ids):
-        if await backfill_contract_from_profit_table(orch, int(c_id)):
+        if await reconcile_single_contract(orch, int(c_id)):
             settled += 1
     return settled
 
@@ -198,31 +218,32 @@ async def backfill_pending_contracts(orch: Any, contract_ids: list[int]) -> int:
 async def backfill_inferred_rest_contracts(orch: Any, *, limit: int = 60) -> int:
     """Reconcilia contratos gravados como inferred_rest usando profit_table oficial."""
     writer = getattr(orch, "market_writer", None)
-    fetch_ids = getattr(writer, "fetch_inferred_rest_contract_ids", None)
-    if not callable(fetch_ids):
+    fetch_profits = getattr(writer, "fetch_inferred_rest_profits", None)
+    if not callable(fetch_profits):
         return 0
-    pending = fetch_ids(limit=limit)
+    pending = fetch_profits(limit=limit)
     if not inspect.isawaitable(pending):
         return 0
-    ids = await pending
-    if not ids:
+    inferred = await pending
+    if not inferred:
         return 0
     try:
-        res = await orch.ws.send({"profit_table": 1, "description": 1, "limit": limit, "offset": 0}, timeout=30.0)
+        rows = await query_profit_table(orch.ws, limit=limit, timeout=30.0)
     except Exception:
-        return 0
-    rows = res.get("profit_table", {}).get("transactions") if isinstance(res.get("profit_table"), dict) else None
-    if not isinstance(rows, list):
         return 0
     by_id = {int(r["contract_id"]): r for r in rows if isinstance(r, dict) and r.get("contract_id") is not None}
     updated = 0
     from src.application.services.orchestrator.settlement_audit import record_settlement_audit  # noqa: PLC0415
 
-    for c_id in ids:
+    for c_id, previous_profit in inferred.items():
         row = by_id.get(int(c_id))
-        if row is None:
+        if row is None or not profit_row_is_complete(row):
             continue
         payload = settlement_payload_from_profit_row(int(c_id), row)["proposal_open_contract"]
+        if previous_profit is not None and not math.isclose(previous_profit, _profit_from_row(row), abs_tol=0.005):
+            logger.warning(
+                "SETTLE | cid=%s | P&L inferido=%.2f | P&L oficial=%.2f", c_id, previous_profit, _profit_from_row(row)
+            )
         sym = str(payload.get("underlying_symbol") or getattr(orch, "anchor", "OTC_SSMI"))
         contract_stub = type("ContractStub", (), {"direction": str(payload.get("contract_type") or "UNKNOWN")})()
         await record_settlement_audit(orch, payload, contract_stub, sym)

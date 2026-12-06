@@ -91,10 +91,10 @@ def test_business_metrics_instrumentor_is_otel_sdk_available():
 
 def test_business_metrics_instrumentor_sliding_window_pop():
     instrumentor = BusinessMetricsInstrumentor()
-    for i in range(25):
+    for i in range(55):
         instrumentor.record_trade("1HZ75V", "CALL", is_win=(i % 2 == 0), profit_usd=10.0, predicted_prob=0.55)
-    assert len(instrumentor._recent_probs) == 20
-    assert len(instrumentor._recent_outcomes) == 20
+    assert len(instrumentor._recent_probs) == 50
+    assert len(instrumentor._recent_outcomes) == 50
 
 
 def test_business_metrics_instrumentor_with_mock_otel(monkeypatch):
@@ -296,3 +296,11 @@ def test_business_metrics_instrumentor_confirmed_setups_count():
     instrumentor.update_confirmed_setups_count(3)
     payload = instrumentor.format_prometheus_metrics()
     assert "aether_indicator_confirmed_setups_count 3" in payload
+
+
+def test_business_metrics_instrumentor_calibration_drift_alert():
+    instrumentor = BusinessMetricsInstrumentor()
+    for idx in range(20):
+        instrumentor.track_contract_probability(idx, 0.90)
+        instrumentor.record_trade("R_10", "CALL", contract_id=idx, won=False, profit=-10.0)
+    assert instrumentor.is_calibration_drift_alert() is True

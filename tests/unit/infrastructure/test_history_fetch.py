@@ -7,6 +7,7 @@ from src.domain.models.market_data import Candle
 from src.infrastructure.handlers.history_fetch import (
     fetch_paginated_candle_history,
     is_rate_limit_error,
+    is_timeout_error,
     merge_candle_pages,
     parse_history_fetch_config,
 )
@@ -16,6 +17,13 @@ def test_is_rate_limit_error():
     assert is_rate_limit_error({"error": {"message": "You have reached the rate limit for ticks_history."}})
     assert not is_rate_limit_error({"error": {"message": "Invalid granularity"}})
     assert not is_rate_limit_error({})
+
+
+def test_is_timeout_error():
+    assert is_timeout_error({"error": {"message": "The request timed out."}})
+    assert is_timeout_error({"error": "ResponseTimeout"})
+    assert not is_timeout_error({"error": {"message": "Invalid granularity"}})
+    assert not is_timeout_error({})
 
 
 def test_merge_candle_pages_empty_batch():

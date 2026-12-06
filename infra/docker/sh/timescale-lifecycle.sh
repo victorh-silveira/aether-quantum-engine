@@ -24,7 +24,11 @@ COMPOSE=(docker compose "${COMPOSE_FLAGS[@]}")
 printf '  %sTimescale lifecycle%s\n' "${DOCKER_UI_BOLD}" "${DOCKER_UI_RESET}"
 docker_ui_nl
 
-"${COMPOSE[@]}" up -d aether-core-data-timescaledb
+up_flags=()
+if [ "${DOCKER_OFFLINE:-0}" = 1 ]; then
+  up_flags+=(--no-build --pull never)
+fi
+"${COMPOSE[@]}" up -d "${up_flags[@]}" aether-core-data-timescaledb
 
 ready=0
 for _ in $(seq 1 40); do

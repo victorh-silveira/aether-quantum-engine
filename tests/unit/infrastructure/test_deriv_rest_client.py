@@ -27,14 +27,17 @@ def test_select_account_by_mode_and_override():
     ]
     assert select_account(accounts, "demo").account_id == "D1"
     assert select_account(accounts, "live").account_id == "R1"
-    assert select_account(accounts, "demo", "R1").account_id == "R1"
+    with pytest.raises(DerivRestError, match="incompativel"):
+        select_account(accounts, "demo", "R1")
+    assert select_account(accounts, "live", "R1").account_id == "R1"
     with pytest.raises(DerivRestError):
         select_account(accounts, "demo", "MISSING")
 
 
 def test_select_account_inactive_fallback_and_empty():
     inactive = [DerivAccount("D2", 1.0, "demo", "disabled", "USD")]
-    assert select_account(inactive, "demo").account_id == "D2"
+    with pytest.raises(DerivRestError, match="Nenhuma conta"):
+        select_account(inactive, "demo")
     with pytest.raises(DerivRestError):
         select_account([DerivAccount("X", 1.0, "real", "active", "USD")], "demo")
 
@@ -143,7 +146,7 @@ def test_request_http_and_json_errors():
             side_effect=urllib.error.URLError("offline"),
         ),
         patch("src.infrastructure.api.deriv_rest_client.time.sleep", return_value=None),
-        pytest.raises(DerivRestError, match="falhou"),
+        pytest.raises(DerivRestError, match="transporte"),
     ):
         asyncio.run(client._request("GET", "/trading/v1/options/accounts"))
     with (
@@ -151,7 +154,7 @@ def test_request_http_and_json_errors():
             "src.infrastructure.api.deriv_rest_client.read_http_response",
             return_value=json.dumps([]).encode(),
         ),
-        pytest.raises(DerivRestError, match="JSON invalida"),
+        pytest.raises(DerivRestError, match="envelope inv"),
     ):
         asyncio.run(client._request("GET", "/trading/v1/options/accounts"))
 
@@ -234,6 +237,19 @@ async def test_request_otp_ws_url_errors():
             return_value=json.dumps({"data": {"url": ""}}).encode(),
         ),
         pytest.raises(DerivRestError, match="URL WebSocket"),
+    ):
+        await client.request_otp_ws_url("DOT1")
+    with (
+        patch(
+            "src.infrastructure.api.deriv_rest_client.read_http_response",
+            return_value=b'{"data":{"url":"wss://example.org/ws/demo?otp=redacted"}}',
+        ),
+        pytest.raises(DerivRestError, match="gateway autorizado"),
+    ):
+        await client.request_otp_ws_url("DOT1")
+    with (
+        patch("src.infrastructure.api.deriv_rest_client.read_http_response", return_value=b"<html>"),
+        pytest.raises(DerivRestError, match="JSON"),
     ):
         await client.request_otp_ws_url("DOT1")
 

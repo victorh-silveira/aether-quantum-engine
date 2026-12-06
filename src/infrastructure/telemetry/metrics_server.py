@@ -23,12 +23,14 @@ class MetricsServer:
         collector: QuantMetricsCollector,
         *,
         instrumentor: Any | None = None,
+        deriv_sockets: dict[str, Any] | None = None,
         host: str = "127.0.0.1",
         port: int = 9100,
     ) -> None:
         """Inicializa servidor com referencia ao coletor e instrumentador de negocio."""
         self._collector = collector
         self._instrumentor = instrumentor
+        self._deriv_sockets = deriv_sockets or {}
         self._host = str(host)
         self._port = int(port)
         self._server: asyncio.Server | None = None
@@ -47,6 +49,14 @@ class MetricsServer:
                 body = PrometheusMetricsExporter.format_metrics(self._collector)
                 if self._instrumentor is not None and hasattr(self._instrumentor, "format_prometheus_metrics"):
                     body += self._instrumentor.format_prometheus_metrics()
+                for channel, socket in self._deriv_sockets.items():
+                    label = f'{{channel="{channel}"}}'
+                    body += (
+                        f"\naether_deriv_ws_up{label} {int(socket.is_running)}\n"
+                        f"aether_deriv_ws_connections_total{label} {socket.generation}\n"
+                        f"aether_deriv_ws_last_rtt_seconds{label} {socket.last_rtt_seconds}\n"
+                        f"aether_deriv_ws_pending_requests{label} {len(socket.callbacks)}\n"
+                    )
                 resp = (
                     "HTTP/1.1 200 OK\r\n"
                     "Content-Type: text/plain; version=0.0.4\r\n"

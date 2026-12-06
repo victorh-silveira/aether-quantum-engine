@@ -11,9 +11,9 @@ description: Diagnostico de conexao WebSocket Deriv, handshake WSS, autenticacao
 
 ## 2. Procedimento Operacional Passo a Passo
 1. **Validação de Handshake:**
-   - Verifique a resolucao DNS e conexao SSL segura com `wss://api.derivws.com/websockets/v3?app_id=...`.
+   - Verifique DNS e TLS no gateway público `wss://api.derivws.com/trading/v1/options/ws/public`.
 2. **Autenticação:**
-   - Envie requisicao `authorize` com token PAT e valide a resposta recebida (validacao de moeda, saldo e restricoes de conta).
+   - Confira modo e conta ativa no REST com PAT e App ID. Emita novo OTP e conecte na URL de sessão retornada.
 3. **Monitoramento de Latência:**
    - Meça o Round-Trip Time (RTT) de mensagens `ping` a cada 30 segundos.
 4. **Simulação de Queda e Reconexão:**
@@ -21,8 +21,8 @@ description: Diagnostico de conexao WebSocket Deriv, handshake WSS, autenticacao
 
 ## 3. Comandos de Verificação
 ```bash
-/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe scripts/operations/deriv_pat_connect.py
-/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe -m pytest app/tests/unit/infrastructure/test_deriv_ws*.py -v
+/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe -m tools.deriv_connection_probe
+/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe -m pytest tests/unit/infrastructure/test_websocket_manager.py tests/unit/infrastructure/test_deriv_protocol.py -v
 ```
 
 ## 4. Critérios de Aceite

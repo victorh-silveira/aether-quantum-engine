@@ -5,13 +5,24 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from src.infrastructure.handlers.stream_reconnect import (
-    _continuous_stream_active,
     _needs_profit_table_audit,
     execute_stream_reconnect,
 )
 
 
 STREAM_WARM_UP_DELAY_SECONDS = 45.0
+
+
+@pytest.mark.asyncio
+async def test_public_market_reconnect_does_not_audit_authenticated_contracts():
+    orch, stream = _build_reconnect_mocks(active_contracts={42: object()})
+    orch.market_ws = MagicMock(ws=None, connect=AsyncMock())
+    stream.ws = orch.market_ws
+    with _reconnect_patches():
+        assert await execute_stream_reconnect(orch, stream)
+    orch.market_ws.connect.assert_awaited_once()
+    orch.ws.close.assert_not_awaited()
+    orch.trade_handler.schedule_profit_table_audit.assert_not_called()
 
 
 def _build_reconnect_mocks(
@@ -55,6 +66,8 @@ def _build_reconnect_mocks(
 
     stream = MagicMock()
     stream.candle_callback = AsyncMock()
+    stream.start_candle_stream = AsyncMock()
+    stream.get_closed_candles.return_value = [object()] * 51
     stream.symbols = symbols or ["R_10"]
     stream.macro_granularity = 900
     stream.micro_granularity = 300
@@ -119,7 +132,7 @@ async def test_execute_stream_reconnect_success():
         ok = await execute_stream_reconnect(orch, stream)
     assert ok is True
     orch.ws.close.assert_awaited_once()
-    stream.ws.send.assert_awaited()
+    stream.start_candle_stream.assert_awaited_once_with(stream.candle_callback)
     stream.tick_buffer.reset_live_accumulators.assert_called_once()
     stream.tick_buffer.mark_activity.assert_called_once()
     assert orch._stream_warmed_up_at > 0.0
@@ -138,12 +151,12 @@ async def test_execute_stream_reconnect_schedules_warm_up_barrier():
 
 
 @pytest.mark.asyncio
-async def test_execute_stream_reconnect_skips_ohlc_on_continuous_session():
+async def test_execute_stream_reconnect_resubscribes_on_continuous_session():
     orch, stream = _build_reconnect_mocks(stream_ready_mono=999.0, symbols=["R_10", "R_50"])
     with _reconnect_patches():
         ok = await execute_stream_reconnect(orch, stream)
     assert ok is True
-    stream.ws.send.assert_not_awaited()
+    stream.start_candle_stream.assert_awaited_once_with(stream.candle_callback)
 
 
 @pytest.mark.asyncio
@@ -197,18 +210,6 @@ async def test_execute_stream_reconnect_failure():
         assert await execute_stream_reconnect(orch, stream) is False
 
 
-def test_continuous_stream_active_requires_running():
-    orch = MagicMock()
-    orch.config = {}
-    orch._stream_ready_mono = 10.0
-    orch.running = False
-    assert _continuous_stream_active(orch) is False
-    orch.running = True
-    assert _continuous_stream_active(orch) is True
-    orch.config = {"pullback_strategy": {"enabled": True}}
-    assert _continuous_stream_active(orch) is False
-
-
 def test_needs_profit_table_audit_active_contracts():
     orch = MagicMock()
     orch.state.active_contracts = {1: object()}
@@ -231,3 +232,14 @@ def test_needs_profit_table_audit_reconciliation_pending():
     orch.risk_manager.active_contract_ids = []
     orch._reconciliation_pending = True
     assert _needs_profit_table_audit(orch) is True
+
+
+@pytest.mark.asyncio
+async def test_reconnect_without_m5_data_keeps_stream_offline():
+    """Uma reconexão sem histórico válido permanece bloqueada para nova tentativa."""
+    orch, stream = _build_reconnect_mocks()
+    stream.get_closed_candles.return_value = []
+    with _reconnect_patches():
+        assert not await execute_stream_reconnect(orch, stream)
+    assert stream.is_synchronized is False
+    assert orch.ws.is_running is False

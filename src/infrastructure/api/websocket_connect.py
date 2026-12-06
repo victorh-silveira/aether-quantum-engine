@@ -179,7 +179,7 @@ async def connect_wss_with_ip_failover(
         except websockets.InvalidStatus as exc:
             status = _status_code(exc)
             last_err = exc
-            logger.warning("WSS: IP %s status=%s (%s)", ip, status, type(exc).__name__)
+            logger.debug("WSS: IP %s status=%s (%s)", ip, status, type(exc).__name__)
             if status == 401 and uri_factory is None:
                 raise
             if otp_locked and uri_factory is None:
@@ -196,7 +196,7 @@ async def connect_wss_with_ip_failover(
             TypeError,
         ) as exc:
             last_err = exc
-            logger.warning("WSS: IP %s falhou (%s): %s", ip, type(exc).__name__, exc)
+            logger.debug("WSS: IP %s falhou (%s)", ip, type(exc).__name__)
             if otp_locked and uri_factory is None:
                 raise ConnectionError(
                     "WSS: timeout/falha pode ter consumido o OTP. Renove via REST POST /otp e reconecte."

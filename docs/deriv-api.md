@@ -11,9 +11,9 @@
 | Market data (treino e execução) | `wss://api.derivws.com/trading/v1/options/ws/public` (`api_config.public_ws_url`) — **sem OTP** |
 | Contas / saldo | REST `GET /trading/v1/options/accounts` com `Deriv-App-ID` + `Authorization: Bearer <PAT>` |
 | Trading preferencial | WSS OTP (`POST .../accounts/{id}/otp` → `wss://.../ws/demo|real?otp=...`) para `proposal` + `buy` |
-| Trading fallback (OTP WSS bloqueado) | REST `POST /trading/v1/options/contracts/bulk-purchase/{demo,real}` com `Deriv-App-ID` + PAT **no body** (sem Bearer) |
+| Bulk purchase explícito | REST `POST /trading/v1/options/contracts/bulk-purchase/{demo,real}` com `Deriv-App-ID` e PAT por conta no corpo |
 | Liquidação (WSS OTP) | `proposal_open_contract` / `transaction` / `profit_table` |
-| Liquidação (REST fallback) | Após expiry, saldo via REST + payload sintético (`settlement_rest`) |
+| Liquidação | Resultado oficial por contrato via proposal_open_contract ou profit_table |
 | Histórico OHLC | `ticks_history` no gateway **publico** (`style: candles`) |
 | Stream ao vivo | Dupla assinatura OHLC no WSS usado (publico ou OTP) |
 | Keep-alive | Ping no `WebSocketManager` |

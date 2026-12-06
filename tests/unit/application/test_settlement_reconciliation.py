@@ -2,7 +2,35 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from src.application.services.orchestrator.settlement_logic import _release_reconciled_contract
 from src.application.services.orchestrator.settlement_reconciliation import reconcile_after_ws_recovery
+
+
+@pytest.mark.asyncio
+async def test_reconciliation_respects_authoritative_settlement_arriving_during_audit():
+    orch = MagicMock(config={})
+    orch.state.active_contracts = {101: object(), 102: object()}
+    orch.risk_manager.active_contract_ids = [101, 102]
+    orch.risk_manager.contract_to_symbol = {}
+    orch._settled_contract_ids = set()
+    orch._save_full_state = AsyncMock()
+
+    async def portfolio(*args, **kwargs):
+        orch._settled_contract_ids.add(101)
+        orch.state.active_contracts.pop(101)
+        return []
+
+    module = "src.application.services.orchestrator.settlement_reconciliation"
+    with (
+        patch(f"{module}.fetch_portfolio", AsyncMock(side_effect=portfolio)),
+        patch(f"{module}.fetch_profit_table", AsyncMock(return_value=[])),
+        patch(f"{module}.reconcile_single_contract", AsyncMock(return_value=False)),
+    ):
+        await reconcile_after_ws_recovery(orch)
+    assert orch._reconciliation_contract_ids == {102}
+    assert orch._reconciliation_pending
+    _release_reconciled_contract(orch, 102)
+    assert not orch._reconciliation_pending
 
 
 @pytest.mark.asyncio
@@ -184,7 +212,7 @@ async def test_backfill_inferred_rest_contracts_none_and_happy_path():
 
     orch = MagicMock()
     orch.anchor = "OTC_SSMI"
-    orch.market_writer.fetch_inferred_rest_contract_ids = AsyncMock(return_value=[777, 888])
+    orch.market_writer.fetch_inferred_rest_profits = AsyncMock(return_value={777: None, 888: None})
     orch.ws = AsyncMock()
     orch.ws.send = AsyncMock(
         return_value={
@@ -209,3 +237,39 @@ async def test_backfill_inferred_rest_contracts_none_and_happy_path():
         updated = await backfill_inferred_rest_contracts(orch, limit=10)
     assert updated == 1
     audit_mock.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_missing_broker_result_keeps_pending_until_retry():
+    """Saída do portfólio sem resultado ainda bloqueia uma nova entrada."""
+    orch = MagicMock()
+    orch.config = {}
+    orch.state.active_contracts = {123: MagicMock()}
+    orch.risk_manager.active_contract_ids = [123]
+    orch.risk_manager.contract_to_symbol = {123: "R_10"}
+    orch._save_full_state = AsyncMock()
+    with (
+        patch(
+            "src.application.services.orchestrator.settlement_reconciliation.fetch_portfolio",
+            AsyncMock(return_value=[]),
+        ),
+        patch(
+            "src.application.services.orchestrator.settlement_reconciliation.fetch_profit_table",
+            AsyncMock(return_value=[]),
+        ),
+        patch(
+            "src.application.services.orchestrator.settlement_reconciliation.reconcile_single_contract",
+            AsyncMock(side_effect=[False, True]),
+        ),
+        patch(
+            "src.application.services.orchestrator.settlement_reconciliation.backfill_inferred_rest_contracts",
+            AsyncMock(),
+        ),
+    ):
+        missing = await reconcile_after_ws_recovery(orch)
+        assert missing.errors == ["pendentes_sem_confirmacao=[123]"]
+        assert orch._reconciliation_pending is True
+        assert 123 in orch.state.active_contracts
+        confirmed = await reconcile_after_ws_recovery(orch)
+    assert confirmed.settled_count == 1
+    assert orch._reconciliation_pending is False

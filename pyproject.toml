@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aether-quantum-engine"
 version = "0.0.0"
-description = "Motor quantitativo institucional assincrono (Python 3.13): estrategia M15 institucional (5 pilares: EMA/FVG/Killzones), gestao de risco amortizada 1/1, DDD/Hexagonal, Polars e execucao na Deriv."
+description = "Motor quantitativo assincrono (Python 3.13 + CUDA): decisao continua Laya System 1 (convaiinnovations/laya) no R_10 M5, kelly_selective, guarda de derrapagem em ATR, DDD/Hexagonal, Polars e execucao na Deriv."
 readme = "README.md"
 requires-python = ">=3.13.18,<3.13.19"
 dynamic = ["dependencies", "optional-dependencies"]

@@ -104,7 +104,6 @@ async def _run(args: argparse.Namespace) -> int:
     print("OK fluxo PAT completo")
     print(f"  app_id={result.app_id}")
     print(f"  conta={result.account_id} ({result.account_type}) saldo={result.balance}")
-    print(f"  ws_url={result.ws_url}")
     print(f"  ws_time={ws_payload.get('time')}")
     for step in result.steps:
         print(f"  [{step.name}] {step.method} {step.path} -> {step.status}")

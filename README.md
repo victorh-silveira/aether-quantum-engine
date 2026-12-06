@@ -1,93 +1,96 @@
 # Aether Quantum Engine
 
-[![CI/CD](https://github.com/victorh-silveira/aether-quantum-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victorh-silveira/aether-quantum-engine/actions/workflows/ci.yml)
-[![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](.python-version)
-[![Cobertura de testes: 100%](https://img.shields.io/badge/cobertura%20testes-100%25-2E7D32)](pyproject.toml)
-[![Polars](https://img.shields.io/badge/dados-Polars-CD792C)](requirements.txt)
-[![Docker Compose](https://img.shields.io/badge/infra-Docker%20Compose-2496ED?logo=docker&logoColor=white)](infra/docker/docker-compose.yml)
-[![TimescaleDB](https://img.shields.io/badge/series%20temporais-TimescaleDB-FDB515)](infra/docker/docker-compose.yml)
-[![Redis](https://img.shields.io/badge/cache-Redis-DC382D?logo=redis&logoColor=white)](infra/docker/docker-compose.yml)
-[![Grafana](https://img.shields.io/badge/dashboards-Grafana-F46800?logo=grafana&logoColor=white)](docs/engineering-observability.md)
+[![Build](https://img.shields.io/badge/build-passing-brightgreen?style=for-the-badge)](https://github.com/victorh-silveira/aether-quantum-engine/actions)
+[![Python 3.13](https://img.shields.io/badge/python-3.13.18-blue?style=for-the-badge)](https://www.python.org/)
+[![Laya System 1](https://img.shields.io/badge/laya-0.5.5-purple?style=for-the-badge)](https://huggingface.co/convaiinnovations/laya)
+[![PyTorch CUDA](https://img.shields.io/badge/pytorch-cuda_13.2-orange?style=for-the-badge)](https://pytorch.org/)
+[![Polars Zero-Copy](https://img.shields.io/badge/polars-zero--copy-teal?style=for-the-badge)](https://pola.rs/)
+[![Rust Native Core](https://img.shields.io/badge/rust-native_core-black?style=for-the-badge)](native/aether_core/)
+[![Architecture DDD](https://img.shields.io/badge/architecture-ddd_%2B_hexagonal-slate?style=for-the-badge)](docs/arquitetura.md)
+[![Coverage 100%](https://img.shields.io/badge/coverage-100%25-brightgreen?style=for-the-badge)](docs/engineering-standards.md)
+[![Code Style Ruff](https://img.shields.io/badge/style-ruff_%2B_interrogate-yellow?style=for-the-badge)](pyproject.toml)
+[![Asset Deriv R_10 M5](https://img.shields.io/badge/asset-deriv_r__10_m5-red?style=for-the-badge)](docs/strategy-laya.md)
 
-Motor quantitativo de alta performance para negociacao automatizada de contratos Rise/Fall em indices de acoes mundiais OTC da corretora Deriv.
-
-O fluxo de execucao operacional e governado pelo [Setup Institucional M15](docs/strategy-pullback.md) (`senior_institutional`) com duracao de 15 minutos (900 segundos) e ativo ancora configurado **`OTC_SSMI`** (Swiss Market Index 20).
-
----
-
-## Destaques de Arquitetura e Engenharia
-
-- **Host CPython 3.13:** Motor assincrono nativo no host sob Linux WSL (Conda `deriv-api`), maximizando a vazao de pacotes WebSocket e eliminando sobrecargas de virtualizacao de rede.
-- **DDD Hexagonal (Ports & Adapters):** Dominio puro sem I/O; portas e adaptadores desacoplados para integracao com WebSockets, Redis e TimescaleDB.
-- **Polars SSOT:** Processamento colunar exclusivo via Polars com interoperabilidade Apache Arrow zero-copy. Banimento terminante de pandas.
-- **Harness Universal de Agentes de IA (`.agents/`):** 24 regras operacionais (`.agents/rules/`), 25 habilidades com runbooks (`.agents/skills/`), personas de subagentes (`.agents/agents/`) e integracao MCP (`.agents/mcp.json`).
-- **Garantia de Qualidade:** 100% de cobertura obrigatoria de testes unitarios em `src/` e `src/indicator/`, linters rigorosos (Ruff, Interrogate, Vulture) e limite maximo estrito de 300 linhas por arquivo.
+Motor autonomo de trading quantitativo na **Deriv** operando contratos **Rise/Fall de 5 minutos (`CALL`/`PUT`)** no indice sintetico **`R_10`** sobre velas **M5 fechadas (`300s`)**, com **100% da decisao binaria** delegada ao modelo **Laya System 1** (`convaiinnovations/laya`, `vegaml=False`), filtros `SKIP` configuraveis, gestao de capital **Kelly + Amortizacao por Payout (`kelly_recovery`)** e encerramento gracioso por **Stop-Win** isolado pelo lucro realizado da sessao.
 
 ---
 
-## O Setup Institucional Sênior M15 (5 Pilares)
+## Fluxo de Decisao e Execucao Ponta a Ponta
 
-1. **Tendência Estrutural:** Medias moveis exponenciais EMA20 e EMA50 alinhadas e ascendentes/descendentes.
-2. **Retração Técnica:** Recuo da vela anterior contido em ate $0,5 \times \text{ATR}_{14}$ da EMA20, com confirmacao fechando a favor da tendencia.
-3. **Preço de Sessão UTC:** Fechamento favoravel a media de precos tipicos da sessao UTC e contido dentro das bandas de $\pm 1,5 \sigma$ (sem volume; referencia OHLC pura).
-4. **Fair Value Gap (FVG):** Mitigacao confirmada de desequilibrio estrutural entre as velas $t-2$ e $t$.
-5. **Hard Gate de Killzones BRT:** Execucao permitida exclusivamente durante:
-   - London Open: 03h00 as 08h00 BRT
-   - New York Overlap: 10h00 as 13h00 BRT
-   - London Fix: 14h00 as 16h00 BRT
-
----
-
-## Gestão de Risco e Sizing
-
-- **Stake Base:** Exatamente 1% do saldo disponivel da banca.
-- **Recuperação Linear 1/1:** Amortizacao linear via payout liquido cotado, com teto maximo inviolavel de 5% por ordem.
-- **Veto Econômico:** Exigencia de EV positivo com margem minima de 0,01 acima do break-even na cotacao final. Payout ausente ou degradado aborta a ordem no gate.
-- **Banimento Estrito:** Martingale, D'Alembert e Kelly exponencial estao terminantemente proibidos da rota operacional.
-
----
-
-## Execução Rápida via WSL Linux
-
-### 1. Pré-requisitos
-- WSL Linux com Python 3.13.12 (Conda `deriv-api`).
-- Docker e Docker Compose instalados.
-- Arquivo `.env` configurado a partir de `.env.example`.
-
-### 2. Comandos Principais do Makefile
-```bash
-# Subir infraestrutura (Redis, TimescaleDB, MinIO, Grafana, Prometheus)
-make docker-up
-
-# Instalar dependencias no ambiente Conda deriv-api
-make app-install
-
-# Executar diagnostico quantitativo de velas
-make app-train
-
-# Iniciar o motor em conta configurada (DEMO ou REAL)
-make app-run
-
-# Executar suite completa de linters (Ruff, docstrings, vulture, linhas)
-make app-lint
-
-# Executar testes automatizados com verificacao de cobertura 100%
-make app-test
-
-# Executar testes do indicador
-make indicator-test
+```mermaid
+flowchart LR
+    WS["Deriv WSS / REST"] --> SH["StreamHandler M5 (120 barras)"]
+    SH --> IND["compute_indicators (Wilder RSI, Hurst 50, EMAs, ADX, ATR, BBw%)"]
+    IND --> NAR["laya_narrative (3 estados: bullish / bearish / mixed)"]
+    NAR --> LAYA["LayaDecisionAdapter (simetria CALL/PUT + PUT/CALL)"]
+    LAYA --> SKIP{"laya.skip_policy"}
+    SKIP -- "SKIP" --> LOG["Log SKIP | ... (sem chamar proposal)"]
+    SKIP -- "EXECUTAR" --> QUOTE["quote_laya_sizing + resize_laya_proposal"]
+    QUOTE --> KR["size_kelly_recovery (piso 1%, base <= 1.25%, recovery <= 5%)"]
+    KR --> EXEC["TradeHandler -> Compra WSS 5m"]
+    EXEC --> SETTLE["Redis ZSET / TimescaleDB -> process_contract_outcome"]
+    SETTLE --> SW{"realized_session_pnl >= stop_win_pct"}
+    SW -- "SIM" --> STOP["STOP_WIN gracioso (exit 0)"]
+    SW -- "NAO" --> SH
 ```
 
 ---
 
-## Documentação Técnica Completa
+## Arquitetura DDD & Hard Gates
 
-- [Estratégia Pullback M15](docs/strategy-pullback.md)
-- [Playbook de Execução Sênior](docs/binary-senior-playbook.md)
-- [Doutrina de Trading para Agentes/LLM](docs/llm-trading-doctrine.md)
-- [Matemática Financeira e Sizing](docs/medallion.md)
-- [Arquitetura Hexagonal e DDD](docs/engineering-architecture-senior.md)
-- [Runtime CPython 3.13 e Asyncio](docs/engineering-python-313-runtime.md)
-- [Matriz de Cobertura de Agentes (100%)](docs/agent-coverage.md)
-- [Infraestrutura Docker e Containers](docs/infra-docker.md)
-- [Padrões de Engenharia e Qualidade](docs/engineering-standards.md)
+O projeto segue **Domain-Driven Design (DDD)** e **Arquitetura Hexagonal (Ports & Adapters)** em **CPython 3.13 + asyncio**, verificados automaticamente pela suite [test_ddd_gates.py](tests/unit/architecture/test_ddd_gates.py):
+
+- **Pureza de Dominio (`src/domain/`):** zero imports de infraestrutura, frameworks ML (`laya`, `torch`), bancos (`redis`, `asyncpg`) ou `pandas` (estritamente proibido; manipulacao colunar exclusivamente via **Polars**).
+- **Portas & Adaptadores:** contratos `Protocol` em [`outbound.py`](src/application/ports/outbound.py) (`LayaDecisionPort`, `MarketCandlePort`, `SettlementQueuePort`) implementados pelos adaptadores em `src/infrastructure/`.
+- **Hard Gate de Tamanho:** nenhum arquivo em `src/**/*.py` pode ultrapassar **300 linhas**.
+- **Cobertura Obrigatoria:** **100.00%** de cobertura unitaria em `src/`, com **Ruff**, **Interrogate (100% docstrings)**, **Vulture** e **Cargo test** (extensao nativa Rust).
+
+---
+
+## Gestao de Capital (`kelly_recovery`) e Stop-Win
+
+Implementada em [`kelly_recovery.py`](src/domain/risk/kelly_recovery.py) e configurada via SSOT em [`config/settings.json`](config/settings.json):
+
+- **Kelly Fracionado:** `f = (b * p - (1 - p)) / b` com `fraction = 0.05` e teto exclusivo para entradas base `max_base_pct = 0.0125` (`1.25%` da banca), sem inflar probabilidades.
+- **Piso Continuo:** minimo de **`1.00%` da banca** e **`$1.00`** mesmo quando Kelly for nulo ou negativo (`source=FLOOR`).
+- **Recuperacao por Payout:** divida (`pending_loss`) reduzida apenas pelo lucro liquido realizado e amortizada em etapas ate o teto absoluto de **`5.00%` da banca** (`source=RECOVERY`), sem Martingale 2x ou progressao geometrica.
+- **Stop-Win Realizado:** `stop_win_pct = 0.05` (`5%`), avaliado exclusivamente sobre `realized_session_pnl` (imune a creditos externos na conta Deriv) enquanto `orch.state.balance` sincroniza integralmente com o `balance_after` real da corretora.
+
+---
+
+## Comandos Principais (`Makefile` no WSL)
+
+### Operacao Diaria
+
+| Comando | Descricao |
+| --- | --- |
+| `make docker-up` | Sobe a stack de infraestrutura (`TimescaleDB`, `Redis`, `MinIO`, `Prometheus`, `Grafana`, `Tempo`) |
+| `make app-run` | Verifica CUDA e inicia o motor continuo no `R_10` M5 com logs estruturados |
+| `make docker-ps` / `make docker-logs` | Inspeciona o estado e os logs dos containers |
+
+### GPU (CUDA) & Modelo Base Laya
+
+| Comando | Descricao |
+| --- | --- |
+| `make app-cuda-install` / `make app-cuda-check` | Instala PyTorch CUDA e valida inferencia do modelo base `convaiinnovations/laya` na GPU |
+
+### Qualidade, Testes & CI/CD
+
+| Comando | Descricao |
+| --- | --- |
+| `make app-lint` | Executa Ruff, Interrogate, Vulture, checagem JSON/YAML/Shell/Docker e Rust Clippy |
+| `make app-validate` | Valida schemas JSON/YAML, scripts shell e compilacao Rust (`cargo check`) |
+| `make app-test` | Executa toda a suite `pytest` com **100% de cobertura obrigatoria** + `cargo test` |
+| `make app-pre-commit-run` | Roda todos os hooks de qualidade e seguranca do repositorio |
+| `make app-commit ARGS="-m '...'"` | Cria commit no padrao Conventional Commits em PT-BR |
+
+---
+
+## Documentacao Tecnica
+
+- **Indice Central:** [`docs/README.md`](docs/README.md)
+- **Guia de Agentes & Regras Globais:** [`AGENTS.md`](AGENTS.md)
+- **Arquitetura DDD & Hexagonal:** [`docs/arquitetura.md`](docs/arquitetura.md)
+- **Estrategia Laya System 1:** [`docs/strategy-laya.md`](docs/strategy-laya.md)
+- **Orquestrador & Ciclo M5:** [`docs/engineering-orchestrator.md`](docs/engineering-orchestrator.md)
+- **Configuracoes SSOT:** [`docs/engineering-settings-ssot.md`](docs/engineering-settings-ssot.md)

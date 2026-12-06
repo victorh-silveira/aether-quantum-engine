@@ -51,21 +51,21 @@ def test_emit_fatal_startup_error_skips_missing_stderr():
 async def test_main_returns_130_on_keyboard_interrupt():
     orch = MagicMock()
     orch.run = AsyncMock(side_effect=KeyboardInterrupt())
-    orch.close_infrastructure_connections = AsyncMock()
+    orch.stop = AsyncMock()
     with (
         patch("run.load_engine_config", return_value=({}, MagicMock())),
         patch("run.create_authenticated_auth", return_value=MagicMock()),
         patch("run.Orchestrator", return_value=orch),
     ):
         assert await run.main() == 130
-    orch.close_infrastructure_connections.assert_awaited_once()
+    orch.stop.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_main_returns_130_on_cancelled_error():
     orch = MagicMock()
     orch.run = AsyncMock(side_effect=asyncio.CancelledError())
-    orch.close_infrastructure_connections = AsyncMock()
+    orch.stop = AsyncMock()
     with (
         patch("run.load_engine_config", return_value=({}, MagicMock())),
         patch("run.create_authenticated_auth", return_value=MagicMock()),
@@ -84,13 +84,11 @@ async def test_main_returns_1_when_auth_missing():
 
 
 @pytest.mark.asyncio
-async def test_main_returns_0_on_stop_win():
+async def test_main_returns_0_when_running_cleanly():
     orch = MagicMock()
     orch.run = AsyncMock()
-    orch.close_infrastructure_connections = AsyncMock()
-    orch.shutdown_reason = "stop_win"
+    orch.stop = AsyncMock()
     orch.running = True
-    orch.risk_manager.total_session_profit = 12.5
     with (
         patch("run.load_engine_config", return_value=({}, MagicMock())),
         patch("run.create_authenticated_auth", return_value=MagicMock()),
@@ -103,8 +101,7 @@ async def test_main_returns_0_on_stop_win():
 async def test_main_returns_1_when_loop_ends_before_running():
     orch = MagicMock()
     orch.run = AsyncMock()
-    orch.close_infrastructure_connections = AsyncMock()
-    orch.shutdown_reason = None
+    orch.stop = AsyncMock()
     orch.running = False
     with (
         patch("run.load_engine_config", return_value=({}, MagicMock())),
@@ -112,6 +109,20 @@ async def test_main_returns_1_when_loop_ends_before_running():
         patch("run.Orchestrator", return_value=orch),
     ):
         assert await run.main() == 1
+
+
+@pytest.mark.asyncio
+async def test_main_records_terminal_failure_as_critical():
+    logger = MagicMock()
+    orch = MagicMock(run=AsyncMock(side_effect=RuntimeError("private detail")), stop=AsyncMock())
+    with (
+        patch("run.load_engine_config", return_value=({}, logger)),
+        patch("run.create_authenticated_auth", return_value=MagicMock()),
+        patch("run.Orchestrator", return_value=orch),
+    ):
+        assert await run.main() == 1
+    logger.critical.assert_called_once_with("Motor interrompido por erro inesperado (%s).", "RuntimeError")
+    orch.stop.assert_awaited_once()
 
 
 def test_load_engine_config_reads_settings():
@@ -127,25 +138,6 @@ def test_load_engine_config_reads_settings():
         config, logger = load_engine_config()
     assert config["trading"]["mode"] == "demo"
     assert logger is not None
-
-
-def test_load_engine_config_logs_risk_validation_issues():
-    payload = json.dumps(_MIN_CONFIG)
-    logger = MagicMock()
-    with (
-        patch("src.application.services.orchestrator.engine_session.os.chdir"),
-        patch(
-            "src.application.services.orchestrator.engine_session.repo_path",
-            return_value=MagicMock(open=mock_open(read_data=payload)),
-        ),
-        patch("src.application.services.orchestrator.engine_session.setup_logger", return_value=logger),
-        patch(
-            "src.application.services.orchestrator.engine_session.validate_engine_risk_config",
-            return_value=["kelly.max_stake_pct fora de (0, 0.10]: 0.5"],
-        ),
-    ):
-        load_engine_config()
-    logger.warning.assert_called_once_with("CFG_RISK || %s", "kelly.max_stake_pct fora de (0, 0.10]: 0.5")
 
 
 def test_create_authenticated_auth_returns_none_without_pat():
@@ -168,3 +160,77 @@ def test_create_authenticated_auth_returns_manager_when_pat_valid():
     auth.get_pat.return_value = "pat_token"
     with patch("src.application.services.orchestrator.engine_session.AuthManager", return_value=auth):
         assert create_authenticated_auth(_MIN_CONFIG, MagicMock()) is auth
+
+
+def test_engine_instance_lock_rejects_second_instance_and_allows_restart(tmp_path):
+    """Impede dois motores simultâneos e libera a trava ao sair."""
+    lock = tmp_path / "engine.lock"
+    with (
+        run.engine_instance_lock(lock),
+        pytest.raises(RuntimeError, match="trava do motor"),
+        run.engine_instance_lock(lock),
+    ):
+        pytest.fail("Segunda instância adquiriu a trava")
+    with run.engine_instance_lock(lock):
+        assert lock.is_file()
+
+
+def test_load_engine_config_rejects_inversion_outside_demo():
+    """Impede a inicialização com inversão num modo diferente de demo."""
+    payload = json.dumps({"trading": {"mode": "live"}, "laya": {"invert_direction_demo": True}})
+    with (
+        patch("src.application.services.orchestrator.engine_session.os.chdir"),
+        patch(
+            "src.application.services.orchestrator.engine_session.repo_path",
+            return_value=MagicMock(open=mock_open(read_data=payload)),
+        ),
+        pytest.raises(ValueError, match="trading.mode=demo"),
+    ):
+        load_engine_config()
+
+
+@pytest.mark.parametrize(
+    ("mode", "margin", "global_invert", "error"),
+    [("live", 0.2, False, "trading.mode=demo"), ("demo", -1, False, "valor finito"), ("demo", 0.2, True, "apenas uma")],
+)
+def test_load_engine_config_guards_minority_experiment(mode, margin, global_invert, error):
+    """Impede margem inválida, operação real e composição com inversão global."""
+    payload = json.dumps(
+        {"trading": {"mode": mode}, "laya": {"minority_margin_demo_pp": margin, "invert_direction_demo": global_invert}}
+    )
+    with (
+        patch("src.application.services.orchestrator.engine_session.os.chdir"),
+        patch(
+            "src.application.services.orchestrator.engine_session.repo_path",
+            return_value=MagicMock(open=mock_open(read_data=payload)),
+        ),
+        pytest.raises(ValueError, match=error),
+    ):
+        load_engine_config()
+
+
+@pytest.mark.parametrize(
+    ("mode", "bollinger", "global_invert", "error"),
+    [
+        ("live", 0.8612, False, "trading.mode=demo"),
+        ("demo", "inf", False, "número finito"),
+        ("demo", 0.8612, True, "apenas uma"),
+    ],
+)
+def test_load_engine_config_guards_bollinger_experiment(mode, bollinger, global_invert, error):
+    """Impede limiar inválido, modo real e combinação com outro experimento."""
+    payload = json.dumps(
+        {
+            "trading": {"mode": mode},
+            "laya": {"invert_direction_demo": global_invert, "minority_bollinger_demo_max": bollinger},
+        }
+    )
+    with (
+        patch("src.application.services.orchestrator.engine_session.os.chdir"),
+        patch(
+            "src.application.services.orchestrator.engine_session.repo_path",
+            return_value=MagicMock(open=mock_open(read_data=payload)),
+        ),
+        pytest.raises(ValueError, match=error),
+    ):
+        load_engine_config()

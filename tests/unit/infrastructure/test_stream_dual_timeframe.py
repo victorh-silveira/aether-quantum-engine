@@ -10,6 +10,8 @@ from src.infrastructure.handlers.stream_timeframe import (
     ohlc_payload_granularity,
     resolve_dual_granularity,
     resolve_micro_fetch_count,
+    subscribe_candle_streams,
+    subscribe_tick_streams,
 )
 
 
@@ -56,6 +58,10 @@ def test_candle_from_ohlc_and_apply_update():
     result = apply_candle_update(store, last, "R_10", candle, limit=5)
     assert result.event == "append"
     assert len(store["R_10"]) == 1
+    last.clear()
+    next_candle = candle_from_ohlc("R_10", {"open": 1.1, "high": 1.2, "low": 0.9, "close": 1.0, "open_time": 1800})
+    closed = apply_candle_update(store, last, "R_10", next_candle, limit=5)
+    assert closed.closed_epoch == candle.epoch
 
 
 @pytest.mark.asyncio
@@ -163,3 +169,27 @@ async def test_stream_handler_macro_buffer_limit():
     await sh._on_candle({"ohlc": {**payload, "open_time": 1800, "close": 1.1}})
     await sh._on_candle({"ohlc": {**payload, "open_time": 2700, "close": 1.2}})
     assert len(sh.macro_candles["R_10"]) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("granularity", [300, 900])
+async def test_late_ohlc_does_not_move_buffer_backwards(stream_handler, granularity):
+    """Uma mensagem da vela anterior não fecha a vela atual."""
+    stream_handler.candle_callback = AsyncMock()
+    candle = {"symbol": "R_10", "open": 1.0, "high": 1.2, "low": 0.9, "close": 1.1, "granularity": granularity}
+    await stream_handler._on_candle({"ohlc": dict(candle, open_time=granularity * 2)})
+    stream_handler.candle_callback.reset_mock()
+    await stream_handler._on_candle({"ohlc": dict(candle, open_time=granularity)})
+    buffer = stream_handler.micro_candles if granularity == 300 else stream_handler.macro_candles
+    assert [bar.epoch for bar in buffer["R_10"]] == [granularity * 2]
+    stream_handler.candle_callback.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_market_subscription_refuses_broker_rejection():
+    """Um erro retornado pelo broker invalida a sincronização nova."""
+    ws = MagicMock(send=AsyncMock(return_value={"error": {"code": "Unavailable"}}))
+    with pytest.raises(ConnectionError, match="rejeitou inscricao"):
+        await subscribe_candle_streams(ws, ["R_10"], 300)
+    with pytest.raises(ConnectionError, match="rejeitou inscricao"):
+        await subscribe_tick_streams(ws, ["R_10"])

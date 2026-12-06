@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from typing import Any
 
 import numpy as np
@@ -83,7 +84,7 @@ class StreamHandler:
     ) -> int:
         """Busca historico paginado para um simbolo e retorna quantidade armazenada."""
         cfg = fetch_cfg or parse_history_fetch_config(self.config)
-        existing = store.get(symbol, [])
+        existing = [] if self.config.get("_refresh_deriv_history") else store.get(symbol, [])
         merged = await fetch_paginated_candle_history(
             self.ws,
             symbol=symbol,
@@ -94,7 +95,7 @@ class StreamHandler:
             existing=existing,
             quiet=quiet,
         )
-        store[symbol] = merged
+        store[symbol] = merged or store.get(symbol, [])
         self.logger.debug("DATA: Historico %s g=%ss | %d velas (alvo %d)", symbol, granularity, len(merged), count)
         return len(merged)
 
@@ -164,6 +165,8 @@ class StreamHandler:
             candle,
             limit=int(self.history_limit),
         )
+        if result.event == "stale":
+            return
         if result.event == "update":
             self.tick_buffer.on_bar_update(symbol, candle.epoch)
             return
@@ -187,6 +190,8 @@ class StreamHandler:
             candle,
             limit=max(512, int(self.history_limit // 16)),
         )
+        if result.event == "stale":
+            return
         if result.closed_epoch is not None:
             await persist_closed_bar(
                 self,
@@ -241,6 +246,21 @@ class StreamHandler:
     def get_last_candle_epoch(self, symbol: str) -> int | None:
         """Retorna epoch da ultima vela macro."""
         return self._last_epoch_from_store(self.macro_candles, symbol)
+
+    def get_closed_candles(self, symbol: str, granularity: int) -> list[Candle]:
+        """Retorna copia ordenada e unica das velas fechadas da granularidade exata."""
+        stores = {
+            self.macro_granularity: self.macro_candles,
+            self.mini_granularity: self.mini_candles,
+            self.micro_granularity: self.micro_candles,
+        }
+        if granularity not in stores:
+            raise ValueError(f"granularidade sem buffer: {granularity}")
+        local_now = time.time()
+        broker_now = self.tick_buffer.latest_tick_epoch(symbol)
+        now = broker_now if broker_now is not None and abs(local_now - broker_now) <= 30 else local_now
+        unique = {bar.epoch: bar for bar in stores[granularity].get(symbol, []) if bar.epoch + granularity <= now}
+        return [unique[epoch] for epoch in sorted(unique)]
 
     def get_last_micro_candle_epoch(self, symbol: str) -> int | None:
         """Retorna epoch da ultima vela micro."""

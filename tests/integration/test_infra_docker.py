@@ -20,10 +20,10 @@ def test_compose_base_has_hardening_and_localhost_binds():
     text = _compose_text()
     assert "restart: unless-stopped" in text
     assert 'max-size: "10m"' in text
-    assert "127.0.0.1:6379:6379" in text
+    assert "127.0.0.1:${REDIS_PORT:-6379}:6379" in text
     assert "127.0.0.1:5432:5432" in text
     assert "127.0.0.1:9000:9000" in text
-    assert "127.0.0.1:9102:9101" in text
+    assert "127.0.0.1:9001:9001" in text
     assert "127.0.0.1:8005:8000" not in text
     assert "127.0.0.1:8006:8000" not in text
     assert "mem_limit: 256m" in text
@@ -92,8 +92,8 @@ def test_contract_audit_m5_migration_matches_active_horizon():
     lifecycle = _resolve_infra_file("sh", "timescale-lifecycle.sh").read_text(encoding="utf-8")
     assert "granularity=300" in sql
     assert "c.date_expiry - c.date_start BETWEEN 295 AND 305" in sql
-    assert "b1.close > b1.open" in sql
-    assert "c.settlement_source='broker'" in sql
+    assert "b1.close > b0.close" in sql
+    assert "c.settlement_source IN ('broker', 'profit_table')" in sql
     assert "c.contract_type IN ('CALL', 'PUT')" in sql
     assert "009_contract_label_audit_m5.sql" in lifecycle
     assert "broker_spot_delta" in sql

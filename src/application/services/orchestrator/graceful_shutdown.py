@@ -8,7 +8,6 @@ import logging
 import os
 from typing import Any
 
-from src.application.services.deep_learning.dl_deferred_train import cancel_deferred_symbol_training
 from src.application.services.orchestrator.engine_supervisor import cancel_background_tasks
 from src.application.services.orchestrator.session_target_bootstrap import clear_current_session_redis_keys
 from src.application.services.orchestrator.settlement_queue_ops import cancel_settlement_queue_fast
@@ -139,7 +138,6 @@ async def close_infrastructure_connections(orch: Any) -> None:
         if isinstance(task, asyncio.Task):
             with contextlib.suppress(asyncio.CancelledError):
                 await task
-    cancel_deferred_symbol_training(orch)
     await stop_ingestion_watchdog(orch)
     await cancel_background_tasks(orch)
     await clear_current_session_redis_keys(orch)
@@ -152,8 +150,9 @@ async def close_infrastructure_connections(orch: Any) -> None:
             stop_res = ms.stop()
             if asyncio.iscoroutine(stop_res):
                 await stop_res
-    ws = getattr(orch, "ws", None)
-    if ws is not None:
+    for ws in (vars(orch).get("market_ws"), getattr(orch, "ws", None)):
+        if ws is None:
+            continue
         try:
             await ws.close()
         except Exception as exc:

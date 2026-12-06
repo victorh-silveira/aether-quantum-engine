@@ -5,9 +5,11 @@ import logging
 import os
 import sys
 import types
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 from src.application.services.orchestrator import Orchestrator
-from src.application.services.orchestrator.engine_mode import ENGINE_MODE_EXECUTE
 from src.application.services.orchestrator.engine_session import (
     create_authenticated_auth,
     load_engine_config,
@@ -15,6 +17,12 @@ from src.application.services.orchestrator.engine_session import (
 from src.application.services.polars_runtime import ensure_polars_max_threads
 from src.shared.asyncio_runner import run_async, silence_asyncio_debug
 from src.shared.paths import REPO_ROOT
+
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 
 _SHUTDOWN_EXC_MARKERS = (
@@ -135,15 +143,33 @@ def _emit_fatal_startup_error(exc: BaseException) -> None:
         stderr = getattr(sys, "stderr", None)
         if stderr is None or getattr(stderr, "closed", False):
             return
-        print(f"ERRO fatal ao iniciar motor: {exc}", file=stderr, flush=True)
+        print(f"CRITICAL | Falha fatal no motor: {exc}", file=stderr, flush=True)
     except Exception:
         return
+
+
+@contextmanager
+def engine_instance_lock(path: Path) -> Iterator[None]:
+    """Reserva o arquivo de trava até o término do processo do motor."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as handle:
+        handle.seek(0)
+        try:
+            if sys.platform == "win32":
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError(
+                "Não foi possível reservar a trava do motor. Verifique se já existe uma instância em execução."
+            ) from exc
+        yield
 
 
 async def main() -> int:
     """Carrega configuracao, autentica e executa o loop principal do motor."""
     ensure_polars_max_threads()
-    config, logger = load_engine_config(engine_mode=ENGINE_MODE_EXECUTE)
+    config, logger = load_engine_config()
     otlp_endpoint = str((config.get("telemetry") or {}).get("otlp_endpoint") or "").strip()
     if otlp_endpoint:
         os.environ.setdefault("OTEL_EXPORTER_OTLP_ENDPOINT", otlp_endpoint)
@@ -152,20 +178,21 @@ async def main() -> int:
         return 1
 
     orchestrator = Orchestrator(config, auth)
+    ran_cleanly = False
     try:
         await orchestrator.run()
+        reason = getattr(orchestrator, "shutdown_reason", None)
+        ran_cleanly = bool(orchestrator.running or (isinstance(reason, str) and reason.strip()))
     except (asyncio.CancelledError, KeyboardInterrupt):
         return 130
+    except Exception as exc:
+        logger.critical("Motor interrompido por erro inesperado (%s).", type(exc).__name__)
+        return 1
     finally:
-        await orchestrator.close_infrastructure_connections()
+        await orchestrator.stop()
 
-    reason = getattr(orchestrator, "shutdown_reason", None)
-    if reason == "stop_win":
-        target = orchestrator.risk_manager.total_session_profit
-        logger.info("STOP_WIN: meta da sessao atingida (pnl_sessao=$%+.2f). Motor encerrado.", target)
-        return 0
-    if not orchestrator.running:
-        logger.error(
+    if not ran_cleanly:
+        logger.critical(
             "Motor encerrou antes do loop principal. Veja INIT (PAT, OTP, stream) e %s",
             REPO_ROOT / ".env",
         )
@@ -177,7 +204,8 @@ if __name__ == "__main__":
     silence_asyncio_debug()
     install_shutdown_excepthook()
     try:
-        sys.exit(run_async(main()))
+        with engine_instance_lock(REPO_ROOT / ".cache" / "engine.lock"):
+            sys.exit(run_async(main()))
     except (SystemExit, KeyboardInterrupt):
         raise
     except Exception as exc:

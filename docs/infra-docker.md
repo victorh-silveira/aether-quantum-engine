@@ -12,6 +12,7 @@ Stack local **hibrida**: motor no host (Conda/WSL, Python 3.13, CUDA local) com 
 | Indicador (`aether-market-signal-indicator`) | `127.0.0.1:9102` | `indicator` | 512m | Subsistema isolado de analise M5/M15/H1 e confluencia institucional |
 | Prometheus (`aether-observe-metrics-prometheus`) | `127.0.0.1:9090` | `telemetry` | 256m | Coleta de metricas do host e dos containers |
 | Grafana (`aether-observe-dashboards-grafana`) | `127.0.0.1:3000` | `telemetry` | 256m | Dashboards operacionais Aether e Sinteticos |
+| Tempo (`aether-observe-traces-tempo`) | `127.0.0.1:3200` / `4318` | `telemetry` | 256m | Traces e ingestão OTLP HTTP. Imagem local `aether-observe-traces-tempo:2.7.2` |
 
 Hardening: `restart: unless-stopped`, log rotate 10m×3, binds em **127.0.0.1**, `mem_swappiness: 0`, `no-new-privileges`, `depends_on: service_healthy` onde aplicavel.
 
@@ -35,7 +36,7 @@ Logs de um servico: `make docker-logs DOCKER_SERVICE=<alias>`. Aliases Make → 
 | `make docker-rebuild` | `indicator` | Reconstroi a imagem do indicador |
 | `make docker-reset` | — | Sanitiza run e volumes, recriando a stack |
 
-Pipeline `docker-up`: `host-prereq` → compose up → wait healthy → timescale-lifecycle → hydrate → smoke. Indicador e motor compartilham `aether-core-data-timescaledb:5432`, Prometheus e Grafana em `localhost:3000`. O indicador expoe metricas em `localhost:9102`; os dashboards de sinais ficam na pasta **Sinteticos**. `make app-train` garante a stack e diagnostica o setup institucional M15/M5.
+Pipeline `docker-up`: `host-prereq` → compose up → wait healthy → timescale-lifecycle → hydrate → smoke. Indicador e motor compartilham `aether-core-data-timescaledb:5432`, Prometheus e Grafana em `localhost:3000`. O indicador expoe metricas em `localhost:9102`; os dashboards de sinais ficam na pasta **Sinteticos**. `make app-run` executa o motor no host CUDA com o modelo base Laya.
 
 ## Variaveis (`.env`)
 

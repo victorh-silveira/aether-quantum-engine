@@ -6,21 +6,21 @@ SHELL := /bin/bash
 APP_DIR=.
 CONDA_ENV ?= deriv-api
 DOCKER_DIR=infra/docker
-DOCKER_PROFILES ?= core,telemetry,indicator
+DOCKER_PROFILES ?= core,telemetry
+export DOCKER_OFFLINE ?= 0
 export COMPOSE_PROFILES := $(DOCKER_PROFILES)
 export AETHER_METRICS_HOST_IP ?= $(shell ip -4 route show default 2>/dev/null | awk 'NR==1 {print $$3}')
 export OTEL_EXPORTER_OTLP_ENDPOINT ?= http://127.0.0.1:4318
 export WSLENV := $(if $(WSLENV),$(WSLENV):,)OTEL_EXPORTER_OTLP_ENDPOINT
 DOCKER_COMPOSE=docker compose -f $(DOCKER_DIR)/docker-compose.yml --project-directory $(DOCKER_DIR) --env-file .env
 DOCKER_LOGS_TAIL ?= 200
-DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb aether-core-storage-minio aether-market-signal-indicator aether-observe-metrics-prometheus aether-observe-dashboards-grafana
+DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb aether-core-storage-minio aether-observe-metrics-prometheus aether-observe-dashboards-grafana
 
 define docker_service_name
 $(strip $(or \
 	$(if $(filter redis aether-core-cache-redis,$(1)),aether-core-cache-redis),\
 	$(if $(filter ts timescale timescaledb aether-core-data-timescaledb,$(1)),aether-core-data-timescaledb),\
 	$(if $(filter minio aether-core-storage-minio,$(1)),aether-core-storage-minio),\
-	$(if $(filter indicator aether-market-signal-indicator,$(1)),aether-market-signal-indicator),\
 	$(if $(filter prom prometheus aether-observe-metrics-prometheus,$(1)),aether-observe-metrics-prometheus),\
 	$(if $(filter grafana aether-observe-dashboards-grafana,$(1)),aether-observe-dashboards-grafana),\
 	$(1)))
@@ -31,6 +31,7 @@ PYTHON := $(RESOLVE_PY)
 INDICATOR_PYTHON ?= $(PYTHON)
 INDICATOR_TRAIN_MEMORY_MB ?= 3072
 QA_PYTHON ?= $(INDICATOR_PYTHON)
+LAYA_SETTINGS ?= config/settings.json
 
 GREEN  := \033[1;32m
 YELLOW := \033[1;33m
@@ -41,47 +42,50 @@ RESET  := \033[0m
 
 .DEFAULT_GOAL := help
 
-.PHONY: app-run app-train app-test app-lint app-workflows-lint app-validate app-security app-build app-clean app-install \
-	indicator-up indicator-down indicator-train indicator-test indicator-lint indicator-security app-train-all \
+.PHONY: app-run app-test app-lint app-workflows-lint app-validate app-security app-build app-clean app-install \
+	app-cuda-install app-cuda-check app-cuda-runtime-check \
 	app-pre-commit app-pre-commit-run app-commit app-setup-wsl help docker-up docker-down \
-	docker-restart docker-rebuild docker-reset docker-clean docker-ps docker-logs \
+	docker-restart docker-reset docker-clean docker-ps docker-logs \
 	docker-smoke docker-bash docker-hydrate docker-timescale-lifecycle lint test
 
 
+define help_command
+@printf '    $(GREEN)%-28s$(RESET) %s\n' '$(1)' '$(2)'
+endef
+
+define help_subcategory
+@printf '\n  $(CYAN)%s$(RESET)\n' '$(1)'
+endef
+
 help:
-	@echo -e "$(BLUE)========================================================================$(RESET)"
-	@echo -e "$(GREEN)                   AETHER QUANTUM ENGINE - MENU DE AJUDA                $(RESET)"
-	@echo -e "$(BLUE)========================================================================$(RESET)"
-	@echo -e "Uso: $(CYAN)make <comando>$(RESET)"
-	@echo -e ""
-	@echo -e "$(YELLOW)Python:$(RESET) Conda $(CONDA_ENV) ($(PYTHON))"
-	@echo -e ""
-	@echo -e "$(YELLOW)App:$(RESET)"
-	@echo -e "  $(GREEN)app-run$(RESET)            - Sobe o motor em execucao real/demo (run.py)"
-	@echo -e "  $(GREEN)app-train$(RESET)          - Sobe a stack e diagnostica setup M5/M15/H1"
-	@echo -e "  $(GREEN)app-research-ml$(RESET)    - Pesquisa quantitativa TCN/ML separada da execucao"
-	@echo -e "  $(GREEN)app-lint$(RESET)           - Lint Python/JSON/YAML/Docker/Shell/Rust/Workflows + indicador"
-	@echo -e "  $(GREEN)app-validate$(RESET)       - Valida codigo, configs, Compose, Shell e Rust"
-	@echo -e "  $(GREEN)app-security$(RESET)       - Seguranca Python/Docker/Rust + indicador"
-	@echo -e "  $(GREEN)app-test$(RESET)           - Testes Python/JSON/Docker/Shell/Rust + indicador; cobertura 100%"
-	@echo -e "  $(GREEN)app-build$(RESET)          - Build/compilacao da matriz local do CI"
-	@echo -e "  $(GREEN)app-clean$(RESET)          - Limpa caches, artefactos e logs locais"
-	@echo -e "  $(GREEN)app-install$(RESET)        - Instala dependencias no Conda $(CONDA_ENV)"
-	@echo -e "  $(GREEN)app-pre-commit$(RESET)     - Instala e valida githooks pre-commit"
-	@echo -e "  $(GREEN)app-pre-commit-run$(RESET) - Executa a matriz completa de hooks em todos os arquivos"
-	@echo -e "  $(GREEN)app-commit$(RESET)         - Commit padronizado com validacao PT-BR e commitlint (ARGS='...')"
-	@echo -e ""
-	@echo -e "$(YELLOW)Docker:$(RESET)"
-	@echo -e "  $(GREEN)docker-up$(RESET)          - Sobe stack com Timescale, Redis, MinIO e indicador"
-	@echo -e "  $(GREEN)docker-rebuild$(RESET)     - Rebuilda servico do indicador"
-	@echo -e "  $(GREEN)docker-reset$(RESET)       - $(RED)DESTRUTIVO$(RESET): sanitiza run + volumes, bootstrap e sobe stack"
-	@echo -e "  $(GREEN)docker-clean$(RESET)       - $(RED)DESTRUTIVO$(RESET): para e remove containers, redes e volumes da stack"
-	@echo -e "  $(GREEN)docker-down$(RESET)        - Para os containers da stack (preserva dados e volumes)"
-	@echo -e "  $(GREEN)docker-restart$(RESET)     - Reinicia os containers da stack (preserva dados)"
-	@echo -e "  $(GREEN)docker-ps$(RESET)          - Exibe o status atual dos containers"
-	@echo -e "  $(GREEN)docker-logs$(RESET)        - Logs dos servicos running (tail=200; DOCKER_SERVICE=... F=1)"
-	@echo -e "  $(GREEN)docker-smoke$(RESET)       - Executa smoke checks e verificacao de saude da stack"
-	@echo -e "$(BLUE)========================================================================$(RESET)"
+	@printf '$(BLUE)========================================================================$(RESET)\n'
+	@printf '$(GREEN)AETHER QUANTUM ENGINE - MENU DE AJUDA$(RESET)\n'
+	@printf '$(BLUE)========================================================================$(RESET)\n'
+	@printf '\n$(YELLOW)APP$(RESET)\n'
+	$(call help_command,app-install,Instala dependencias do projeto no ambiente Conda)
+	$(call help_command,app-cuda-install,Instala PyTorch com CUDA e verifica o acesso a GPU)
+	$(call help_command,app-cuda-check,Executa inferencia real do Laya na GPU sem enviar ordens)
+	$(call help_command,app-run,Verifica CUDA e inicia o motor com o modelo base Laya)
+	@printf '\n$(YELLOW)CI/CD$(RESET)\n'
+	$(call help_subcategory,Local)
+	$(call help_command,app-lint,Verifica estilo e qualidade de codigo e configuracoes)
+	$(call help_command,app-test,Executa a suite de testes com cobertura obrigatoria de 100%)
+	$(call help_command,app-security,Audita dependencias e verifica vulnerabilidades e segredos)
+	$(call help_subcategory,Pre-commit)
+	$(call help_command,app-pre-commit,Instala os hooks Git de validacao e padrao de commit)
+	$(call help_command,app-pre-commit-run,Executa todos os hooks de qualidade e seguranca do projeto)
+	$(call help_command,app-commit,Cria commit Conventional Commits em PT-BR com os hooks ativos)
+	$(call help_subcategory,Workflows)
+	$(call help_command,app-workflows-lint,Valida a sintaxe e a estrutura dos workflows do GitHub Actions)
+	@printf '\n$(YELLOW)DOCKER$(RESET)\n'
+	$(call help_command,docker-up,Sobe a stack e verifica a saude dos servicos)
+	$(call help_command,docker-down,Para os containers preservando os dados e volumes)
+	$(call help_command,docker-restart,Reinicia os servicos e aguarda os healthchecks)
+	$(call help_command,docker-ps,Exibe o estado atual dos containers da stack)
+	$(call help_command,docker-logs,Exibe os logs dos servicos com filtro por DOCKER_SERVICE)
+	$(call help_command,docker-reset,DESTRUTIVO - apaga dados e artefatos e recria a stack)
+	$(call help_command,docker-clean,DESTRUTIVO - remove containers e volumes persistidos)
+	@printf '$(BLUE)========================================================================$(RESET)\n'
 
 # ------------------------------------------------------------------------------
 # App Targets
@@ -149,42 +153,19 @@ app-rust-build:
 app-clean:
 	$(PYTHON) scripts/operations/clean_workspace.py --stage clean
 
-app-run:
+app-cuda-install:
+	$(PYTHON) -m pip install --upgrade -r requirements-cuda.txt
+	$(PYTHON) -m pip check
+	@$(MAKE) --no-print-directory app-cuda-runtime-check
+
+app-cuda-runtime-check:
+	$(PYTHON) -m tools.laya_cuda_check --mode runtime --settings "$(LAYA_SETTINGS)"
+
+app-cuda-check:
+	$(PYTHON) -m tools.laya_cuda_check --mode laya --settings "$(LAYA_SETTINGS)"
+
+app-run: app-cuda-runtime-check
 	$(PYTHON) run.py
-
-app-train:
-	@$(MAKE) --no-print-directory docker-up
-	@$(MAKE) --no-print-directory indicator-train
-
-app-research-ml:
-	$(PYTHON) -m src.application.services.orchestrator.train_cli
-	$(PYTHON) scripts/operations/check_dl_checkpoint.py
-	@$(PYTHON) scripts/operations/ensure_timescale.py || echo '[AVISO] Semente Timescale indisponivel.'
-
-indicator-up: docker-up
-
-indicator-down: docker-down
-
-indicator-train:
-	@if [ "$$($(INDICATOR_PYTHON) -c 'import sys; print(sys.platform)')" = linux ] && command -v prlimit >/dev/null 2>&1; then \
-		OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
-		prlimit --as=$$(( $(INDICATOR_TRAIN_MEMORY_MB) * 1024 * 1024 )) -- $(INDICATOR_PYTHON) -m src.indicator; \
-	else \
-		OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
-		$(INDICATOR_PYTHON) -m src.indicator; \
-	fi
-
-indicator-test:
-	$(INDICATOR_PYTHON) -m pytest tests/indicator --cov=src/indicator --cov-report=term-missing --cov-fail-under=100
-
-indicator-lint:
-	$(INDICATOR_PYTHON) -m ruff check src/indicator tests/indicator
-	$(INDICATOR_PYTHON) -m ruff format --check src/indicator tests/indicator
-
-indicator-security:
-	$(INDICATOR_PYTHON) -m ruff check --select S --ignore S104 src/indicator
-
-app-train-all: app-train
 
 app-pre-commit:
 	bash linters/git-hooks/install.sh
@@ -216,25 +197,14 @@ docker-up:
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 1 5 "Host prerequisites"'
 	@bash infra/docker/sh/host-prereq.sh
 	@test -f .env || cp .env.example .env
-	@mkdir -p data/indicator-models 2>/dev/null || true
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 2 5 "Compose up"'
-	$(DOCKER_COMPOSE) up -d --build
+	$(DOCKER_COMPOSE) up -d $(if $(filter 1,$(DOCKER_OFFLINE)),--no-build --pull never,--build)
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 3 5 "Healthchecks"'
 	@bash infra/docker/sh/docker-wait-healthy.sh
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 4 5 "Timescale lifecycle + hydrate"'
 	@bash infra/docker/sh/timescale-lifecycle.sh
 	@bash infra/docker/sh/docker-hydrate.sh
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_step 5 5 "Smoke checks"'
-	@bash infra/docker/sh/docker-smoke.sh
-
-docker-rebuild:
-	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-rebuild · rebuild indicador"'
-	@test -f .env || cp .env.example .env
-	$(DOCKER_COMPOSE) build --pull aether-market-signal-indicator
-	$(DOCKER_COMPOSE) up -d --force-recreate aether-market-signal-indicator
-	$(DOCKER_COMPOSE) up -d
-	@bash infra/docker/sh/docker-wait-healthy.sh
-	@bash infra/docker/sh/timescale-lifecycle.sh
 	@bash infra/docker/sh/docker-smoke.sh
 
 docker-timescale-lifecycle:

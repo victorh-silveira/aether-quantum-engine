@@ -33,14 +33,14 @@ async def _profit_table_audit_loop(orch: Any, *, reason: str) -> None:
         try:
             result = await reconcile_after_ws_recovery(orch)
             if not result.errors:
-                logger.info(
+                logger.debug(
                     "RECONCILE: profit_table audit ok | reason=%s | settled=%d",
                     reason,
                     result.settled_count,
                 )
                 return
         except Exception as exc:
-            logger.warning(
+            logger.debug(
                 "RECONCILE: profit_table audit falhou attempt=%d reason=%s: %s",
                 attempt,
                 reason,
@@ -48,7 +48,7 @@ async def _profit_table_audit_loop(orch: Any, *, reason: str) -> None:
             )
         await asyncio.sleep(backoff)
         backoff = min(backoff * 2.0, float(cfg["max_backoff_seconds"]))
-    logger.warning("RECONCILE: profit_table audit esgotou tentativas | reason=%s", reason)
+    logger.debug("RECONCILE: profit_table audit esgotou tentativas | reason=%s", reason)
 
 
 def schedule_profit_table_audit(orch: Any, *, reason: str = "broker_unavailable") -> None:

@@ -118,13 +118,40 @@ async def test_ws_send_receive_flow(ws_manager):
     ws_manager.ws = AsyncMock()
     ws_manager.is_running = True
 
-    future = asyncio.get_event_loop().create_future()
-    ws_manager.callbacks[1] = future
-    future.set_result({"req_id": 1, "msg": "ok"})
+    async def respond(payload):
+        req_id = json.loads(payload)["req_id"]
+        ws_manager.callbacks[req_id].set_result({"req_id": req_id, "msg": "ok"})
 
-    with patch("asyncio.wait_for", return_value={"msg": "ok"}):
-        res = await ws_manager.send({"cmd": "test"})
-        assert res["msg"] == "ok"
+    ws_manager.ws.send.side_effect = respond
+    request = {"cmd": "test"}
+    assert (await ws_manager.send(request))["msg"] == "ok"
+    assert request == {"cmd": "test"}
+    assert not ws_manager.callbacks
+
+
+@pytest.mark.asyncio
+async def test_ws_timeout_preserves_other_request_and_close_fails_it(ws_manager):
+    ws_manager.ws = AsyncMock()
+    ws_manager.is_running = True
+    first = asyncio.create_task(ws_manager.send({"time": 1}, timeout=0.01))
+    second = asyncio.create_task(ws_manager.send({"portfolio": 1}, timeout=5))
+
+    with pytest.raises(TimeoutError):
+        await first
+    assert set(ws_manager.callbacks) == {2}
+    await ws_manager.close()
+    with pytest.raises(ConnectionError):
+        await second
+    assert not ws_manager.callbacks
+
+
+def test_ws_local_request_limits_are_independent(ws_manager):
+    for _ in range(30):
+        ws_manager._admit_request("profit_table", 1)
+    with pytest.raises(RuntimeError, match="limite local"):
+        ws_manager._admit_request("portfolio", 1)
+    ws_manager._admit_request("proposal", 1)
+    ws_manager._admit_request("statement", 61)
 
 
 @pytest.mark.asyncio
@@ -142,11 +169,46 @@ async def test_ws_send_errors(ws_manager):
         await ws_manager.send({"cmd": "timeout"}, timeout=0.01)
 
 
+async def _stream_messages(*messages):
+    for message in messages:
+        yield message
+    await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+async def test_saturated_stream_marks_connection_offline(ws_manager):
+    ws_manager.ws = AsyncMock()
+    ws_manager.ws.__aiter__.side_effect = lambda: _stream_messages(*(['{"msg_type":"tick"}'] * 65))
+    ws_manager.is_running = True
+    ws_manager.subscribe("tick", AsyncMock())
+    await ws_manager._listen()
+    assert not ws_manager.is_running
+
+
+@pytest.mark.asyncio
+async def test_only_current_subscription_or_pending_request_reaches_callback(ws_manager):
+    ws_manager.ws = AsyncMock()
+    ws_manager.callbacks[1] = asyncio.get_running_loop().create_future()
+    callback = AsyncMock()
+    ws_manager.subscribe("tick", callback)
+    frames = [
+        {"req_id": 1, "subscription": {"id": "new"}},
+        {"req_id": 1, "subscription": {"id": "old"}},
+        {"req_id": 9},
+        {"req_id": 1, "subscription": {"id": "new"}},
+    ]
+    ws_manager.ws.__aiter__.side_effect = lambda: _stream_messages(
+        *(json.dumps({"msg_type": "tick", **frame}) for frame in frames)
+    )
+    await ws_manager._listen()
+    assert callback.await_count == 2
+
+
 @pytest.mark.asyncio
 async def test_ws_listen_logic(ws_manager):
     ws_manager.ws = AsyncMock()
     data = json.dumps({"req_id": 1, "msg_type": "tick", "tick": {"q": 1}})
-    ws_manager.ws.__aiter__.return_value = [data]
+    ws_manager.ws.__aiter__.side_effect = lambda: _stream_messages(data)
 
     mock_cb = AsyncMock()
     ws_manager.subscribe("tick", mock_cb)
@@ -222,7 +284,7 @@ async def test_ws_heuristic_routing(ws_manager):
     data_ohlc = json.dumps({"ohlc": {"symbol": "R_10"}})
     data_poc = json.dumps({"proposal_open_contract": {"id": 1}})
 
-    ws_manager.ws.__aiter__.return_value = [data_ohlc, data_poc]
+    ws_manager.ws.__aiter__.side_effect = lambda: _stream_messages(data_ohlc, data_poc)
 
     cb_ohlc = AsyncMock()
     cb_poc = AsyncMock()
@@ -242,7 +304,7 @@ async def test_ws_heuristic_routing(ws_manager):
 async def test_ws_callback_error_handling(ws_manager):
     ws_manager.ws = AsyncMock()
     data = json.dumps({"msg_type": "fail", "data": "test"})
-    ws_manager.ws.__aiter__.return_value = [data]
+    ws_manager.ws.__aiter__.side_effect = lambda: _stream_messages(data)
 
     async def failing_cb(d):
         raise Exception("Callback Fail")
@@ -263,3 +325,33 @@ async def test_ws_connect_single_flight(ws_manager):
     ws_manager.uri = ""
     await ws_manager.connect()
     assert ws_manager._connect_in_progress is True
+
+
+@pytest.mark.asyncio
+async def test_clean_1001_ends_listener_and_marks_socket_offline(ws_manager):
+    """O iterador WebSocket pode encerrar normalmente com código 1001."""
+    ws_manager.ws = MagicMock()
+    ws_manager.ws.__aiter__.return_value = []
+    ws_manager.ws.close_code = 1001
+    ws_manager.ws.close_reason = "connection lifetime exceeded"
+    ws_manager.is_running = True
+    await ws_manager._listen()
+    assert ws_manager.is_running is False
+
+
+@pytest.mark.asyncio
+async def test_old_listener_cannot_affect_new_socket(ws_manager):
+    original = MagicMock(close_code=1001, close_reason="expired")
+    replacement = MagicMock()
+    ws_manager.ws = original
+    ws_manager.is_running = True
+
+    async def messages():
+        yield "[]"
+        ws_manager.ws = replacement
+        yield '{"req_id":1}'
+
+    original.__aiter__.side_effect = messages
+    await ws_manager._listen()
+    assert ws_manager.is_running
+    assert ws_manager.ws is replacement

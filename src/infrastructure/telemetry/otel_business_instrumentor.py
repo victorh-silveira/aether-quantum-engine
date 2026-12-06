@@ -7,6 +7,7 @@ import logging
 import math
 import time
 
+from src.infrastructure.telemetry.prometheus_business_format import format_business_prometheus_metrics
 from src.infrastructure.telemetry.prometheus_runtime_metrics import RuntimeTelemetryState
 
 
@@ -31,6 +32,7 @@ class BusinessMetricsInstrumentor:
         self._session_stop_win_time: float | None = None
         self._active_contracts_count: int = 0
         self._recent_probs, self._recent_outcomes = [], []
+        self._recent_directions: list[str] = []
         self._contract_counts: dict[tuple[str, str, str], int] = {}
         self._contract_predictions: dict[int, float] = {}
         self._indicator_contracts: dict[int, tuple[str, float, float | None, int]] = {}
@@ -211,90 +213,69 @@ class BusinessMetricsInstrumentor:
         if sample is not None and math.isfinite(float(sample)) and 0.0 <= float(sample) <= 1.0:
             self._recent_probs.append(float(sample))
             self._recent_outcomes.append(1 if win else 0)
-            if len(self._recent_outcomes) > 20:
+            self._recent_directions.append(dir_name)
+            if len(self._recent_outcomes) > 50:
                 self._recent_probs.pop(0)
                 self._recent_outcomes.pop(0)
+                self._recent_directions.pop(0)
 
     def compute_rolling_brier_score(self) -> float | None:
-        """Calcula o Brier Score de calibracao sobre os ultimos 20 contratos."""
+        """Calcula o Brier Score de calibracao sobre os ultimos 50 contratos."""
         if not self._recent_outcomes:
             return None
         sq_errors = [(p - y) ** 2 for p, y in zip(self._recent_probs, self._recent_outcomes, strict=False)]
         return float(sum(sq_errors) / len(sq_errors))
 
+    def compute_rolling_ece(self, bins: int = 10) -> float | None:
+        """Calcula o Expected Calibration Error (ECE) sobre os ultimos 50 contratos."""
+        n = len(self._recent_outcomes)
+        if not n:
+            return None
+        ece = 0.0
+        for idx in range(bins):
+            lo, hi = idx / bins, (idx + 1) / bins
+            members = [
+                i for i, p in enumerate(self._recent_probs) if (lo <= p <= hi if idx == bins - 1 else lo <= p < hi)
+            ]
+            if members:
+                acc = sum(self._recent_outcomes[i] for i in members) / len(members)
+                conf = sum(self._recent_probs[i] for i in members) / len(members)
+                ece += (len(members) / n) * abs(acc - conf)
+        return float(ece)
+
+    def compute_win_rate_zscore(self) -> float | None:
+        """Calcula Z-score do win rate observado vs media das probabilidades previstas."""
+        n = len(self._recent_outcomes)
+        if not n:
+            return None
+        p_bar = min(1.0 - 1e-6, max(1e-6, sum(self._recent_probs) / n))
+        obs = sum(self._recent_outcomes) / n
+        se = math.sqrt(p_bar * (1.0 - p_bar) / n)
+        return float((obs - p_bar) / se)
+
+    def compute_predicted_call_fraction(self) -> float | None:
+        """Retorna proporcao de entradas CALL nos ultimos 50 contratos."""
+        n = len(self._recent_directions)
+        if not n:
+            return None
+        return float(sum(1 for d in self._recent_directions if d == "CALL") / n)
+
+    def is_calibration_drift_alert(self) -> bool:
+        """Dispara alerta quando ha colapso de classe ou degradacao severa de calibracao."""
+        if len(self._recent_outcomes) < 20:
+            return False
+        brier = self.compute_rolling_brier_score()
+        z_wr = self.compute_win_rate_zscore()
+        call_frac = self.compute_predicted_call_fraction()
+        return bool(
+            (brier is not None and brier > 0.27)
+            or (z_wr is not None and z_wr < -2.5)
+            or (call_frac is not None and (call_frac < 0.30 or call_frac > 0.70))
+        )
+
     def format_prometheus_metrics(self) -> str:
         """Serializa todas as metricas de negocio no formato OpenMetrics com labels semanticos."""
-        target_bal = self._session_start_balance + self._session_target_win
-        profit = (
-            (self._current_balance - self._session_start_balance)
-            if self._session_start_balance > 0.0
-            else self._total_pnl
-        )
-        rem = max(0.0, self._session_target_win - profit)
-        prog = (
-            min(100.0, max(0.0, (profit / self._session_target_win * 100.0))) if self._session_target_win > 0.0 else 0.0
-        )
-        roi = (profit / self._session_start_balance * 100.0) if self._session_start_balance > 0.0 else 0.0
-        lines: list[str] = [
-            f"aether_trading_balance_usd {round(self._current_balance, 2)}",
-            f"aether_trading_pnl_usd {round(self._total_pnl, 4)}",
-            f"aether_trading_max_drawdown_pct {round(self._max_drawdown_pct, 2)}",
-            f"aether_indicator_confirmed_setups_count {self._confirmed_setups_count}",
-        ]
-        brier = self.compute_rolling_brier_score()
-        if brier is not None:
-            lines += [
-                f"aether_trading_brier_score {round(brier, 4)}",
-                f"aether_trading_brier_samples {len(self._recent_outcomes)}",
-            ]
-        if self._session_start_balance > 0.0 and self._session_target_win > 0.0:
-            lines += [
-                f"aether_session_balance_usd {round(self._current_balance, 2)}",
-                f"aether_session_start_balance_usd {round(self._session_start_balance, 2)}",
-                f"aether_session_profit_usd {round(profit, 4)}",
-                f"aether_session_target_win_usd {round(self._session_target_win, 2)}",
-                f"aether_session_target_balance_usd {round(target_bal, 2)}",
-                f"aether_session_remaining_usd {round(rem, 2)}",
-                f"aether_session_progress_pct {round(prog, 2)}",
-                f"aether_session_roi_pct {round(roi, 2)}",
-                f"aether_session_active_trades {self._active_contracts_count}",
-                f"aether_session_uptime_seconds {round(self.session_uptime_seconds(), 1)}",
-                f"aether_session_start_time_seconds {int(self._session_start_time)}",
-                f"aether_session_stop_win_reached {1 if self._session_stop_win_time is not None else 0}",
-            ]
-        for sym, d in self._radar.items():
-            lines.extend(
-                [
-                    f'aether_inference_prob{{symbol="{sym}"}} {round(d["prob"], 4)}',
-                    f'aether_inference_directional_margin{{symbol="{sym}"}} {round(d["margin"], 4)}',
-                    f'aether_inference_conviction{{symbol="{sym}"}} {round(d["conviction"], 4)}',
-                    f'aether_anti_trend_lock_active{{symbol="{sym}"}} {int(d["anti_trend_lock"])}',
-                    f'aether_trading_direction{{symbol="{sym}"}} {round(d["direction_num"], 1)}',
-                    f'aether_trading_stake_usd{{symbol="{sym}"}} {round(d["stake_usd"], 2)}',
-                ]
-            )
-            if d["cal"] is not None:
-                lines.append(f'aether_inference_calibrated{{symbol="{sym}"}} {round(d["cal"], 4)}')
-            if d["edge"] is not None:
-                lines.append(f'aether_inference_payoff_edge{{symbol="{sym}"}} {round(d["edge"], 4)}')
-
-        for contract_id, (sym, direction, probability, epoch) in self._indicator_contracts.items():
-            lbl = f'symbol="{sym}",contract_id="{contract_id}"'
-            lines.append(f"aether_indicator_active_trade_direction{{{lbl}}} {direction}")
-            if probability is not None:
-                lines.append(f"aether_indicator_active_trade_call_probability{{{lbl}}} {round(probability, 4)}")
-            lines.append(f"aether_indicator_active_trade_candle_epoch{{{lbl}}} {epoch}")
-
-        lines.extend(
-            f'aether_trading_contracts_total{{symbol="{s}",direction="{d}",outcome="{o}"}} {c}'
-            for (s, d, o), c in self._contract_counts.items()
-        )
-        lines.extend(
-            f'aether_trading_gate_verdicts_total{{symbol="{s}",verdict="{v}",reason="{r}"}} {c}'
-            for (s, v, r), c in self._gate_verdicts.items()
-        )
-        lines.extend(self.runtime.render_prometheus_lines())
-        return "\n".join(lines) + "\n"
+        return format_business_prometheus_metrics(self)
 
 
 OtelBusinessInstrumentor = BusinessMetricsInstrumentor

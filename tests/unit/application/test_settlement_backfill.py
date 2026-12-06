@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -7,11 +8,19 @@ from src.application.services.orchestrator.settlement_backfill import (
     backfill_contract_from_profit_table,
     backfill_pending_contracts,
     fetch_open_contract,
+    profit_row_is_complete,
     reconcile_single_contract,
     settlement_payload_from_profit_row,
     subscribe_open_contract,
 )
 from src.infrastructure.handlers.trade_handler import _contract_duration_seconds
+
+
+@pytest.mark.parametrize(
+    "row", [{"contract_id": 9}, {"profit": "invalid"}, {"profit": "NaN"}, {"status": "open", "profit": 0}]
+)
+def test_incomplete_profit_table_rows_cannot_settle(row):
+    assert not profit_row_is_complete(row)
 
 
 def test_settlement_payload_from_profit_row():
@@ -64,6 +73,31 @@ async def test_backfill_contract_from_profit_table_error():
     orch.ws.send = AsyncMock(return_value={"error": {"message": "x"}})
     ok = await backfill_contract_from_profit_table(orch, 1)
     assert ok is False
+
+
+@pytest.mark.asyncio
+async def test_profit_table_backfill_queries_next_page():
+    orch = MagicMock(config={"orchestrator": {"execution": {"settlement_profit_table_limit": 1}}})
+    orch.ws.is_running = True
+    orch.ws.send = AsyncMock(
+        side_effect=[
+            {"profit_table": {"transactions": [{"contract_id": 1, "profit": 2.0}]}},
+            {"profit_table": {"transactions": [{"contract_id": 2, "profit": -2.0}]}},
+        ]
+    )
+    with (
+        patch("src.application.services.orchestrator.settlement_backfill._enrich_profit_payload_ticks", AsyncMock()),
+        patch(
+            "src.application.services.orchestrator.settlement_backfill.process_contract_settlement", AsyncMock()
+        ) as settle,
+    ):
+        assert await backfill_contract_from_profit_table(orch, 2)
+    assert [call.args[0]["offset"] for call in orch.ws.send.await_args_list] == [0, 1]
+    assert settle.await_args.args[1]["proposal_open_contract"]["profit"] == -2.0
+    orch.ws.send.reset_mock(side_effect=True)
+    orch.ws.send.return_value = {"profit_table": {"transactions": []}}
+    assert not await backfill_contract_from_profit_table(orch, 2)
+    orch.ws.send.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -137,7 +171,7 @@ async def test_backfill_pending_contracts_batch():
     orch = MagicMock()
     orch.config = {"orchestrator": {"execution": {"settlement_profit_table_limit": 5}}}
     with patch(
-        "src.application.services.orchestrator.settlement_backfill.backfill_contract_from_profit_table",
+        "src.application.services.orchestrator.settlement_backfill.reconcile_single_contract",
         AsyncMock(side_effect=[True, False]),
     ):
         n = await backfill_pending_contracts(orch, [1, 2])
@@ -235,18 +269,12 @@ def test_extract_underlying_from_row():
 
 
 @pytest.mark.asyncio
-async def test_reconcile_expired_contract_via_rest_flow():
-    import time
-
-    orch = MagicMock()
-    orch.config = {"orchestrator": {"execution": {"settlement_request_timeout_seconds": 5}}}
-    orch.state.balance = 5000.0
-    mock_contract = MagicMock()
-    mock_contract.expiry_time = time.time() - 10.0
-    orch.state.active_contracts = {99: mock_contract}
-    orch.auth.rest_client = MagicMock()
-
+async def test_no_official_outcome_preserves_account_balance(caplog):
+    orch = MagicMock(config={})
+    orch.state.balance = 6742.91
+    orch.state.active_contracts = {22348170359: object()}
     with (
+        caplog.at_level("DEBUG", logger="AETH"),
         patch(
             "src.application.services.orchestrator.settlement_backfill.fetch_open_contract",
             AsyncMock(return_value=None),
@@ -255,14 +283,68 @@ async def test_reconcile_expired_contract_via_rest_flow():
             "src.application.services.orchestrator.settlement_backfill.backfill_contract_from_profit_table",
             AsyncMock(return_value=False),
         ),
-        patch(
-            "src.application.services.orchestrator.settlement_backfill.settle_rest_contract_when_due",
-            AsyncMock(),
-        ) as mock_settle,
     ):
-        ok = await reconcile_single_contract(orch, 99)
-        assert ok is True
-        mock_settle.assert_awaited_once()
+        assert not await reconcile_single_contract(orch, 22348170359)
+    pending_logs = [record for record in caplog.records if "aguardando confirmação oficial" in record.getMessage()]
+    assert [record.levelname for record in pending_logs] == ["DEBUG"]
+    assert orch.state.balance == 6742.91
+    orch.auth.rest_client.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_open_contract_defers_profit_table_until_expiry(monkeypatch):
+    orch = MagicMock(config={})
+    c_id = 42
+    orch.state.active_contracts = {c_id: MagicMock(expiry_time=2000)}
+    module = "src.application.services.orchestrator.settlement_backfill"
+    monkeypatch.setattr(f"{module}.time.time", lambda: 1999)
+    with (
+        patch(f"{module}.fetch_open_contract", AsyncMock(return_value={"contract_id": c_id, "status": "open"})),
+        patch(f"{module}.backfill_contract_from_profit_table", AsyncMock(return_value=False)) as backfill,
+    ):
+        assert not await reconcile_single_contract(orch, c_id)
+        backfill.assert_not_awaited()
+        monkeypatch.setattr(f"{module}.time.time", lambda: 2000)
+        assert not await reconcile_single_contract(orch, c_id)
+        backfill.assert_awaited_once_with(orch, c_id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cancel_first", [False, True])
+async def test_concurrent_reconciliation_shares_authoritative_loss(cancel_first):
+    orch = MagicMock(config={})
+    cid = 22348170359
+    release = asyncio.Event()
+    started = asyncio.Event()
+    loss = {"contract_id": cid, "status": "lost", "profit": -328.42}
+
+    async def official(*args, **kwargs):
+        started.set()
+        await release.wait()
+        return loss
+
+    module = "src.application.services.orchestrator.settlement_backfill"
+    with (
+        patch(f"{module}.fetch_open_contract", AsyncMock(side_effect=official)) as fetch,
+        patch(f"{module}.process_contract_settlement", AsyncMock()) as settle,
+    ):
+        first = asyncio.create_task(reconcile_single_contract(orch, cid))
+        await started.wait()
+        second = asyncio.create_task(reconcile_single_contract(orch, cid))
+        await asyncio.sleep(0)
+        if cancel_first:
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+        release.set()
+        assert await second
+        if not cancel_first:
+            assert await first
+        fetch.assert_awaited_once()
+        settle.assert_awaited_once_with(orch, {"proposal_open_contract": loss})
+    assert not orch._contract_reconcile_tasks
+    orch._settled_contract_ids.add(cid)
+    assert await reconcile_single_contract(orch, cid)
 
 
 @pytest.mark.asyncio
@@ -280,30 +362,6 @@ async def test_reconcile_single_contract_settled_via_profit_table():
         ),
     ):
         assert await reconcile_single_contract(orch, 55) is True
-
-
-@pytest.mark.asyncio
-async def test_reconcile_expired_contract_via_rest_edge_branches():
-    from src.application.services.orchestrator.settlement_backfill import _reconcile_expired_contract_via_rest
-
-    orch = MagicMock()
-    orch.state.active_contracts = {1: MagicMock(expiry_time="invalid"), 2: MagicMock(expiry_time=9999999999.0)}
-    assert await _reconcile_expired_contract_via_rest(orch, 999) is False
-    assert await _reconcile_expired_contract_via_rest(orch, 1) is False
-    assert await _reconcile_expired_contract_via_rest(orch, 2) is False
-    c_due = MagicMock(expiry_time=100.0)
-    orch.state.active_contracts[3] = c_due
-    orch.auth = None
-    assert await _reconcile_expired_contract_via_rest(orch, 3) is False
-    orch.auth = MagicMock(spec=[])
-    assert await _reconcile_expired_contract_via_rest(orch, 3) is False
-    orch.auth = MagicMock()
-    orch.auth.rest_client = MagicMock()
-    with patch(
-        "src.application.services.orchestrator.settlement_backfill.settle_rest_contract_when_due",
-        AsyncMock(side_effect=RuntimeError("err")),
-    ):
-        assert await _reconcile_expired_contract_via_rest(orch, 3) is False
 
 
 @pytest.mark.asyncio
