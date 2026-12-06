@@ -211,3 +211,64 @@ def test_skip_policy_strong_counter_trend_requires_all_three():
     )
     snap_two = replace(_snapshot(candle_dir=-1.0, macd_hist_delta=-0.1, streak=-1.0), di_diff_14=5.0)
     assert evaluate_laya_skip(_decision(TradeDirection.CALL), snap_two, cfg).should_skip is False
+
+
+def test_skip_policy_counter_impulse_and_bb_extreme_wick():
+    from dataclasses import replace
+
+    cfg = {
+        "laya": {
+            "skip_policy": {
+                "enabled": True,
+                "max_counter_body_atr": 0.8,
+                "max_counter_wick_atr": 0.4,
+                "counter_wick_bb_margin": 0.1,
+            }
+        }
+    }
+    # Pullback pequeno no meio da banda passa mesmo com pavio > 0.40
+    c1 = replace(
+        _snapshot(candle_dir=-1.0, macd_hist_delta=-0.05, streak=-2.0),
+        body_atr=0.24,
+        upper_wick_atr=0.51,
+        bollinger_pct_b=0.65,
+    )
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL), c1, cfg).should_skip is False
+
+    # Vela forte contra a direcao com dHist contrario veta
+    c8 = replace(
+        _snapshot(candle_dir=-1.0, macd_hist_delta=-0.12, streak=-1.0),
+        body_atr=1.29,
+        upper_wick_atr=0.04,
+        bollinger_pct_b=0.53,
+    )
+    veto_imp = evaluate_laya_skip(_decision(TradeDirection.CALL), c8, cfg)
+    assert veto_imp.should_skip is True and veto_imp.reason == "contra_impulso_forte(body=1.29ATR>=0.80)"
+
+    # Rompimento limpo no extremo passa
+    c6 = replace(
+        _snapshot(candle_dir=1.0, macd_hist_delta=0.20, streak=2.0),
+        body_atr=1.48,
+        upper_wick_atr=0.05,
+        bollinger_pct_b=1.02,
+    )
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL), c6, cfg).should_skip is False
+
+    # Pavio de rejeicao dominante no extremo de Bollinger veta (CALL e PUT)
+    c7 = replace(
+        _snapshot(candle_dir=1.0, macd_hist_delta=0.16, streak=3.0),
+        body_atr=0.31,
+        upper_wick_atr=0.45,
+        bollinger_pct_b=1.02,
+    )
+    veto_wick_call = evaluate_laya_skip(_decision(TradeDirection.CALL), c7, cfg)
+    assert veto_wick_call.should_skip is True and veto_wick_call.reason == "pavio_rejeicao(0.45ATR>=0.40)"
+
+    put_extreme = replace(
+        _snapshot(candle_dir=-1.0, macd_hist_delta=-0.10, streak=-2.0),
+        body_atr=0.25,
+        lower_wick_atr=0.48,
+        bollinger_pct_b=0.05,
+    )
+    veto_wick_put = evaluate_laya_skip(_decision(TradeDirection.PUT), put_extreme, cfg)
+    assert veto_wick_put.should_skip is True and veto_wick_put.reason == "pavio_rejeicao(0.48ATR>=0.40)"
