@@ -53,6 +53,12 @@ def evaluate_laya_skip(
             should_skip=True,
             reason=f"vela_doji(body={snapshot.body_atr:.2f}ATR<{min_body:.2f})",
         )
+    max_z = float(policy.get("max_abs_zscore", 0.0) or 0.0)
+    if max_z > 0.0 and abs(snapshot.session_zscore) > max_z:
+        return SkipVerdict(
+            should_skip=True,
+            reason=f"zscore_extremo(|Z|={abs(snapshot.session_zscore):.2f}>{max_z:.2f})",
+        )
     if (
         bool(policy.get("block_counter_momentum", False))
         and (snapshot.candle_dir * sign) < 0.0

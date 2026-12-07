@@ -272,3 +272,9 @@ def test_skip_policy_counter_impulse_and_bb_extreme_wick():
     )
     veto_wick_put = evaluate_laya_skip(_decision(TradeDirection.PUT), put_extreme, cfg)
     assert veto_wick_put.should_skip is True and veto_wick_put.reason == "pavio_rejeicao(0.48ATR>=0.40)"
+
+    z_cfg = {"laya": {"skip_policy": {"enabled": True, "max_abs_zscore": 2.5}}}
+    z_snap = replace(_snapshot(), session_zscore=2.73)
+    veto_z = evaluate_laya_skip(_decision(TradeDirection.CALL), z_snap, z_cfg)
+    assert veto_z.should_skip is True and veto_z.reason == "zscore_extremo(|Z|=2.73>2.50)"
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL), _snapshot(), z_cfg).should_skip is False
