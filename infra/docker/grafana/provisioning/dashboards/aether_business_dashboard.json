@@ -26,18 +26,24 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
       "id": 1,
-      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
       "targets": [{ "expr": "up{job=\"aether_quantum_engine\"}", "refId": "A" }],
       "title": "Motor Laya",
       "type": "stat"
     },
     {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 2, "unit": "currencyUSD" } },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] },
+          "unit": "currencyUSD"
+        }
+      },
       "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
       "id": 2,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_session_balance_usd or aether_trading_balance_usd", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_session_balance_usd[6h])", "refId": "A" }],
       "title": "Banca Atual (USD)",
       "type": "stat"
     },
@@ -52,8 +58,8 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
       "id": 3,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_session_profit_usd or aether_trading_pnl_usd", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_session_profit_usd[6h])", "refId": "A" }],
       "title": "PnL Realizado Sessao",
       "type": "stat"
     },
@@ -70,8 +76,8 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
       "id": 4,
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdLabels": false, "showThresholdMarkers": true },
-      "targets": [{ "expr": "aether_session_progress_pct", "refId": "A" }],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdLabels": false, "showThresholdMarkers": true, "text": { "titleSize": 15, "valueSize": 30 } },
+      "targets": [{ "expr": "last_over_time(aether_session_progress_pct[6h])", "refId": "A" }],
       "title": "Progresso Stop-Win (2%)",
       "type": "gauge"
     },
@@ -86,8 +92,8 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
       "id": 5,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "100 * sum(aether_trading_contracts_total{outcome=\"WIN\"}) / clamp_min(sum(aether_trading_contracts_total), 1)", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "100 * sum(last_over_time(aether_trading_contracts_total{outcome=\"WIN\"}[6h])) / clamp_min(sum(last_over_time(aether_trading_contracts_total[6h])), 1)", "refId": "A" }],
       "title": "Win Rate Sessao",
       "type": "stat"
     },
@@ -102,8 +108,8 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
       "id": 6,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_trading_max_drawdown_pct", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_trading_max_drawdown_pct[6h])", "refId": "A" }],
       "title": "Drawdown Maximo",
       "type": "stat"
     },
@@ -127,8 +133,8 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 0, "y": 6 },
       "id": 7,
-      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_trading_direction{symbol=\"R_10\"}", "refId": "A" }],
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_trading_direction{symbol=\"R_10\"}[6h])", "refId": "A" }],
       "title": "Direcao Atual (R_10)",
       "type": "stat"
     },
@@ -143,8 +149,8 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 4, "y": 6 },
       "id": 8,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_inference_prob{symbol=\"R_10\"} * 100", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_inference_prob{symbol=\"R_10\"}[6h]) * 100", "refId": "A" }],
       "title": "Probabilidade Laya",
       "type": "stat"
     },
@@ -159,8 +165,8 @@
       },
       "gridPos": { "h": 4, "w": 4, "x": 8, "y": 6 },
       "id": 9,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_inference_payoff_edge{symbol=\"R_10\"} * 100", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_inference_payoff_edge{symbol=\"R_10\"}[6h]) * 100", "refId": "A" }],
       "title": "Edge Liquido Kelly",
       "type": "stat"
     },
@@ -169,18 +175,24 @@
       "fieldConfig": { "defaults": { "decimals": 2, "unit": "percent" } },
       "gridPos": { "h": 4, "w": 4, "x": 12, "y": 6 },
       "id": 10,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_quote_observed_payout_rate{symbol=\"R_10\"} * 100", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_quote_observed_payout_rate{symbol=\"R_10\"}[6h]) * 100", "refId": "A" }],
       "title": "Payout Liquido Broker",
       "type": "stat"
     },
     {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 2, "unit": "currencyUSD" } },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] },
+          "unit": "currencyUSD"
+        }
+      },
       "gridPos": { "h": 4, "w": 4, "x": 16, "y": 6 },
       "id": 11,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_trading_stake_usd{symbol=\"R_10\"}", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_trading_stake_usd{symbol=\"R_10\"}[6h])", "refId": "A" }],
       "title": "Stake Ultima Decisao",
       "type": "stat"
     },
@@ -189,8 +201,8 @@
       "fieldConfig": { "defaults": { "decimals": 0, "unit": "short" } },
       "gridPos": { "h": 4, "w": 4, "x": 20, "y": 6 },
       "id": 12,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "aether_exec_spot_slippage_vetos_total", "refId": "A" }],
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
+      "targets": [{ "expr": "last_over_time(aether_exec_spot_slippage_vetos_total[6h])", "refId": "A" }],
       "title": "Vetos Slippage Spot",
       "type": "stat"
     },
