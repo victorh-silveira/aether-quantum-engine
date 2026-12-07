@@ -23,13 +23,13 @@
       "max_abs_zscore": 2.5,
       "bb_extreme_margin": 0.0,
       "bb_extreme_requires_counter_candle": false,
-      "max_counter_body_atr": 0.8,
+      "max_counter_body_atr": 0.55,
       "max_counter_wick_atr": 0.4,
-      "counter_wick_bb_margin": 0.1,
+      "counter_wick_bb_margin": 0.25,
       "min_atr_ratio": 0.0,
       "max_atr_ratio": 0.0,
       "max_entry_delay_seconds": 30,
-      "block_counter_momentum": false,
+      "block_counter_momentum": true,
       "block_strong_counter_trend": false,
       "max_counter_streak": 0
     }

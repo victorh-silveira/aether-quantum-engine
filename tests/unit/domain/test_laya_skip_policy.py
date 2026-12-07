@@ -278,3 +278,31 @@ def test_skip_policy_counter_impulse_and_bb_extreme_wick():
     veto_z = evaluate_laya_skip(_decision(TradeDirection.CALL), z_snap, z_cfg)
     assert veto_z.should_skip is True and veto_z.reason == "zscore_extremo(|Z|=2.73>2.50)"
     assert evaluate_laya_skip(_decision(TradeDirection.CALL), _snapshot(), z_cfg).should_skip is False
+
+
+def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
+    import json
+    from dataclasses import replace
+
+    from src.shared.paths import repo_path
+
+    cfg = json.loads(repo_path("config", "settings.json").read_text(encoding="utf-8"))
+    c4_snap = replace(
+        _snapshot(candle_dir=1.0, macd_hist_delta=-0.06, streak=1.0),
+        body_atr=0.23,
+        upper_wick_atr=0.58,
+        lower_wick_atr=0.0,
+        bollinger_pct_b=0.81,
+    )
+    v4 = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.7678), c4_snap, cfg)
+    assert v4.should_skip is True and "pavio_rejeicao" in v4.reason
+
+    c5_snap = replace(
+        _snapshot(candle_dir=-1.0, macd_hist_delta=-0.17, streak=-1.0),
+        body_atr=0.67,
+        upper_wick_atr=0.05,
+        lower_wick_atr=0.10,
+        bollinger_pct_b=0.62,
+    )
+    v5 = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.7226), c5_snap, cfg)
+    assert v5.should_skip is True and v5.reason == "contra_momentum_vela_e_macd"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import math
 import os
@@ -86,15 +87,22 @@ def _compact_trading_settings(config: dict[str, Any]) -> dict[str, Any]:
     cfg = sanitize_settings_context({k: v for k, v in (config or {}).items() if k not in _INFRA_SETTINGS_KEYS})
     params = cfg.get("risk_management", {}).get("params", {})
     return {
-        "mode": cfg.get("trading", {}).get("mode", "demo"),
         "duration_m": int(params.get("duration", 5) or 5),
     }
 
 
-def _format_candles_summary(candles: list[Candle], limit: int = 6) -> list[dict[str, float | int]]:
-    """Formata fechamentos e epochs das ultimas velas fechadas."""
+def _format_candles_summary(candles: list[Candle], limit: int = 6) -> list[dict[str, float | str]]:
+    """Formata fechamentos e deltas relativos das ultimas velas fechadas."""
     tail = candles[-max(1, limit) :]
-    return [{"epoch": bar.epoch, "c": round(bar.close, 2)} for bar in tail]
+    total = len(tail)
+    return [
+        {
+            "t": f"t-{total - 1 - idx}" if idx < total - 1 else "t0",
+            "c": round(bar.close, 2),
+            "d": round(bar.close - bar.open, 2),
+        }
+        for idx, bar in enumerate(tail)
+    ]
 
 
 def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 6) -> dict:
@@ -103,8 +111,6 @@ def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, setti
     return {
         "analysis": build_technical_narrative(symbol, indicators, tail),
         "recent_candles": _format_candles_summary(candles, limit),
-        "target_start": tail[-1].epoch + 300,
-        "target_end": tail[-1].epoch + 600,
         "settings": _compact_trading_settings(settings),
     }
 
@@ -268,9 +274,14 @@ class LayaDecisionAdapter:
         return await asyncio.to_thread(self._predict_sync, symbol, candles, indicators, settings_context)
 
     def _warmup_sync(self) -> None:
-        """Carrega e aquece o modelo Laya para evitar pico de latencia no ciclo 1."""
+        """Carrega e aquece o modelo Laya em shape realista para evitar pico de latencia no ciclo 1."""
         agent = self._ensure_agent()
-        agent.system_one('{"warmup": true}', _LAYA_QUESTIONS, max_len=64)
+        warmup_payload = json.dumps(
+            {"warmup": True, "analysis": "R_10 M5 trend momentum oscillators volatility " * 25},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        agent.system_one(warmup_payload, _LAYA_QUESTIONS, max_len=460)
 
     async def warmup(self) -> None:
         """Executa warmup assincrono do modelo Laya sem bloquear o event loop."""

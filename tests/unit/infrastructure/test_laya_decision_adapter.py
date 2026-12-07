@@ -59,7 +59,7 @@ def test_sanitize_settings_removes_sensitive_keys():
             "risk_management": {"params": {"min_stake_pct": 0.01}},
         }
     )
-    assert compact == {"mode": "demo", "duration_m": 5}
+    assert compact == {"duration_m": 5}
 
 
 def test_build_technical_narrative_covers_all_regimes():
@@ -147,6 +147,42 @@ def test_build_technical_narrative_covers_all_regimes():
     assert "overextended above upper band" in over_up
     over_dn = build_technical_narrative("R_10", {"bollinger_pct_b": 0.02}, candles)
     assert "overextended below lower band" in over_dn
+    cautions = build_technical_narrative(
+        "R_10",
+        {
+            "close": 99.0,
+            "ema_9": 100.0,
+            "ema_20": 98.0,
+            "ema_50": 97.0,
+            "ema20_slope": 0.1,
+            "candle_dir": -1.0,
+            "macd_hist_delta": -0.2,
+            "body_atr": 0.45,
+            "upper_wick_atr": 0.50,
+        },
+        candles,
+    )
+    assert "pullback below EMA9" in cautions
+    assert "strong bearish counter-impulse" in cautions
+    assert "upper rejection wick" in cautions
+    cautions_bear = build_technical_narrative(
+        "R_10",
+        {
+            "close": 101.0,
+            "ema_9": 100.0,
+            "ema_20": 102.0,
+            "ema_50": 103.0,
+            "ema20_slope": -0.1,
+            "candle_dir": 1.0,
+            "macd_hist_delta": 0.2,
+            "body_atr": 0.45,
+            "lower_wick_atr": 0.50,
+        },
+        candles,
+    )
+    assert "rebound above EMA9" in cautions_bear
+    assert "strong bullish counter-impulse" in cautions_bear
+    assert "lower rejection wick" in cautions_bear
 
 
 def test_extract_choice_probs_handles_real_schema_and_ties():
@@ -204,8 +240,10 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
     )
     assert dec.direction is TradeDirection.PUT
     assert dec.probability == pytest.approx(0.70)
-    assert "mode" in fake.last_state[0]["settings"]
+    assert "duration_m" in fake.last_state[0]["settings"]
+    assert "mode" not in fake.last_state[0]["settings"]
     assert len(fake.last_state[0]["recent_candles"]) == 5
+    assert fake.last_state[0]["recent_candles"][-1]["t"] == "t0"
 
     # Inferencia simetrica neutraliza vies posicional e desempata por EMA20 >= EMA50
     class _BiasedAgent:
@@ -242,7 +280,7 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
     assert lazy_adapter._ensure_agent() is fake
     assert called["args"] == ("convaiinnovations/laya", "cpu", False)
     await lazy_adapter.warmup()
-    assert fake.last_state[0] == {"warmup": True}
+    assert fake.last_state[0]["warmup"] is True
 
     from src.infrastructure.inference.laya_decision_adapter import reverse_direction_questions
 
