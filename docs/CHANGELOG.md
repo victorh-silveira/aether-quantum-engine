@@ -1,3 +1,14 @@
+## [6.2.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.1.1...v6.2.0) (2026-12-07)
+
+### Funcionalidades
+
+* **infra:** correlacionar prometheus, tempo e dashboards no grafana ([1bf9f8a](https://github.com/victorh-silveira/aether-quantum-engine/commit/1bf9f8a057a101a970b9b337114cc1315e2b9eed))
+* **infra:** unificar trace_id otel e expor exemplars openmetrics ([566ecf4](https://github.com/victorh-silveira/aether-quantum-engine/commit/566ecf4c82e6efb375d5fa5f64949a8dfea01a4a))
+
+### Documentacao
+
+* **repo:** adicionar indice em infra para evitar truncamento no github ([8dc05f9](https://github.com/victorh-silveira/aether-quantum-engine/commit/8dc05f9e67d976da8b529e4e11f89561e6e03ed3))
+
 ## [6.1.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.1.0...v6.1.1) (2026-12-07)
 
 ### Correcoes de Bug
