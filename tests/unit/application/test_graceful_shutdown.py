@@ -199,3 +199,37 @@ async def test_close_infrastructure_stops_metrics_server_coroutine():
     ):
         await close_infrastructure_connections(orch)
     assert ms.stopped is True
+
+
+@pytest.mark.asyncio
+async def test_close_infrastructure_waits_scrape_grace_for_live_metrics_server():
+    orch = MagicMock()
+    orch._infra_shutdown_done = False
+    orch.running = True
+    orch.config = {"infra": {}, "telemetry": {"shutdown_scrape_grace_seconds": 0.001}}
+    orch.infra = None
+    orch.ws = None
+    orch._post_settlement_task = None
+
+    class LiveMetricsServer:
+        def __init__(self):
+            self._server = MagicMock(spec=asyncio.AbstractServer)
+            self.stopped = False
+
+        async def stop(self):
+            self.stopped = True
+
+    ms = LiveMetricsServer()
+    orch.metrics_server = ms
+    with (
+        patch(
+            "src.application.services.orchestrator.graceful_shutdown.stop_ingestion_watchdog",
+            new_callable=AsyncMock,
+        ),
+        patch(
+            "src.application.services.orchestrator.graceful_shutdown.clear_current_session_redis_keys",
+            new_callable=AsyncMock,
+        ),
+    ):
+        await close_infrastructure_connections(orch)
+    assert ms.stopped is True

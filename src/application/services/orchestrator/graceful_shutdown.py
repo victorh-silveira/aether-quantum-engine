@@ -147,6 +147,11 @@ async def close_infrastructure_connections(orch: Any) -> None:
     ms = getattr(orch, "metrics_server", None)
     if ms is not None and hasattr(ms, "stop"):
         with contextlib.suppress(Exception):
+            if isinstance(getattr(ms, "_server", None), asyncio.AbstractServer):
+                tel_cfg = (getattr(orch, "config", None) or {}).get("telemetry") or {}
+                grace = float(tel_cfg.get("shutdown_scrape_grace_seconds", 6.0))
+                if grace > 0.0:
+                    await asyncio.sleep(grace)
             stop_res = ms.stop()
             if asyncio.iscoroutine(stop_res):
                 await stop_res
