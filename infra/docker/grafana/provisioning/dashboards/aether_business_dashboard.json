@@ -1,289 +1,891 @@
 {
-  "annotations": { "list": [] },
+  "annotations": {
+    "list": []
+  },
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
   "links": [
-    { "asDropdown": false, "icon": "external link", "includeVars": true, "keepTime": true, "tags": ["aether"], "targetBlank": false, "title": "Navegar Dashboards Aether", "type": "dashboards" }
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [
+        "aether"
+      ],
+      "targetBlank": false,
+      "title": "Navegar Dashboards Aether",
+      "type": "dashboards"
+    }
   ],
   "liveNow": true,
   "panels": [
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
       "id": 100,
       "panels": [],
       "title": "KPIs da Sessao (R_10 M5)",
       "type": "row"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "mappings": [
-            { "options": { "0": { "color": "red", "text": "OFFLINE" }, "1": { "color": "green", "text": "ONLINE" } }, "type": "value" }
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "OFFLINE"
+                },
+                "1": {
+                  "color": "green",
+                  "text": "ONLINE"
+                }
+              },
+              "type": "value"
+            }
           ],
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
       "id": 1,
-      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "up{job=\"aether_quantum_engine\"}", "refId": "A" }],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"aether_quantum_engine\"}",
+          "refId": "A"
+        }
+      ],
       "title": "Motor Laya",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
           "unit": "currencyUSD"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
       "id": 2,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_session_balance_usd[6h])", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_session_balance_usd[6h])",
+          "refId": "A"
+        }
+      ],
       "title": "Banca Atual (USD)",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 0 }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
           "unit": "currencyUSD"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
       "id": 3,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_session_profit_usd[6h])", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_session_profit_usd[6h])",
+          "refId": "A"
+        }
+      ],
       "title": "PnL Realizado Sessao",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 1,
           "max": 100,
           "min": 0,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "green", "value": 100 }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
       "id": 4,
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdLabels": false, "showThresholdMarkers": true, "text": { "titleSize": 15, "valueSize": 30 } },
-      "targets": [{ "expr": "last_over_time(aether_session_progress_pct[6h])", "refId": "A" }],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": false,
+        "text": {
+          "valueSize": 20
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_session_progress_pct[6h])",
+          "refId": "A"
+        }
+      ],
       "title": "Progresso Stop-Win (2%)",
       "type": "gauge"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 1,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 54 }, { "color": "green", "value": 58 }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 54
+              },
+              {
+                "color": "green",
+                "value": 58
+              }
+            ]
+          },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
       "id": 5,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "100 * sum(last_over_time(aether_trading_contracts_total{outcome=\"WIN\"}[6h])) / clamp_min(sum(last_over_time(aether_trading_contracts_total[6h])), 1)", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "100 * sum(last_over_time(aether_trading_contracts_total{outcome=\"WIN\"}[6h])) / clamp_min(sum(last_over_time(aether_trading_contracts_total[6h])), 1)",
+          "refId": "A"
+        }
+      ],
       "title": "Win Rate Sessao",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 3 }, { "color": "red", "value": 5 }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 3
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
       "id": 6,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_trading_max_drawdown_pct[6h])", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_trading_max_drawdown_pct[6h])",
+          "refId": "A"
+        }
+      ],
       "title": "Drawdown Maximo",
       "type": "stat"
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
       "id": 101,
       "panels": [],
       "title": "Decisao Laya System 1 & Kelly Selective (R_10)",
       "type": "row"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 0,
           "mappings": [
-            { "options": { "1": { "color": "green", "text": "CALL" }, "-1": { "color": "red", "text": "PUT" }, "0": { "color": "text", "text": "FLAT" } }, "type": "value" }
+            {
+              "options": {
+                "1": {
+                  "color": "green",
+                  "text": "CALL"
+                },
+                "-1": {
+                  "color": "red",
+                  "text": "PUT"
+                },
+                "0": {
+                  "color": "text",
+                  "text": "FLAT"
+                }
+              },
+              "type": "value"
+            }
           ]
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 6 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 6
+      },
       "id": 7,
-      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_trading_direction{symbol=\"R_10\"}[6h])", "refId": "A" }],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_trading_direction{symbol=\"R_10\"}[6h])",
+          "refId": "A"
+        }
+      ],
       "title": "Direcao Atual (R_10)",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }, { "color": "green", "value": 56.2 }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 56.2
+              }
+            ]
+          },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 6 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 6
+      },
       "id": 8,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_inference_prob{symbol=\"R_10\"}[6h]) * 100", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_inference_prob{symbol=\"R_10\"}[6h]) * 100",
+          "refId": "A"
+        }
+      ],
       "title": "Probabilidade Laya",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 0.001 }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.001
+              }
+            ]
+          },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 6 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 6
+      },
       "id": 9,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_inference_payoff_edge{symbol=\"R_10\"}[6h]) * 100", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_inference_payoff_edge{symbol=\"R_10\"}[6h]) * 100",
+          "refId": "A"
+        }
+      ],
       "title": "Edge Liquido Kelly",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 2, "unit": "percent" } },
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 6 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "unit": "percent"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 6
+      },
       "id": 10,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_quote_observed_payout_rate{symbol=\"R_10\"}[6h]) * 100", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_quote_observed_payout_rate{symbol=\"R_10\"}[6h]) * 100",
+          "refId": "A"
+        }
+      ],
       "title": "Payout Liquido Broker",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "decimals": 2,
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
           "unit": "currencyUSD"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 6 },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 6
+      },
       "id": 11,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_trading_stake_usd{symbol=\"R_10\"}[6h])", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_trading_stake_usd{symbol=\"R_10\"}[6h])",
+          "refId": "A"
+        }
+      ],
       "title": "Stake Ultima Decisao",
       "type": "stat"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 0, "unit": "short" } },
-      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 6 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 6
+      },
       "id": 12,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "text": { "titleSize": 15, "valueSize": 36 } },
-      "targets": [{ "expr": "last_over_time(aether_exec_spot_slippage_vetos_total[6h])", "refId": "A" }],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 42
+        }
+      },
+      "targets": [
+        {
+          "expr": "last_over_time(aether_exec_spot_slippage_vetos_total[6h])",
+          "refId": "A"
+        }
+      ],
       "title": "Vetos Slippage Spot",
       "type": "stat"
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 10 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
       "id": 102,
       "panels": [],
       "title": "Evolucao Operacional M5",
       "type": "row"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 2, "unit": "currencyUSD" } },
-      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 11 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "unit": "currencyUSD"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 11
+      },
       "id": 13,
       "targets": [
-        { "expr": "aether_session_balance_usd", "legendFormat": "Banca Atual", "refId": "A" },
-        { "expr": "aether_session_target_balance_usd", "legendFormat": "Meta Stop-Win", "refId": "B" }
+        {
+          "expr": "aether_session_balance_usd",
+          "legendFormat": "Banca Atual",
+          "refId": "A"
+        },
+        {
+          "expr": "aether_session_target_balance_usd",
+          "legendFormat": "Meta Stop-Win",
+          "refId": "B"
+        }
       ],
       "title": "Banca vs Meta Stop-Win (2%)",
       "type": "timeseries"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 0, "unit": "short" } },
-      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 11 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 11
+      },
       "id": 14,
       "targets": [
-        { "expr": "sum by (outcome) (aether_trading_contracts_total)", "legendFormat": "{{outcome}}", "refId": "A" }
+        {
+          "expr": "sum by (outcome) (aether_trading_contracts_total)",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
       ],
       "title": "Contratos Liquidados (WIN vs LOSS)",
       "type": "timeseries"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 0, "unit": "short" } },
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 11 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 11
+      },
       "id": 15,
       "targets": [
-        { "expr": "aether_trading_gate_verdicts_total{symbol=\"R_10\"}", "legendFormat": "{{verdict}} ({{reason}})", "refId": "A" },
-        { "exemplar": true, "expr": "aether_laya_trace_events_total{symbol=\"R_10\"}", "legendFormat": "Traces Laya (Exemplars)", "refId": "B" }
+        {
+          "expr": "aether_trading_gate_verdicts_total{symbol=\"R_10\"}",
+          "legendFormat": "{{verdict}} ({{reason}})",
+          "refId": "A"
+        },
+        {
+          "exemplar": true,
+          "expr": "aether_laya_trace_events_total{symbol=\"R_10\"}",
+          "legendFormat": "Traces Laya (Exemplars)",
+          "refId": "B"
+        }
       ],
       "title": "Vereditos de Ciclo (EXEC vs SKIP)",
       "type": "timeseries"
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 19 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 19
+      },
       "id": 103,
       "panels": [],
       "title": "Historico de Conviccao & Edge",
       "type": "row"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
-        "defaults": { "decimals": 2, "unit": "percent" },
+        "defaults": {
+          "decimals": 2,
+          "unit": "percent"
+        },
         "overrides": [
-          { "matcher": { "id": "byName", "options": "Corte 56.20%" }, "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }, { "id": "custom.lineStyle", "value": { "dash": [10, 10], "fill": "dash" } }] }
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Corte 56.20%"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          }
         ]
       },
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 20 },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
       "id": 16,
       "targets": [
-        { "expr": "aether_inference_prob{symbol=\"R_10\"} * 100", "legendFormat": "Probabilidade Laya (%)", "refId": "A" },
-        { "expr": "56.2", "legendFormat": "Corte 56.20%", "refId": "B" }
+        {
+          "expr": "aether_inference_prob{symbol=\"R_10\"} * 100",
+          "legendFormat": "Probabilidade Laya (%)",
+          "refId": "A"
+        },
+        {
+          "expr": "56.2",
+          "legendFormat": "Corte 56.20%",
+          "refId": "B"
+        }
       ],
       "title": "Probabilidade Laya vs Corte Minimo (56.20%)",
       "type": "timeseries"
     },
     {
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "decimals": 2, "unit": "percent" } },
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 20 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "unit": "percent"
+        }
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
       "id": 17,
       "targets": [
-        { "expr": "aether_inference_payoff_edge{symbol=\"R_10\"} * 100", "legendFormat": "Edge Kelly (%)", "refId": "A" },
-        { "expr": "aether_quote_observed_payout_rate{symbol=\"R_10\"} * 100", "legendFormat": "Payout Liquido (%)", "refId": "B" }
+        {
+          "expr": "aether_inference_payoff_edge{symbol=\"R_10\"} * 100",
+          "legendFormat": "Edge Kelly (%)",
+          "refId": "A"
+        },
+        {
+          "expr": "aether_quote_observed_payout_rate{symbol=\"R_10\"} * 100",
+          "legendFormat": "Payout Liquido (%)",
+          "refId": "B"
+        }
       ],
       "title": "Edge Liquido Kelly vs Payout Broker (%)",
       "type": "timeseries"
@@ -291,9 +893,20 @@
   ],
   "refresh": "5s",
   "schemaVersion": 39,
-  "tags": ["aether", "laya", "r10", "m5", "business"],
-  "templating": { "list": [] },
-  "time": { "from": "now-3h", "to": "now" },
+  "tags": [
+    "aether",
+    "laya",
+    "r10",
+    "m5",
+    "business"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
   "timezone": "browser",
   "title": "Aether | Laya System 1 - Operacao R_10 M5",
   "uid": "aether-laya-business-v6",
