@@ -1,3 +1,24 @@
+## [6.1.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.0.0...v6.1.0) (2026-12-07)
+
+### Funcionalidades
+
+* **domain:** refinar filtros de assertividade e risco no laya ([fabfc14](https://github.com/victorh-silveira/aether-quantum-engine/commit/fabfc143a32b9ec58c0d44be48ebeb721c128db3))
+* **infra:** implementar observabilidade opentelemetry e telemetria sre ([870a668](https://github.com/victorh-silveira/aether-quantum-engine/commit/870a668b6859c9e112191432fe22d08da69a2cf8))
+
+### Correcoes de Bug
+
+* **infra:** corrigir provisionamento grafana e grid ui/ux dos dashboards ([3f84c17](https://github.com/victorh-silveira/aether-quantum-engine/commit/3f84c17a223ce7ef50dad410011e276be014b316))
+
+### Refatoracoes Tecnicas
+
+* **infra:** elevar containers docker, dashboards grafana e sql timescaledb ([0289e0b](https://github.com/victorh-silveira/aether-quantum-engine/commit/0289e0b35b12e33f003d3eca49b1520889fdbc19))
+
+### Documentacao
+
+* **repo:** elevar readme e metadados do projeto para nivel senior [skip ci] ([9628616](https://github.com/victorh-silveira/aether-quantum-engine/commit/9628616a720d2dfa880fcdf777e9959556b3e667))
+* **repo:** remover versoes obsoletas do changelog [skip ci] ([263fc6e](https://github.com/victorh-silveira/aether-quantum-engine/commit/263fc6eb203404c48cc61caced6fdefac4f1663e))
+* **repo:** sincronizar documentacao, agentes, regras e skills em nivel senior [skip ci] ([5a185ee](https://github.com/victorh-silveira/aether-quantum-engine/commit/5a185eeb62c12bea60e120537ff8aa3be1c12cc8))
+
 ## [6.0.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v5.13.0...v6.0.0) (2026-12-06)
 
 ### ⚠ BREAKING CHANGES
