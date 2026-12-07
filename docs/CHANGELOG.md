@@ -1,3 +1,9 @@
+## [6.4.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.3...v6.4.0) (2026-12-07)
+
+### Funcionalidades
+
+* **engine:** enriquecer narrativa laya e endurecer guardrails skip_policy ([17a4f9f](https://github.com/victorh-silveira/aether-quantum-engine/commit/17a4f9fd611b55d5c25996e76dd8f32f1f601eb6))
+
 ## [6.3.3](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.2...v6.3.3) (2026-12-07)
 
 ### Correcoes de Bug
