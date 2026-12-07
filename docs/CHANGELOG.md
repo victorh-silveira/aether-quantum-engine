@@ -1,3 +1,9 @@
+## [6.6.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.5.2...v6.6.0) (2026-12-07)
+
+### Funcionalidades
+
+* **engine:** aprimorar contexto laya microestrutura M5 e guardrails anti-exaustao ([a1ea5c4](https://github.com/victorh-silveira/aether-quantum-engine/commit/a1ea5c49b7e9d131deb97e787c6894b2127182c1))
+
 ## [6.5.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.5.1...v6.5.2) (2026-12-07)
 
 ### Correcoes de Bug
