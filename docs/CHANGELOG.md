@@ -1,3 +1,10 @@
+## [6.3.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.2.0...v6.3.0) (2026-12-07)
+
+### Funcionalidades
+
+* **domain:** ativar filtro de doji, zscore extremo e slippage 0.08 atr ([9e622d9](https://github.com/victorh-silveira/aether-quantum-engine/commit/9e622d9f48d51c7c84d47fd8e1375e65617d4cf7))
+* **engine:** adicionar warmup cuda no startup e normalizar labels prometheus ([863261f](https://github.com/victorh-silveira/aether-quantum-engine/commit/863261f445b80fe7d205edcf458735f192cb8c61))
+
 ## [6.2.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.1.1...v6.2.0) (2026-12-07)
 
 ### Funcionalidades
