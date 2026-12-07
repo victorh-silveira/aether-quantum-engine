@@ -1,3 +1,9 @@
+## [6.3.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.1...v6.3.2) (2026-12-07)
+
+### Correcoes de Bug
+
+* **scripts:** tornar make docker-logs continuo por padrao ([c6b6996](https://github.com/victorh-silveira/aether-quantum-engine/commit/c6b6996bf7ac8f326ce1c6d7223724f2e4a2b4d6))
+
 ## [6.3.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.0...v6.3.1) (2026-12-07)
 
 ### Correcoes de Bug
