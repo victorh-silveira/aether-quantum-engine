@@ -1,3 +1,9 @@
+## [6.5.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.5.0...v6.5.1) (2026-12-07)
+
+### Correcoes de Bug
+
+* **orchestrator:** alinhar rotulos do logger aos periodos M5 do SSOT ([94ba64d](https://github.com/victorh-silveira/aether-quantum-engine/commit/94ba64d2b787536f2dd15291959ccd3bb36f7033))
+
 ## [6.5.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.4.0...v6.5.0) (2026-12-07)
 
 ### Funcionalidades
