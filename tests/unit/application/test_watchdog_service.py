@@ -20,7 +20,7 @@ async def test_incident_log_is_rate_limited_per_channel(monkeypatch, caplog):
     watchdog = AetherWatchdog(MagicMock())
     loop = asyncio.get_running_loop()
     now = loop.time()
-    with caplog.at_level("INFO"):
+    with caplog.at_level("INFO", logger="AETH"):
         monkeypatch.setattr(loop, "time", lambda: now)
         watchdog._log_incident("market", "canal desconectado", "offline")
         watchdog._log_incident("market", "canal desconectado", "HTTP 503")
