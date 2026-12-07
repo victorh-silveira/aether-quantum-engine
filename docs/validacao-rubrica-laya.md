@@ -33,3 +33,21 @@ printf '[]\n' > "$d/contracts.json"
 ```
 
 O replay usa apenas os pesos em cache. O manifesto adjacente registra checkpoint, textos, dados e ambiente numérico. A retomada exige o mesmo manifesto e um prefixo de lotes completos. O relatório exige todas as previsões das três variantes para os ciclos elegíveis. A inferência em lote pode produzir diferenças numéricas em relação a chamadas unitárias.
+
+## Resultados nas quatro semanas
+
+A RTX 4060 processou as 24.192 previsões das três variantes para os 8.064 ciclos, com as duas ordens das opções em cada previsão. O retorno abaixo usa unidades de stake simuladas e o payout líquido fixo de 78%, que exige 56,18% de acerto para atingir o equilíbrio.
+
+- **Anterior, com os três vetos.** 1.100 WIN e 1.093 LOSS em 2.193 operações. Retorno de −10,72% por stake e −2,91 unidades por 100 ciclos. P&L de −235,00 unidades e drawdown máximo de 239,14 unidades.
+- **V4, com os três vetos.** 395 WIN e 425 LOSS em 820 operações. Retorno de −14,26% por stake e −1,45 unidade por 100 ciclos. P&L de −116,90 unidades e drawdown máximo de 127,32 unidades.
+- **Curta, com os três vetos.** 761 WIN e 778 LOSS em 1.539 operações. Retorno de −11,98% por stake e −2,29 unidades por 100 ciclos. P&L de −184,42 unidades e drawdown máximo de 188,72 unidades.
+
+A diferença principal da rubrica curta em relação à V4 foi de −0,84 unidade por 100 ciclos, com IC95% pareado de −1,58 a −0,07. A diferença de retorno por stake foi de +2,27 pontos percentuais, com intervalo de −3,70 a +8,04 pontos percentuais. O aumento de 820 para 1.539 operações explica a perda agregada maior, apesar da menor perda média por stake.
+
+Na rubrica curta, a faixa de score [0,558; 0,60) reuniu 2.273 decisões, com score médio de 57,55% e acerto de 49,32%. O score alto em relação ao ponto de equilíbrio da cotação admite ordens cujo acerto histórico ficou abaixo desse ponto.
+
+Para a rubrica curta, os três vetos retiraram 171 WIN e 160 LOSS. Essas operações somavam −26,62 unidades ao payout de 78%. O ganho incremental estimado foi de +0,33 unidade por 100 ciclos, com intervalo de −0,09 a +0,73. Para a V4, os vetos retiraram 130 WIN e 174 LOSS, com melhora de +0,90 unidade por 100 ciclos e intervalo de +0,46 a +1,37.
+
+A consulta ao TimescaleDB encontrou zero contratos conciliados na janela. Antes da etapa de cotação, a política com os três vetos manteve 2.328, 1.048 e 1.717 oportunidades sem cotação comprovada nas variantes anterior, V4 e curta. Os resultados financeiros desta janela descrevem a simulação. Os dados sustentam a correção de integridade da rubrica e mantêm em aberto a vantagem financeira em execução.
+
+O resultado completo, com calibração por faixa, comparações pareadas e intervalos, está em `data/validacao-rubrica-fev2026/report.json`. SHA-256 das predições `e0fe64ce5fad3919d276dc32d4655628524b27bd4470e409cf5c9ea451e662df`.
