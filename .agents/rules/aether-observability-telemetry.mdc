@@ -11,3 +11,5 @@ alwaysApply: true
 - **Logs Estruturados:** Exibir indicadores, probabilidades, latencia e dinheiro com **duas casas decimais** e rotulos sincronizados com `resolve_indicator_config`.
 
 Correlacionar a assinatura `sig` do estado e o identificador `rubric` no evento `LAYA_CONTEXT` para distinguir entradas e versões das perguntas.
+
+Nos vetos econômicos após a cotação, auditar `sem_edge_kelly` e `stake_kelly_inviavel` separadamente e consultar payout e equilíbrio registrados no mesmo evento.

@@ -71,3 +71,32 @@ Avaliar retorno por ciclo com payout cotado, IC95% por blocos de dias UTC e repe
 
 
 A compra demo de 7 de dezembro às 17h55 (horário de Brasília) perdeu US$ 24,35 no PUT. O TimescaleDB registrou entrada a 5.000,754 e saída a 5.003,670. O score de 58,24% superava o ponto de equilíbrio da cotação em cerca de 2,14 pontos percentuais. A última vela era a primeira de baixa contra a tendência, com ADX10 de 57,01 e spread positivo de 3,06 ATR. O veto macro existente exige três velas consecutivas na direção do sinal. A reaplicação do recorte de primeiro contraimpulso aos 72 contratos demo históricos conciliados encontrou duas operações, ambas perdedoras, com P&L agregado de −US$ 38,60. A amostra abrange versões distintas e contém somente contratos executados. O veto experimental precisa de observações prospectivas de ambos os lados da decisão.
+
+## Frequência e custo de flexibilizar a seleção
+
+Em 7 de dezembro, o trecho das 18h20 às 18h50 BRT continha sete decisões, todas PUT. Quatro ficaram abaixo do score mínimo, uma passou pelo score e foi vetada pelo doji, uma ficou sem edge após consultar a cotação e uma virou compra. O contrato demo comprado às 18h45, de ID `23106187479`, perdeu US$ 34,52. A corretora registrou entrada a 5.010,452 e saída a 5.011,733. O mercado subiu 1,281 ponto durante o contrato. O atraso do ciclo de inicialização ocorreu antes das sete inferências.
+
+A inspeção complementar dos ticks públicos, usando o tick dois segundos após a fronteira e o tick na fronteira seguinte, indicou três WINs e quatro LOSSes hipotéticos se todos os PUTs fossem aceitos. Os dois vetos por doji e falta de edge retiraram LOSSes nesse proxy. Os preços e horários dos sinais pulados representam um cenário hipotético, pois não houve compras nesses casos.
+
+O replay de frequência usa 2 a 15 de março de 2026 em UTC, depois das quatro semanas da comparação anterior. Ele congela as direções e os scores da rubrica curta em 4.032 decisões com 250 velas fechadas. Compara a política atual, corte de 55%, remoção do doji, veto do primeiro contraimpulso e a combinação entre remoção do doji e veto do primeiro contraimpulso. Em cada comparação só entram operações com edge estritamente positivo no payout líquido de referência (75%, 78% ou 82%). O resultado usa stake unitária e a direção do fechamento seguinte. O intervalo pareado por dia UTC mede a diferença de retorno por ciclo.
+
+```bash
+p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
+"$p" -m tools.laya_paired_data --start 1772409600 --end 1773619200 \
+  --output .cache/laya-frequencia-marco.parquet
+"$p" -m tools.laya_frequency_replay --candles .cache/laya-frequencia-marco.parquet \
+  --start 1772409600 --end 1773619200 --output .cache/laya-frequencia-marco-relatorio.json
+```
+
+O log operacional diferencia falta de edge, stake calculada inviável e payout abaixo do mínimo. Quando o veto ocorre após consultar a proposta, o log econômico mostra payout líquido, equilíbrio e edge. Um veto técnico feito antes de cotar registra stake zero.
+
+### Resultados do replay de frequência
+
+Com payout líquido de 78%, a política atual permitiu 780 operações em 4.032 ciclos (19,35%), com 402 WINs, 378 LOSSes e retorno de −64,44 unidades (−8,26% por stake).
+
+- **Corte de 55%.** As mesmas 780 operações a 75% e 78%. O requisito de edge continuou impondo probabilidade superior a 57,14% e 56,18%, respectivamente. A payout de 82%, o corte mais baixo liberou 165 operações, com P&L adicional de −17,58 unidades. IC95% da diferença de −0,835 a −0,030 unidade por 100 ciclos.
+- **Sem doji.** 810 operações a 78%, um acréscimo de 30. As operações novas tiveram 17 WINs e 13 LOSSes, com P&L agregado de +0,26 unidade. IC95% da diferença de −0,250 a +0,257 unidade por 100 ciclos. Em payout de 75%, a remoção piorou o P&L em 1,50 unidade.
+- **Veto no primeiro contraimpulso.** 658 operações a 78%, 122 a menos. A perda acumulada diminuiu 6,30 unidades e o retorno por stake piorou de −8,26% para −8,84%. IC95% da diferença de −0,226 a +0,547 unidade por 100 ciclos.
+- **Sem doji e com veto no primeiro contraimpulso.** 687 operações a 78%, retorno agregado de −56,88 unidades e retorno por stake de −8,28%. IC95% da diferença de −0,284 a +0,651 unidade por 100 ciclos.
+
+As alternativas ficaram negativas nos três payouts simulados. Os dados desta janela não sustentam alteração nos limiares de seleção ou no Kelly. O arquivo `.cache/laya-frequencia-marco-relatorio.json` contém as comparações completas e os intervalos. SHA-256 das velas públicas `d9419b8498b8400d72688327802e146a9c51f3d809e68573af07473202b94554`.

@@ -646,7 +646,7 @@ async def test_tail_final_40_lines_for_100_percent():
         ),
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.quote_laya_sizing",
-            AsyncMock(return_value=SimpleNamespace(stake=0.0, edge=-0.10)),
+            AsyncMock(return_value=SimpleNamespace(stake=0.0, edge=-0.10, payout_rate=0.78)),
         ),
         patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
         patch.object(tce, "time", SimpleNamespace(time=lambda: 901.0, monotonic=lambda: 0.0)),
@@ -655,6 +655,15 @@ async def test_tail_final_40_lines_for_100_percent():
         assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
         o_tce.business_instrumentor.record_cycle.assert_called_once_with(
             "R_10", is_execution=False, reason="sem_edge_kelly"
+        )
+        assert o_tce.logger.info.call_args.args[-2:] == (78.0, 100.0 / 1.78)
+        o_tce.business_instrumentor.record_cycle.reset_mock()
+        with patch.object(
+            tce, "quote_laya_sizing", AsyncMock(return_value=SimpleNamespace(stake=0.0, edge=0.001, payout_rate=0.78))
+        ):
+            assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
+        o_tce.business_instrumentor.record_cycle.assert_called_once_with(
+            "R_10", is_execution=False, reason="stake_kelly_inviavel"
         )
         delattr(o_tce, "business_instrumentor")
 

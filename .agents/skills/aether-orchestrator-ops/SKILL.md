@@ -16,3 +16,5 @@ description: "Operacao do orquestrador M5, conexao Deriv WSS, settlement Redis Z
 - **Deriv WSS e Reconciliacao:** `PurchaseIntent` protege o envio de ordens; quedas de socket reconciliam via `portfolio` e `profit_table`.
 - **Settlement Redis ZSET e TimescaleDB:** `settlement_poll_seconds: 1.0`, `settlement_post_expiry_slack_seconds: 2.0`, fila ZSET com `hiredis` e persistencia historica em `contract_executions` / `ohlc_bars`.
 - **Telemetria:** Prometheus `:9100/metrics`, Grafana `:3000`, Tempo OTLP (`trace_id` por ciclo).
+
+- Na análise de frequência, separar `sem_edge_kelly` de `stake_kelly_inviavel`. O evento `SKIP` econômico inclui payout líquido, equilíbrio e edge.

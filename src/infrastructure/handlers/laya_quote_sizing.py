@@ -33,7 +33,11 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
             balance, float(context["probability"]), rate, float(context["pending"]), context["config"]
         )
         if sizing.stake <= 0.0:
-            raise RuntimeError("LAYA_SIZING sem edge positivo (kelly_selective)")
+            reason = "sem edge positivo" if sizing.edge <= 0.0 else "stake Kelly inviavel"
+            raise RuntimeError(
+                f"LAYA_SIZING {reason} | edge={100.0 * sizing.edge:.2f}% | "
+                f"payout={100.0 * rate:.2f}% | equilibrio={100.0 / (1.0 + rate):.2f}%"
+            )
         max_pct = float(context.get("config", {}).get("params", {}).get("max_stake_pct", 0.05) or 0.05)
         cap = math.floor(balance * max_pct * 100 + 1e-9) / 100
         tol = max(0.05, stake * 0.01)

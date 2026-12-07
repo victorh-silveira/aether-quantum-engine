@@ -58,11 +58,12 @@ async def test_low_payout_never_buys():
 
 
 @pytest.mark.asyncio
-async def test_kelly_selective_without_edge_never_buys():
+@pytest.mark.parametrize("probability,reason", [(0.50, "sem edge positivo"), (0.56, "stake Kelly inviavel")])
+async def test_kelly_selective_without_executable_stake_never_buys(probability, reason):
     handler = SimpleNamespace(ws=SimpleNamespace(send=AsyncMock(return_value={"balance": {"balance": 1000}})))
     params = {
         "_laya_sizing": {
-            "probability": 0.50,
+            "probability": probability,
             "pending": 0,
             "config": {
                 "params": {"min_stake_pct": 0.0, "max_stake_pct": 0.05},
@@ -71,7 +72,7 @@ async def test_kelly_selective_without_edge_never_buys():
             },
         }
     }
-    with pytest.raises(RuntimeError, match="sem edge positivo"):
+    with pytest.raises(RuntimeError, match=reason):
         await resize_laya_proposal(
             handler, "R_10", TradeDirection.CALL, 10, params, {}, 10, AsyncMock(return_value=("p", 10, 18, {}))
         )

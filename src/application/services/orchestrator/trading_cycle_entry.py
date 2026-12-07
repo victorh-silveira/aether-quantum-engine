@@ -20,7 +20,6 @@ from src.application.services.orchestrator.trading_cycle_entry_guards import (
     trading_cycle_entry_allowed,
 )
 from src.domain.indicators.technical_indicators import compute_indicators
-from src.domain.risk.kelly_recovery import sizing_from_config
 from src.domain.services.laya_skip_policy import evaluate_laya_skip, laya_entry_delay_reason
 from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
 from src.infrastructure.telemetry.otel_tracer import current_trace_id, flush_otlp_spans_async, trace_span
@@ -123,19 +122,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
             pct_b=snapshot.bollinger_pct_b,
         )
     if verdict.should_skip:
-        stake = (
-            sizing_from_config(
-                balance,
-                decision.probability,
-                0.78,
-                float(orch.risk_manager.pending_loss),
-                orch.config.get("risk_management", {}),
-            ).stake
-            if balance > 0.0
-            else 0.0
-        )
-        stake_pct = (stake / balance) if balance > 0.0 else 0.0
-        log_laya_cycle_sizing(orch, decision, stake, stake_pct, balance)
+        log_laya_cycle_sizing(orch, decision, 0.0, 0.0, balance)
         orch.logger.info(
             "SKIP | %s M5 | dir=%s | prob=%.2f%% | motivo=%s",
             decision.symbol,
@@ -191,15 +178,19 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
             inst.record_cycle(str(symbol), is_execution=False, reason="payout_baixo")
         return False
     if stake <= 0.0:
+        reason = "sem_edge_kelly" if sizing.edge <= 0.0 else "stake_kelly_inviavel"
         orch.logger.info(
-            "SKIP | %s M5 | dir=%s | prob=%.2f%% | motivo=sem_edge_kelly(edge=%.2f)",
+            "SKIP | %s M5 | dir=%s | prob=%.2f%% | motivo=%s | edge=%.2f%% | payout=%.2f%% | equilibrio=%.2f%%",
             decision.symbol,
             decision.direction.name,
             decision.probability * 100.0,
-            float(getattr(sizing, "edge", 0.0)),
+            reason,
+            sizing.edge * 100.0,
+            sizing.payout_rate * 100.0,
+            100.0 / (1.0 + sizing.payout_rate),
         )
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
-            inst.record_cycle(str(symbol), is_execution=False, reason="sem_edge_kelly")
+            inst.record_cycle(str(symbol), is_execution=False, reason=reason)
         return False
     if m5_boundary_epoch(orch) != candles[-1].epoch + 300:
         orch.logger.info("M5_WINDOW | janela expirada antes da ordem | epoch=%d", candles[-1].epoch)
