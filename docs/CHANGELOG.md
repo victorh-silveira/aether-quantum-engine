@@ -1,3 +1,18 @@
+## [6.3.3](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.2...v6.3.3) (2026-12-07)
+
+### Correcoes de Bug
+
+* **infra:** atualizar perfis docker, qa, sanitize e check_prometheus ([8bf0aa6](https://github.com/victorh-silveira/aether-quantum-engine/commit/8bf0aa6577a90c4c532d88176ec80f603da39823))
+
+### Refatoracoes Tecnicas
+
+* **app:** atualizar docstrings do orquestrador para M5 e Laya ([51b9446](https://github.com/victorh-silveira/aether-quantum-engine/commit/51b9446935c50615137fff1692e35c4aeb604f34))
+* **scripts:** remover alvo legado e atualizar docker-restart no makefile ([ca2065c](https://github.com/victorh-silveira/aether-quantum-engine/commit/ca2065cc0914ea5eee21a7dab4d407fe22b7f2f9))
+
+### Documentacao
+
+* **repo:** atualizar documentacao tecnica e templates para v6.x ([df282e4](https://github.com/victorh-silveira/aether-quantum-engine/commit/df282e48b59b74a7e0d7de4341de8ee23ea480ba))
+
 ## [6.3.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.1...v6.3.2) (2026-12-07)
 
 ### Correcoes de Bug
