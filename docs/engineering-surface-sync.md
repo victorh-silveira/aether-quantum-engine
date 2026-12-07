@@ -26,3 +26,5 @@ A coleta em sombra e os recortes diagnósticos acompanham o protocolo em [valida
 3. Higienizacao: validar ausencia de codigo morto (`vulture`), imports/variaveis obsoletas (`ruff`) e logica morta.
 4. `pytest tests/unit/repo/test_agent_coverage_matrix.py -v` e `make app-lint && make app-test`.
 5. Commit em PT-BR via `scripts/wsl/commit.sh` (com `pre-commit`), `git pull --rebase` e `make app-run` (quando aplicavel).
+
+Mudanças na pergunta direcional do Laya atualizam o protocolo de [validação por fechamento](validacao-rubrica-laya.md#comparação-direcional).

@@ -58,7 +58,7 @@ def test_context_budget_preserves_full_state_and_changes_signature():
 
 def test_frozen_rubric_identifies_both_ordered_passes():
     """Ancora a versao comparada no replay e distingue mudancas na ordem ou no texto."""
-    assert LAYA_RUBRIC_VERSION == "fc6f86c0c3cedccd"
+    assert LAYA_RUBRIC_VERSION == "5b425d1a1da12296"
     assert rubric_version(_LAYA_QUESTIONS_REVERSED, _LAYA_QUESTIONS) != LAYA_RUBRIC_VERSION
     changed = deepcopy(_LAYA_QUESTIONS)
     changed["direction"]["criteria"]["PUT"] += "!"
@@ -103,12 +103,12 @@ def test_checkpoint_tokenizer_preserves_both_rubric_orders():
     agent.tok = AutoTokenizer.from_pretrained(Path(files[0]).parent, local_files_only=True)
     for order in (_LAYA_QUESTIONS, _LAYA_QUESTIONS_REVERSED):
         _, required, _ = encode_laya_context(agent, {}, order)
-        assert required == len(agent.tok("{}", add_special_tokens=False)["input_ids"]) + 130 + 1
+        assert required == len(agent.tok("{}", add_special_tokens=False)["input_ids"]) + 88 + 1
         counts = {
             side: len(agent.tok(f" {side}: {rule}", add_special_tokens=False)["input_ids"])
             for side, rule in order["direction"]["criteria"].items()
         }
-        assert counts == {"CALL": 41, "PUT": 45}
+        assert counts == {"CALL": 20, "PUT": 21}
 
 
 @pytest.mark.parametrize(

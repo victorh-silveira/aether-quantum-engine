@@ -47,10 +47,10 @@ def _finite_probability(value: Any, default: float = 0.5) -> float:
 _LAYA_QUESTIONS = {
     "direction": {
         "type": "choice",
-        "instructions": "Evaluate the M5 candle microstructure and immediate momentum in `analysis`: will the next 5-minute candle of R_10 close higher (CALL) or lower (PUT)?",
+        "instructions": "Use `analysis` to compare the next R_10 M5 close with the latest completed close. Is the next close higher (CALL) or lower (PUT)? Weigh continuation against reversal.",
         "criteria": {
-            "CALL": "Below upper Keltner: close near high, positive CLV, small upper wick, rising EMA5/9 or MACD delta; or oversold rebound in an uptrend.",
-            "PUT": "Above lower Keltner: close near low, negative CLV, small lower wick, falling EMA5/9 or MACD delta; or overbought pullback in a downtrend.",
+            "CALL": "The next close is higher than the latest close: sustained upward pressure or a confirmed rebound.",
+            "PUT": "The next close is lower than the latest close: sustained downward pressure or a confirmed decline.",
         },
     }
 }

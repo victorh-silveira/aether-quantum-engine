@@ -31,3 +31,5 @@ O arquivo `config/settings.json` e a fonte unica de verdade (SSOT) para configur
 Antes de enviar `settings.json` ao contexto do `LayaDecisionAdapter`, chaves sensiveis (`token`, `api_token`, `pat`, `secret`, `password`, `dsn`, `key`, `app_id`) sao removidas recursivamente por `sanitize_settings_context`.
 
 As políticas do experimento partem da mesma configuração histórica. A rubrica pertence ao adaptador e tem uma versão derivada do seu conteúdo. O protocolo fixa os vetos e o payout simulado antes da leitura dos resultados. [Validação pareada](validacao-rubrica-laya.md)
+
+A rubrica direcional compara dois fechamentos M5 consecutivos. A extensão é evidência de contexto, expressa separadamente da tendência e das mudanças entre fechamentos.

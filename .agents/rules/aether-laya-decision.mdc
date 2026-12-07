@@ -14,3 +14,5 @@ alwaysApply: true
 - **Contexto sem Truncamento:** calcular `max_len` com tokenizer real, incluindo pergunta e opcoes, dentro da capacidade do encoder. Validar os IDs integrais da instrução e de cada opção nas duas ordens. Rejeitar truncamento e registrar `LAYA_CONTEXT` com epoch, `sig` do estado, `rubric` das perguntas e tokens descartados do estado. Probabilidades e confianca nao representam acerto financeiro validado.
 - **Stake Kelly Seletivo:** `fraction` e `max_base_pct` configuraveis em `config/settings.json`, probabilidade sem inflacao, payout real, modo `kelly_selective` (`floor_enabled: false`, bloqueando entradas sem edge positivo) e teto absoluto de 5%.
 - **Logs Obrigatorios:** `make app-run` deve registrar `INDICATORS | ...` e `LAYA_DECISION | ...` a cada ciclo M5.
+
+- **Alvo direcional:** A referência é o último fechamento M5 concluído. A narrativa diferencia a extensão da faixa da evidência direcional e inclui as mudanças entre fechamentos. O replay direcional mede ambos os lados antes dos filtros.

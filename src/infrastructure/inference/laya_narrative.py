@@ -65,9 +65,9 @@ def build_technical_narrative(
         fast_bias = "transitional immediate flow"
 
     if clv >= 0.50 and up_wick < 0.20:
-        bar_q = "clean bullish close near high"
+        bar_q = "close near high with small upper wick"
     elif clv <= -0.50 and lo_wick < 0.20:
-        bar_q = "clean bearish close near low"
+        bar_q = "close near low with small lower wick"
     elif up_wick >= 0.25:
         bar_q = "upper-wick rejection"
     elif lo_wick >= 0.25:
@@ -82,23 +82,23 @@ def build_technical_narrative(
     else:
         macd_s = "neutral"
 
-    is_overbought = rsi14 >= 65.0 or rsi7 >= 67.0 or bb_pct >= 0.85 or stoch >= 85.0 or cci >= 100.0
-    is_oversold = rsi14 <= 35.0 or rsi7 <= 33.0 or bb_pct <= 0.15 or stoch <= 15.0 or cci <= -100.0
-    if is_overbought and is_oversold:
+    is_high_reading = rsi14 >= 65.0 or rsi7 >= 67.0 or bb_pct >= 0.85 or stoch >= 85.0 or cci >= 100.0
+    is_low_reading = rsi14 <= 35.0 or rsi7 <= 33.0 or bb_pct <= 0.15 or stoch <= 15.0 or cci <= -100.0
+    if is_high_reading and is_low_reading:
         rsi_s = "mixed"
-    elif is_overbought:
-        rsi_s = "overbought"
-    elif is_oversold:
-        rsi_s = "oversold"
+    elif is_high_reading:
+        rsi_s = "high readings"
+    elif is_low_reading:
+        rsi_s = "low readings"
     else:
         rsi_s = "neutral"
 
     bb_s = (
         "overextended above upper band"
-        if bb_pct >= 0.95
+        if bb_pct > 1.0
         else (
             "overextended below lower band"
-            if bb_pct <= 0.05
+            if bb_pct < 0.0
             else ("near upper band" if bb_pct >= 0.8 else ("near lower band" if bb_pct <= 0.2 else "mid-band"))
         )
     )
@@ -108,19 +108,23 @@ def build_technical_narrative(
 
     exh: list[str] = []
     if kc_pct >= 1.10 or (bb_pct >= 0.88 and rsi7 >= 70.0) or (streak >= 3.0 and rsi7 >= 68.0):
-        exh.append("upside Keltner/RSI exhaustion (late CALL risky, pullback risk)")
+        exh.append("upper extension")
     if kc_pct <= -0.10 or (bb_pct <= 0.12 and rsi7 <= 30.0) or (streak <= -3.0 and rsi7 <= 32.0):
-        exh.append("downside Keltner/RSI exhaustion (late PUT risky, rebound risk)")
+        exh.append("lower extension")
     if hurst <= 0.49 and body_atr >= 0.85:
-        exh.append("oversized bar inside low-Hurst range (mean-reversion risk)")
-    exh_txt = f" Exhaustion alerts: {'; '.join(exh)}." if exh else " Room available: no band/streak exhaustion."
+        exh.append("large body in low-Hurst range")
+    exh_txt = f" Range position: {'; '.join(exh)}." if exh else " Range position: inside extension thresholds."
 
     seq = ", ".join(
         f"{'FLAT' if bar.close == bar.open else ('UP' if bar.close > bar.open else 'DOWN')}({bar.close - bar.open:+.2f})"
         for bar in candles
     )
+    tail = candles[-4:]
+    changes = ", ".join(f"{cur.close - prev.close:+.2f}" for prev, cur in zip(tail[:-1], tail[1:], strict=True))
     return (
-        f"{symbol} M5 close={close:.2f}. "
+        f"{symbol} M5 latest completed close={close:.2f}. Close-to-close changes (oldest first): [{changes}]. "
+        f"Trend evidence: {macro}, spread={spread:+.2f}ATR, ADX{cfg.adx_fast}={adx14:.1f}, "
+        f"dDI{cfg.adx_fast}={di_diff:+.1f}. "
         f"Immediate trigger: {fast_bias}, {bar_q} (CLV={clv:+.2f}, body={body_atr:.2f}ATR, "
         f"wicks={up_wick:.2f}/{lo_wick:.2f}ATR, streak={streak:+.0f})."
         f"{exh_txt} "
@@ -132,9 +136,8 @@ def build_technical_narrative(
         f"Regime & Bands: Hurst={hurst:.2f}, ER{cfg.er_period}={er10:.2f}, BB%B={bb_pct:.2f} "
         f"({bb_s}, BBw={bb_w * 100.0:.2f}%), KC%B={kc_pct:.2f} (squeeze={squeeze_s}), "
         f"distEMA{cfg.ema_mid}={dist20:+.2f}ATR, ATR={atr14:.2f} (ratio={atr_ratio:.2f} {vol_s}), "
-        f"ADX{cfg.adx_fast}={adx14:.1f}/ADX{cfg.adx_slow}={adx20:.1f} "
-        f"(dDI{cfg.adx_fast}={di_diff:+.1f}/dDI{cfg.adx_slow}={di_diff20:+.1f}), {macro} "
+        f"ADX{cfg.adx_slow}={adx20:.1f} (dDI{cfg.adx_slow}={di_diff20:+.1f}). "
         f"(EMA{cfg.ema_mid}={ema20:.2f} EMA{cfg.ema_slow}={ema50:.2f}, "
-        f"sl{cfg.ema_mid}={sl20:+.2f} sl{cfg.ema_slow}={sl50:+.2f}, spread={spread:+.2f}ATR, Z={zscore:+.2f}). "
+        f"sl{cfg.ema_mid}={sl20:+.2f} sl{cfg.ema_slow}={sl50:+.2f}, Z={zscore:+.2f}). "
         f"Recent candles: {seq}."
     )

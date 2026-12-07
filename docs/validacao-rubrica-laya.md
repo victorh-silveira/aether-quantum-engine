@@ -100,3 +100,29 @@ Com payout líquido de 78%, a política atual permitiu 780 operações em 4.032 
 - **Sem doji e com veto no primeiro contraimpulso.** 687 operações a 78%, retorno agregado de −56,88 unidades e retorno por stake de −8,28%. IC95% da diferença de −0,284 a +0,651 unidade por 100 ciclos.
 
 As alternativas ficaram negativas nos três payouts simulados. Os dados desta janela não sustentam alteração nos limiares de seleção ou no Kelly. O arquivo `.cache/laya-frequencia-marco-relatorio.json` contém as comparações completas e os intervalos. SHA-256 das velas públicas `d9419b8498b8400d72688327802e146a9c51f3d809e68573af07473202b94554`.
+
+## Comparação direcional
+
+A rubrica `5b425d1a1da12296` compara o fechamento da próxima vela M5 com o último fechamento já encerrado. CALL indica fechamento acima da referência e PUT indica fechamento abaixo. A narrativa traz spread, ADX e diferença de DI próximos ao início e distingue variação entre fechamentos, corpo da vela e extensão de faixa. Os termos CALL e PUT ficam na pergunta. O tokenizer do checkpoint preserva as duas opções nas duas ordens, com 20 tokens para CALL, 21 para PUT e 88 para cada pergunta completa.
+
+O replay compara a nova versão com o commit `1b349515` nos mesmos 2.016 ciclos de 16 a 22 de março de 2026 em UTC, usando o checkpoint local já fixado e 250 velas fechadas por decisão. Mede acurácia direcional, Brier e variações pareadas. Empates de preço são contabilizados à parte. As probabilidades e lados são os produzidos pelo modelo nas duas ordens. O teste mede fechamento M5 e abrange todas as decisões antes da cotação e da seleção de entradas.
+
+```bash
+p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
+"$p" -m tools.laya_paired_data --start 1773619200 --end 1774224000 \
+  --output .cache/laya-direcao-marco.parquet
+"$p" -m tools.laya_direction_replay --candles .cache/laya-direcao-marco.parquet \
+  --start 1773619200 --end 1774224000 --output .cache/laya-direcao-marco-relatorio.json
+```
+
+A descrição da posição em Bollinger também distingue proximidade de rompimento. Um fechamento só é descrito fora da faixa quando %B é maior que 1 ou menor que 0.
+
+### Resultados
+
+No trecho de 7 de dezembro das 18h20 às 19h05 BRT, a versão anterior produziu dez PUTs. A nova produziu dez CALLs e passou de três para sete acertos de fechamento. Às 18h45 e 19h00 os PUTs originais perderam pelos ticks da Deriv, e o novo lado apontou para a alta observada. Às 18h55, o fechamento seguinte subiu 0,123 ponto, enquanto o PUT executado ganhou pelos ticks (entrada 5.010,043 e saída 5.009,994).
+
+Entre 16 e 22 de março, houve 1.014 altas e 1.002 baixas. A acurácia passou de 49,70% para 50,84%, com diferença de +1,14 ponto percentual e IC95% pareado de −0,20 a +2,58. Foram corrigidos 702 ciclos e degradados 679. O Brier de CALL mudou de 0,25228 para 0,25211. As previsões CALL subiram de 150 para 1.479 em 2.016 ciclos.
+
+Na confirmação de 23 a 25 de março, com 864 ciclos, a acurácia passou de 50,81% para 50,46%, diferença de −0,35 ponto percentual com IC95% de −5,21 a +2,78. O Brier passou de 0,25310 para 0,25033. A rubrica esclarece o alvo e corrige contradições da narrativa. O ganho direcional ainda variou entre janelas e o modelo mostrou predominância de CALL nas duas.
+
+Arquivos locais `.cache/laya-direcao-marco-final.json`, `.cache/laya-direcao-confirmacao-final.json` e `.cache/laya-direcao-sessao-final.json`. O ajuste de Bollinger reprocessou os ciclos cuja descrição mudou, preservando a composição dos lotes. Os demais contextos eram idênticos. As políticas de seleção, o Kelly e o checkpoint permanecem os mesmos.

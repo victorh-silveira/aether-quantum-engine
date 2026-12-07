@@ -29,3 +29,5 @@ A sincronizacao e testada automaticamente em `tests/unit/repo/test_agent_coverag
 Todas as 9 rules em `.agents/rules/*.mdc` estao com `alwaysApply: true`.
 
 A revisão de frequência usa o [replay pareado de política](validacao-rubrica-laya.md) e os motivos econômicos no log do orquestrador.
+
+A comparação direcional entre fechamentos está documentada no [protocolo de validação](validacao-rubrica-laya.md#comparação-direcional).

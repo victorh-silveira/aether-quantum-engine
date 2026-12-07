@@ -60,3 +60,5 @@ Ponto de entrada unico e soberano para agentes autonomos de IA e desenvolvedores
 - **Habilidades (`.agents/skills/` — 8 essenciais):** `aether-laya-engine`, `aether-orchestrator-ops`, `aether-devops-cloudops`, `aether-observability-telemetry`, `aether-settings-change`, `aether-session-review`, `aether-precommit`, `aether-surface-sync`.
 - **Agentes (`.agents/agents/` — 5 senior):** `architect.md` (Arquiteto & Engenheiro de Sistemas), `devops-cloudops.md` (DevOps & CloudOps), `quant-analyst.md` (Trader Quant), `qa-tester.md` (QA & Tester), `observability-telemetry.md` (Observabilidade & Telemetria).
 - **Documentacao Principal:** [docs/strategy-laya.md](docs/strategy-laya.md), [docs/arquitetura.md](docs/arquitetura.md), [docs/engineering-settings-ssot.md](docs/engineering-settings-ssot.md), [docs/engineering-orchestrator.md](docs/engineering-orchestrator.md).
+
+A rubrica direcional usa o último fechamento M5 como referência para prever o próximo. A análise apresenta tendência, mudanças entre fechamentos e extensão como evidências e mantém CALL/PUT a cargo do Laya.

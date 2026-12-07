@@ -13,3 +13,5 @@ Auditar, calibrar e proteger a qualidade estatistica das decisoes do motor **Lay
 - Skills: `aether-laya-engine`, `aether-session-review`, `aether-settings-change`, `aether-surface-sync`.
 
 Acompanhar os sinais pulados e o primeiro contraimpulso pela [validação em sombra](../../docs/validacao-rubrica-laya.md#validação-prospectiva-em-sombra).
+
+Separar diagnóstico de direção entre fechamentos M5 de liquidação por ticks. Medir ambos os lados e as inversões acertadas ou erradas no replay pareado.

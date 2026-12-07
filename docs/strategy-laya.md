@@ -42,3 +42,5 @@ O motor opera exclusivamente com o modelo base `convaiinnovations/laya` (`vegaml
 O adaptador compara os tokens completos da instrução e de cada opção com a pergunta montada pelo tokenizer, nas ordens CALL/PUT e PUT/CALL. O log identifica o estado em `sig` e as duas perguntas em `rubric`. A comparação entre versões usa os mesmos ciclos, com 250 velas anteriores por decisão. [Protocolo da validação pareada](validacao-rubrica-laya.md)
 
 A validação prospectiva em sombra mede a calibração com cotações demo e ticks. [Coleta e relatório](validacao-rubrica-laya.md#validação-prospectiva-em-sombra)
+
+Na rubrica direcional `5b425d1a1da12296`, CALL significa próximo fechamento acima do último fechamento M5 e PUT abaixo. A narrativa prioriza spread e ADX/DI e informa mudanças entre fechamentos e extensão da faixa separadamente. [Validação direcional](validacao-rubrica-laya.md#comparação-direcional)

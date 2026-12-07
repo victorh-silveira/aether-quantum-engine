@@ -98,11 +98,15 @@ def test_build_technical_narrative_covers_all_regimes():
         candles,
     )
     assert (
-        "bullish immediate flow, clean bullish close near high" in bull
-        and "overbought" in bull
+        "bullish immediate flow, close near high with small upper wick" in bull
+        and "high readings" in bull
         and "near upper band" in bull
         and "bullish background" in bull
-        and "upside Keltner/RSI exhaustion" in bull
+        and "upper extension" in bull
+        and "latest completed close=105.00" in bull
+        and "Close-to-close changes (oldest first): [+1.00, +1.00, +1.00]" in bull
+        and "CALL" not in bull
+        and "PUT" not in bull
     )
     bear = build_technical_narrative(
         "R_10",
@@ -132,13 +136,13 @@ def test_build_technical_narrative_covers_all_regimes():
         candles,
     )
     assert (
-        "bearish immediate flow, clean bearish close near low" in bear
-        and "oversold" in bear
+        "bearish immediate flow, close near low with small lower wick" in bear
+        and "low readings" in bear
         and "near lower band" in bear
         and "expanding" in bear
         and "bearish background" in bear
-        and "downside Keltner/RSI exhaustion" in bear
-        and "oversized bar inside low-Hurst range" in bear
+        and "lower extension" in bear
+        and "large body in low-Hurst range" in bear
     )
     neutral = build_technical_narrative(
         "R_10",
@@ -163,14 +167,14 @@ def test_build_technical_narrative_covers_all_regimes():
         and "mid-band" in neutral
         and "compressed" in neutral
         and "flat background" in neutral
-        and "Room available" in neutral
+        and "inside extension thresholds" in neutral
     )
-    over_up = build_technical_narrative("R_10", {"bollinger_pct_b": 0.98, "hurst_14": 0.60, "squeeze": 1.0}, candles)
-    assert "overextended above upper band" in over_up and "overbought" in over_up and "squeeze=on" in over_up
+    over_up = build_technical_narrative("R_10", {"bollinger_pct_b": 1.02, "hurst_14": 0.60, "squeeze": 1.0}, candles)
+    assert "overextended above upper band" in over_up and "high readings" in over_up and "squeeze=on" in over_up
     over_dn = build_technical_narrative(
         "R_10",
         {
-            "bollinger_pct_b": 0.02,
+            "bollinger_pct_b": -0.02,
             "ema20_slope": 0.0,
             "di_diff_14": 0.0,
             "hurst_14": 0.50,
@@ -179,7 +183,10 @@ def test_build_technical_narrative_covers_all_regimes():
         },
         candles,
     )
-    assert "overextended below lower band" in over_dn and "oversold" in over_dn and "bearish fading" in over_dn
+    assert "overextended below lower band" in over_dn and "low readings" in over_dn and "bearish fading" in over_dn
+    for percent_b, side in ((0.98, "upper"), (0.02, "lower"), (1.0, "upper"), (0.0, "lower")):
+        position = build_technical_narrative("R_10", {"bollinger_pct_b": percent_b}, candles)
+        assert f"near {side} band" in position and "overextended" not in position
     cautions = build_technical_narrative(
         "R_10",
         {"close": 99.0, "upper_wick_atr": 0.50, "clv": 0.0},
