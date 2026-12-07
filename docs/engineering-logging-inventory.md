@@ -10,6 +10,7 @@ Mapa SSOT das fontes de log do motor continuo Laya System 1. Contrato normativo:
 | Contexto | [`log_context.py`](../src/presentation/terminal/log_context.py) | `bind_log_context` | prefixo `[cN|SYM|t=...]` |
 | SSOT knobs | `config/settings.json` (`logging`) | `resolve_logging_config` | `level`, `log_file`, `quiet_channels` |
 | Ciclo Laya | [`cycle_indicators_logger.py`](../src/application/services/orchestrator/cycle_indicators_logger.py) | `INDICATORS`, `LAYA_DECISION`, `MODELO` | bloco multi-linha com 2 casas decimais |
+| Inferência Laya | [laya_context.py](../src/infrastructure/inference/laya_context.py) e [adaptador](../src/infrastructure/inference/laya_decision_adapter.py) | `LAYA_CONTEXT` | `sig` identifica o estado, `rubric` identifica as perguntas e `dropped` conta tokens descartados do estado |
 | Decisao & Skip | [`trading_cycle_entry.py`](../src/application/services/orchestrator/trading_cycle_entry.py) | `INIT`, `SKIP \| ...`, `EXEC_ERR` | `SKIP` registrado sem chamada `proposal` |
 | Sizing & Ordem | [`laya_quote_sizing.py`](../src/infrastructure/handlers/laya_quote_sizing.py) e [`execution_orders.py`](../src/application/services/orchestrator/execution_orders.py) | `KELLY`, `RECOVERY`, `EXEC` | stake final revalidada na Deriv |
 | Liquidacao & Stop | [`settlement_outcome.py`](../src/application/services/orchestrator/settlement_outcome.py) e [`settle_log.py`](../src/presentation/terminal/settle_log.py) | `SETTLE`, `STOP_WIN` | `STOP_WIN` disparado por `realized_session_pnl` |

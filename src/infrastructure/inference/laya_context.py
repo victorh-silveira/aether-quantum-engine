@@ -12,19 +12,39 @@ def serialize_laya_state(state: dict) -> str:
     return json.dumps(state, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
+def rubric_version(questions: dict, reversed_questions: dict) -> str:
+    """Identifica o texto e a ordem das duas passadas de inferencia."""
+    payload = json.dumps([questions, reversed_questions], ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def _complete_head_size(tokenizer: Any, question: dict, head_limit: int) -> int:
+    """Compara o cabecalho entregue pelo Laya aos IDs integrais de instrucao e opcoes."""
+    from laya.common import build_head, encode_text, render_options  # noqa: PLC0415
+
+    internal = {"t": question["type"], "ins": question["instructions"], "crit": question["criteria"]}
+    head, _, _ = build_head(tokenizer, internal, head_limit)
+    instruction = f"{question['type']} question: {question['instructions']}"
+    tokens = encode_text(tokenizer, instruction, add_special_tokens=False)["input_ids"]
+    expected = [tokenizer.cls_token_id, *tokens, tokenizer.sep_token_id]
+    for option in render_options(internal):
+        tokens = encode_text(tokenizer, " " + option, add_special_tokens=False)["input_ids"]
+        expected.extend([tokenizer.mask_token_id, *tokens])
+    expected.append(tokenizer.sep_token_id)
+    if head != expected:
+        raise ValueError("LAYA_CONTEXT rubrica truncada ou alterada no cabecalho")
+    return len(head)
+
+
 def encode_laya_context(agent: Any, state: dict, questions: dict) -> tuple[str, int, str]:
     """Serializa todo o estado e reserva pergunta e separadores sem truncamento."""
-    from laya.common import build_head, encode_text  # noqa: PLC0415
+    from laya.common import encode_text  # noqa: PLC0415
 
     text = serialize_laya_state(state)
     token_count = len(encode_text(agent.tok, text, add_special_tokens=False)["input_ids"])
     head_limit = int(agent.cfg.get("head_max_len", 192))
-    head_sizes = []
-    for question in questions.values():
-        internal = {"t": question["type"], "ins": question["instructions"], "crit": question["criteria"]}
-        head, _, _ = build_head(agent.tok, internal, head_limit)
-        head_sizes.append(len(head))
-    required = token_count + max(head_sizes) + 1
+    head_size = max(_complete_head_size(agent.tok, question, head_limit) for question in questions.values())
+    required = token_count + head_size + 1
     capacity = int(agent.model.encoder.config.max_position_embeddings)
     if required > capacity:
         raise ValueError(f"LAYA_CONTEXT excede capacidade: tokens={required} capacidade={capacity}")

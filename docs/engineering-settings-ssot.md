@@ -29,3 +29,5 @@ O arquivo `config/settings.json` e a fonte unica de verdade (SSOT) para configur
 `logs/engine.log` reúne os eventos em ordem cronológica. `logs/engine.trace.log`, `logs/engine.debug.log`, `logs/engine.info.log`, `logs/engine.warn.log`, `logs/engine.error.log` e `logs/engine.critical.log` recebem somente a severidade correspondente. Cada arquivo gira a partir de 5 MiB, com até três cópias de histórico. `WARN` e `FATAL` são aliases de `WARNING` e `CRITICAL`.
 
 Antes de enviar `settings.json` ao contexto do `LayaDecisionAdapter`, chaves sensiveis (`token`, `api_token`, `pat`, `secret`, `password`, `dsn`, `key`, `app_id`) sao removidas recursivamente por `sanitize_settings_context`.
+
+As políticas do experimento partem da mesma configuração histórica. A rubrica pertence ao adaptador e tem uma versão derivada do seu conteúdo. O protocolo fixa os vetos e o payout simulado antes da leitura dos resultados. [Validação pareada](validacao-rubrica-laya.md)

@@ -9,3 +9,5 @@ alwaysApply: true
 - **Tracing OpenTelemetry (`:4318` -> Tempo):** Garantir correlacao completa por `trace_id` entre logs (`[cN|R_10|t=...]`), spans `aether.trading_cycle`, exemplars Prometheus e `contract_executions.trace_id`.
 - **Grafana Provisionado:** Manter dashboards JSON versionados sob `infra/docker/grafana/provisioning/dashboards/` com design de grid limpo, legibilidade e zero paineis quebrados ou legados.
 - **Logs Estruturados:** Exibir indicadores, probabilidades, latencia e dinheiro com **duas casas decimais** e rotulos sincronizados com `resolve_indicator_config`.
+
+Correlacionar a assinatura `sig` do estado e o identificador `rubric` no evento `LAYA_CONTEXT` para distinguir entradas e versões das perguntas.

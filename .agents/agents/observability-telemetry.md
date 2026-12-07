@@ -9,6 +9,8 @@ Projetar, auditar e manter toda a pilha de telemetria e observabilidade ponta a 
 3. **Dashboards Grafana Provisionados:** Manter dashboards JSON sob `infra/docker/grafana/provisioning/dashboards/` com queries eficientes, design de grid limpo, legibilidade tipografica e zero paineis quebrados ou legados.
 4. **Logs Estruturados:** Assegurar exibicao com 2 casas decimais para indicadores, probabilidades, latencia e dinheiro, rotacao em `logs/engine*.log` e alinhamento de rotulos aos periodos SSOT de `laya.indicators`.
 
+Em `LAYA_CONTEXT`, auditar a identidade do estado (`sig`) e a das perguntas (`rubric`) junto ao epoch da última vela fechada.
+
 ## Regras e Skills Vinculadas
 - Regras: `aether-observability-telemetry.mdc`, `aether-orchestrator-infra.mdc`, `aether-surface-sync.mdc`.
 - Skills: `aether-observability-telemetry`, `aether-session-review`, `aether-surface-sync`.

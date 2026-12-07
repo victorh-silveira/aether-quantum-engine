@@ -10,7 +10,7 @@
 [![Architecture DDD](https://img.shields.io/badge/architecture-ddd_%2B_hexagonal-slate?style=for-the-badge)](docs/arquitetura.md)
 [![Coverage 100%](https://img.shields.io/badge/coverage-100.00%25-brightgreen?style=for-the-badge)](docs/engineering-standards.md)
 
-Motor quantitativo assincrono de baixa latencia em **CPython 3.13 + PyTorch CUDA** para execucao continua de contratos **Rise/Fall de 5 minutos (`CALL`/`PUT`)** no ativo sintetico **`R_10`** (Deriv), com **100% da decisao direcional** delegada ao modelo base **Laya System 1** (`convaiinnovations/laya`, `vegaml=False`), inferencia simetrica sem truncamento de tokens, dimensionamento **`kelly_selective`**, protecao pre-compra contra derrapagem adversa em ATR e observabilidade distribuida completa.
+Motor quantitativo assincrono de baixa latencia em **CPython 3.13 + PyTorch CUDA** para execucao continua de contratos **Rise/Fall de 5 minutos (`CALL`/`PUT`)** no ativo sintetico **`R_10`** (Deriv), com **100% da decisao direcional** delegada ao modelo base **Laya System 1** (`convaiinnovations/laya`, `vegaml=False`), inferência simétrica com verificação dos tokens de cada critério e do estado, dimensionamento **`kelly_selective`**, protecao pre-compra contra derrapagem adversa em ATR e observabilidade distribuida completa.
 
 ---
 
@@ -122,3 +122,5 @@ flowchart LR
 - **Orquestrador & Ciclo M5:** [`docs/engineering-orchestrator.md`](docs/engineering-orchestrator.md)
 - **Configuracoes SSOT:** [`docs/engineering-settings-ssot.md`](docs/engineering-settings-ssot.md)
 - **Historico de Versoes:** [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
+
+A comparação offline das três rubricas em quatro semanas de R_10 M5 usa o histórico público e contabiliza as cotações conciliadas. [Protocolo e reprodução](docs/validacao-rubrica-laya.md)

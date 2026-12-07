@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Orquestrador, Deriv API, Settlement e Infraestrutura
 
-- **Ciclo M5 e Buffer:** `StreamHandler.get_closed_candles(symbol, 300)` exige velas M5 fechadas contiguas (janela de `250` barras, warmup minimo `51`, `history_bars: 250`, sem fallback diario). Toda decisao registra `LAYA_CONTEXT` (`dropped=0`), `INDICATORS | ...` e `LAYA_DECISION | ...`.
+- **Ciclo M5 e Buffer:** `StreamHandler.get_closed_candles(symbol, 300)` exige velas M5 fechadas contiguas (janela de `250` barras, warmup minimo `51`, `history_bars: 250`, sem fallback diario). Toda decisao registra `LAYA_CONTEXT` (`sig`, `rubric` e `dropped=0`), `INDICATORS | ...` e `LAYA_DECISION | ...`.
 - **Deriv WSS e Reconciliacao:** Autenticacao via PAT/OTP em ambiente seguro (`config/settings.json` sem segredos). `PurchaseIntent` protege o ciclo entre `proposal` e `buy`, reconciliando contratos via `portfolio`/`profit_table` em caso de queda/timeout.
 - **Persistencia e Telemetria:** Liquidacao idempotente via fila Redis ZSET (`hiredis`), auditoria historica em TimescaleDB (`asyncpg`), artefatos em MinIO e observabilidade via Prometheus (`:9100/metrics`), Grafana (`:3000`) e Tempo (OTLP).
 - **Formatacao de Logs:** Exibir indicadores, probabilidades, confianca, latencia, duracoes e dinheiro com **duas casas decimais** nos logs Python, preservando precisao integral interna e nas metricas Prometheus.

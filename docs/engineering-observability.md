@@ -38,3 +38,5 @@ Expostas em `http://0.0.0.0:9100/metrics` via [`metrics_server.py`](../src/infra
 | `level` | `INFO` | Nivel do logger `AETH` (`DEBUG` apenas para diagnostico) |
 | `log_file` | `logs/engine.log` | Arquivo principal com rotacao |
 | `quiet_channels` | `settle_enqueue`, `settle_process`, `settle_tolerance`, `settle_read`, `ws_ping`, `warmup_poll`, `execution_flow` | Canais redirecionados para `DEBUG` via `log_settle` |
+
+Para reproduzir uma inferência, correlacionar `epoch`, `sig` e `rubric` em `LAYA_CONTEXT`. O contador `dropped` mede a perda de tokens do estado. A integridade das opções é verificada ao montar as perguntas.

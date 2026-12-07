@@ -17,7 +17,7 @@ O menu `make help` e compacto: App, CI/CD e Docker, somente comandos essenciais 
 - Modelo de decisao: `src/domain/models/laya_decision.py`
 - Kelly Seletivo e Slippage: `src/domain/risk/kelly_recovery.py` (`kelly_selective`, `floor_enabled: false`, `max_base_pct: 0.0125`, teto `5%`) + `SPOT_SLIP_VETO` (`0.18 ATR`), com saldo e payout revalidados na proposta final.
 - Adapter Laya: `src/infrastructure/inference/laya_decision_adapter.py`
-- Contexto completo: `src/infrastructure/inference/laya_context.py`; conferir `LAYA_CONTEXT` com zero tokens descartados.
+- Contexto completo: `src/infrastructure/inference/laya_context.py`; conferir `sig`, `rubric` e `dropped=0` no evento `LAYA_CONTEXT`. O teste com o tokenizer do checkpoint verifica os IDs integrais da instrução e dos dois critérios em ambas as ordens.
 - Exibicao: indicadores, probabilidades, confianca, latencia e dinheiro com duas casas decimais; nao arredondar dados internos ou metricas Prometheus.
 - Dados: `StreamHandler.get_closed_candles(symbol, 300)` exige M5 fechado, sem fallback diario; warmup minimo de 51 barras.
 - Validacao offline: `python -m tools.laya_inference_probe` com pesos locais e sem executor de ordens. Nao exigir variacao artificial de probabilidades ou prometer rentabilidade.

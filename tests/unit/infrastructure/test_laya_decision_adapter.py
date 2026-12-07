@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ import pytest
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
 from src.infrastructure.inference.laya_decision_adapter import (
+    LAYA_RUBRIC_VERSION,
     LayaDecisionAdapter,
     _compact_trading_settings,
     _extract_choice_probs,
@@ -218,7 +220,9 @@ def test_extract_choice_probs_handles_real_schema_and_ties():
 
 
 @pytest.mark.asyncio
-async def test_laya_decision_adapter_decide_async(monkeypatch):
+async def test_laya_decision_adapter_decide_async(monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="AETH")
+
     class _FakeAgent:
         def __init__(self):
             self.last_state = None
@@ -245,6 +249,7 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
     dec = await adapter.decide(
         "R_10", _sample_candles(), {"ema_20": 100.0, "ema_50": 101.0}, {"anchor": "R_10", "api_key": "x"}
     )
+    assert f"sig=test rubric={LAYA_RUBRIC_VERSION} tokens=100 dropped=0" in caplog.text
     assert dec.direction is TradeDirection.PUT
     assert dec.probability == pytest.approx(0.70)
     assert "duration_m" in fake.last_state[0]["settings"]

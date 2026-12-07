@@ -38,3 +38,5 @@ Implementado em `src/domain/risk/kelly_recovery.py` e `src/infrastructure/handle
 - Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.02`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
 
 O motor opera exclusivamente com o modelo base `convaiinnovations/laya` (`vegaml=False`). Nao ha promessa de rentabilidade ou eliminacao de losses.
+
+O adaptador compara os tokens completos da instrução e de cada opção com a pergunta montada pelo tokenizer, nas ordens CALL/PUT e PUT/CALL. O log identifica o estado em `sig` e as duas perguntas em `rubric`. A comparação entre versões usa os mesmos ciclos, com 250 velas anteriores por decisão. [Protocolo da validação pareada](validacao-rubrica-laya.md)

@@ -13,3 +13,5 @@ description: "Auditoria de Prometheus :9100, traces OpenTelemetry/Tempo, dashboa
 ## Regras de Telemetria
 - Preservar precisao integral nas metricas Prometheus (`prometheus_business_format.py`).
 - Exibir 2 casas decimais nos logs Python com rotulos dinamicos vindos de `resolve_indicator_config` (`cycle_indicators_logger.py`).
+
+Na investigação de decisões, localizar `LAYA_CONTEXT` pelo ciclo ou trace. Registrar `sig` e `rubric` antes de comparar as probabilidades de dois processos.

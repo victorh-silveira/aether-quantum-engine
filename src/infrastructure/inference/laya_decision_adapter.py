@@ -14,7 +14,7 @@ from typing import Any
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
-from src.infrastructure.inference.laya_context import encode_laya_context, validate_laya_usage
+from src.infrastructure.inference.laya_context import encode_laya_context, rubric_version, validate_laya_usage
 from src.infrastructure.inference.laya_narrative import build_technical_narrative
 
 
@@ -49,8 +49,8 @@ _LAYA_QUESTIONS = {
         "type": "choice",
         "instructions": "Evaluate the M5 candle microstructure and immediate momentum in `analysis`: will the next 5-minute candle of R_10 close higher (CALL) or lower (PUT)?",
         "criteria": {
-            "CALL": "Fresh unexhausted bullish impulse in `analysis` (positive CLV close near high without heavy upper wick, rising short EMA5/EMA9 slope or positive MACD delta, or oversold bounce inside macro uptrend) with room before upper Keltner exhaustion.",
-            "PUT": "Fresh unexhausted bearish impulse in `analysis` (negative CLV close near low without heavy lower wick, falling short EMA5/EMA9 slope or negative MACD delta, or overbought rejection inside macro downtrend) with room before lower Keltner exhaustion.",
+            "CALL": "Below upper Keltner: close near high, positive CLV, small upper wick, rising EMA5/9 or MACD delta; or oversold rebound in an uptrend.",
+            "PUT": "Above lower Keltner: close near low, negative CLV, small lower wick, falling EMA5/9 or MACD delta; or overbought pullback in a downtrend.",
         },
     }
 }
@@ -163,6 +163,7 @@ def reverse_direction_questions(questions: dict[str, Any]) -> dict[str, Any]:
 
 
 _LAYA_QUESTIONS_REVERSED = reverse_direction_questions(_LAYA_QUESTIONS)
+LAYA_RUBRIC_VERSION = rubric_version(_LAYA_QUESTIONS, _LAYA_QUESTIONS_REVERSED)
 
 
 def average_symmetric_probs(
@@ -244,11 +245,12 @@ class LayaDecisionAdapter:
         self.last_context_tokens = int(usage.get("state_tokens") or 0)
         self.last_context_dropped = int(usage.get("state_tokens_dropped", 0) or 0)
         logging.getLogger("AETH").info(
-            "LAYA_CONTEXT | %s g=300s bars=%d epoch=%d sig=%s tokens=%s dropped=%s max_len=%d",
+            "LAYA_CONTEXT | %s g=300s bars=%d epoch=%d sig=%s rubric=%s tokens=%s dropped=%s max_len=%d",
             symbol,
             len(candles),
             candles[-1].epoch,
             signature,
+            LAYA_RUBRIC_VERSION,
             usage.get("state_tokens"),
             usage.get("state_tokens_dropped", 0),
             max_len,
