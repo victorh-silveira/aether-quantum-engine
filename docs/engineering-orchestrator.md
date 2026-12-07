@@ -25,6 +25,6 @@ O orquestrador (`src/application/services/orchestrator/`) opera em loop continuo
 - Em demo, `laya.bollinger_consensus_demo_x` ativa a política candidata. O interior segue a maioria. Nos extremos, a confirmação pelo Bollinger admite a minoria a partir de 0,20 p.p. ou gera `SKIP` em conflito. O replay `tools.laya_skip_replay --bollinger-manifest` valida a proveniência e usa a mesma regra do motor.
 
 - `StreamHandler.get_closed_candles(symbol, 300)` seleciona o buffer micro M5, ordena e deduplica epochs e exclui velas ainda abertas. O buffer diario nunca substitui o M5.
-- Cada ciclo captura uma unica serie imutavel (ate 120 velas fechadas), reutilizada ate o registro da barra processada.
+- Cada ciclo captura uma unica serie imutavel (ate 250 velas fechadas), reutilizada ate o registro da barra processada.
 - `LAYA_CONTEXT` registra granularidade, quantidade, epoch, assinatura SHA-256, tokens consumidos e `dropped=0`. Respostas truncadas sao rejeitadas.
 - A divida e os IDs liquidados integram o snapshot de risco; reconexao ou reconciliacao nao reaplicam resultados.

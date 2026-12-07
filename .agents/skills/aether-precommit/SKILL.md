@@ -6,7 +6,7 @@ description: Execucao e correcao de falhas de pre-commit, Ruff, Interrogate, Vul
 # Execução e Validação de Pre-commit
 
 ## 1. Contexto e Pré-requisitos
-- Leia `docs/engineering-standards.md` e `.agents/rules/aether-testing.mdc`.
+- Leia `docs/engineering-standards.md` e `.agents/rules/aether-testing-git.mdc`.
 
 ## 2. Procedimento Operacional Passo a Passo
 1. **Execução do Pipeline Completo:**
@@ -16,7 +16,7 @@ description: Execucao e correcao de falhas de pre-commit, Ruff, Interrogate, Vul
      make app-test
      ```
 2. **Correção de Falhas:**
-   - **Ruff:** execute `/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe -m ruff check --fix app/src`.
+   - **Ruff:** execute `/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe -m ruff check --fix src`.
    - **Docstrings:** adicione docstrings descritivas em modulos, classes e metodos apontados pelo Interrogate.
    - **Vulture:** remova codigo morto nao referenciado.
    - **Limite 300 linhas:** decomponha arquivos extensos em submódulos coesos.

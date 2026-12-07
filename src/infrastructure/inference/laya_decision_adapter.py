@@ -101,7 +101,7 @@ def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, setti
     """Monta a entrada causal comum ao dataset e ao motor de execucao."""
     tail = candles[-max(1, limit) :]
     return {
-        "analysis": build_technical_narrative(symbol, indicators, tail),
+        "analysis": build_technical_narrative(symbol, indicators, tail, config=settings),
         "recent_candles": _format_candles_summary(candles, limit),
         "settings": _compact_trading_settings(settings),
     }
@@ -229,7 +229,9 @@ class LayaDecisionAdapter:
         """Executa inferencia simetrica (CALL/PUT + PUT/CALL) para eliminar vies posicional."""
         agent = self._ensure_agent()
         state = build_laya_state(symbol, candles, indicators, settings_context, self.context_candles)
-        context, max_len, signature = encode_laya_context(agent, state, _LAYA_QUESTIONS)
+        context, max_len_cp, signature = encode_laya_context(agent, state, _LAYA_QUESTIONS)
+        _, max_len_pc, _ = encode_laya_context(agent, state, _LAYA_QUESTIONS_REVERSED)
+        max_len = max(max_len_cp, max_len_pc)
         t0 = time.perf_counter()
         raw_cp = agent.system_one(context, _LAYA_QUESTIONS, max_len=max_len)
         raw_pc = agent.system_one(context, _LAYA_QUESTIONS_REVERSED, max_len=max_len)

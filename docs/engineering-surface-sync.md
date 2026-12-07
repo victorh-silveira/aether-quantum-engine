@@ -1,39 +1,25 @@
-# Surface sync (fechamento de mudanca)
+# Surface sync (fechamento obrigatorio de mudanca)
 
-Toda atualizacao material do Aether deve fechar com superficie de agentes coerente, pre-commit verde e working tree limpo.
+Toda alteracao em qualquer arquivo do repositorio (`src/`, `config/`, `tests/`, `scripts/`, `tools/`, `infra/`, `Makefile`, `.github/`, `.agents/`) exige revisar e atualizar todos os arquivos `.md` e `.mdc` relacionados antes do encerramento ou commit.
 
-Rule: `aether-surface-sync.mdc`. Skill: `aether-surface-sync`.
-
-Complementa:
-
-- [`engineering-repo-hygiene.md`](engineering-repo-hygiene.md) — purge de morto comprovado
-- [`engineering-standards.md`](engineering-standards.md) — QA / cobertura 100%
-- Skill `aether-precommit` — diagnostico de hook vermelho
+Rule soberana: `aether-surface-sync.mdc`. Skill: `aether-surface-sync`.
 
 ## O que sincronizar
 
-| Mudanca | Superficie tipica |
-|---------|-------------------|
-| Arquitetura / camadas / event loop / host | `engineering-architecture-senior` + rule/skill `aether-architecture-senior` + `arquitetura.md` |
-| Knob / settings | doc settings SSOT + rule `aether-settings-ssot` + skill `aether-settings-change` |
-| Gate / risco / fusao | playbook + doutrina + rules de execucao/risco + [`engineering-indicator-gates.md`](engineering-indicator-gates.md) |
-| DL / horizon / label | `engineering-deep-learning` + rule/skill DL |
-| Docker / meta / loss | `infra-docker` + `engineering-devops-cloudops-senior` + rule/skill infra / devops |
-| Nova skill ou rule | `docs/agent-coverage.md` + tabela em `AGENTS.md` |
-| Deps pip | `engineering-python-deps` + rule/skill deps |
-| Contrato de engenharia / scaffold | `prompt-model.md` (raiz) + rule `aether-engineering` |
+| Mudanca | Arquivos `.md` e `.mdc` afetados |
+|---------|----------------------------------|
+| `config/settings.json` ou knobs | `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `aether-settings-ssot.mdc`, `quant-analyst.md` |
+| Indicadores M5 ou inferencia Laya | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `aether-laya-decision.mdc`, `aether-laya-engine/SKILL.md`, `quant-analyst.md` |
+| Risco Kelly, slippage ou `skip_policy` | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `aether-risk-sizing.mdc`, `quant-analyst.md` |
+| Orquestrador M5, Deriv WS ou settlement | `docs/engineering-orchestrator.md`, `docs/engineering-settlement.md`, `docs/deriv-api-aether.md`, `aether-orchestrator-infra.mdc`, `aether-orchestrator-ops/SKILL.md` |
+| Infra Docker, DevOps, CloudOps ou CI/CD | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `aether-architecture-senior.mdc`, `aether-devops-cloudops.mdc`, `aether-devops-cloudops/SKILL.md`, `architect.md`, `devops-cloudops.md` |
+| Telemetria, Prometheus, Grafana, Tempo ou logs | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `aether-observability-telemetry.mdc`, `aether-observability-telemetry/SKILL.md`, `observability-telemetry.md` |
+| Harness `.agents/` (rules, skills, agents) | `docs/agent-coverage.md`, `docs/engineering-surface-sync.md`, `AGENTS.md` |
 
 ## Ordem de fechamento
 
-1. Codigo + testes da mudanca
-2. Docs / rules / skills / `AGENTS.md` / `agent-coverage.md`
-3. Remover sujeira local (`_tmp*`, msgs de commit soltas, probes)
-4. `make app-pre-commit-run` no WSL (Conda `deriv-api`)
-5. Commit PT-BR (hooks ativos)
-
-## Criterio de pronto
-
-- Matriz `agent-coverage` aponta para arquivos existentes
-- Nenhuma rule com `alwaysApply: false`
-- Pre-commit (lint + test cov 100% + security + cleanup) verde
-- Sem artefatos temporarios no diff a publicar
+1. Codigo + testes da mudanca (`100%` cobertura).
+2. Revisao e atualizacao de todos os `.md` e `.mdc` (documentacao e harness de agentes) relacionados.
+3. Higienizacao: validar ausencia de codigo morto (`vulture`), imports/variaveis obsoletas (`ruff`) e logica morta.
+4. `pytest tests/unit/repo/test_agent_coverage_matrix.py -v` e `make app-lint && make app-test`.
+5. Commit em PT-BR via `scripts/wsl/commit.sh` (com `pre-commit`), `git pull --rebase` e `make app-run` (quando aplicavel).

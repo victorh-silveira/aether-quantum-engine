@@ -306,7 +306,7 @@
       },
       "targets": [
         {
-          "expr": "100 * sum(last_over_time(aether_trading_contracts_total{outcome=\"WIN\"}[6h])) / clamp_min(sum(last_over_time(aether_trading_contracts_total[6h])), 1)",
+          "expr": "100 * (sum(last_over_time(aether_trading_contracts_total{outcome=\"WIN\"}[6h])) or vector(0)) / clamp_min(sum(last_over_time(aether_trading_contracts_total[6h])), 1)",
           "refId": "A"
         }
       ],
@@ -458,7 +458,7 @@
               },
               {
                 "color": "green",
-                "value": 56.2
+                "value": 57.0
               }
             ]
           },
@@ -811,7 +811,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Corte 56.20%"
+              "options": "Corte 57.00%"
             },
             "properties": [
               {
@@ -849,12 +849,12 @@
           "refId": "A"
         },
         {
-          "expr": "56.2",
-          "legendFormat": "Corte 56.20%",
+          "expr": "57.0",
+          "legendFormat": "Corte 57.00%",
           "refId": "B"
         }
       ],
-      "title": "Probabilidade Laya vs Corte Minimo (56.20%)",
+      "title": "Probabilidade Laya vs Corte Minimo (57.00%)",
       "type": "timeseries"
     },
     {

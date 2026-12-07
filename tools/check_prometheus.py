@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import sys
+import urllib.parse
 import urllib.request
 
 
 def get_metric(metric: str) -> dict[str, str]:
     """Consulta valor instantaneo de uma metrica no Prometheus local."""
-    url = f"http://localhost:9090/api/v1/query?query={metric}"
+    encoded = urllib.parse.quote(metric, safe="")
+    url = f"http://localhost:9090/api/v1/query?query={encoded}"
     try:
         with urllib.request.urlopen(url, timeout=3) as resp:
             data = json.loads(resp.read().decode())
@@ -19,12 +22,20 @@ def get_metric(metric: str) -> dict[str, str]:
 
 def main() -> int:
     """Exibe resumo operacional do Laya (R_10 M5) e SLIs SRE do Prometheus."""
+    try:
+        with urllib.request.urlopen("http://localhost:9090/-/healthy", timeout=3) as resp:
+            if getattr(resp, "status", 200) >= 400:
+                print("ERRO: Prometheus inacessivel em http://localhost:9090", file=sys.stderr)
+                return 1
+    except Exception as exc:
+        print(f"ERRO: Prometheus inacessivel em http://localhost:9090 ({exc})", file=sys.stderr)
+        return 1
     balance = get_metric("last_over_time(aether_session_balance_usd[6h])").get("global", "0")
     profit = get_metric("last_over_time(aether_session_profit_usd[6h])").get("global", "0")
     progress = get_metric("last_over_time(aether_session_progress_pct[6h])").get("global", "0")
-    prob = get_metric("last_over_time(aether_inference_prob%7Bsymbol=%22R_10%22%7D[6h])").get("R_10", "0")
-    edge = get_metric("last_over_time(aether_inference_payoff_edge%7Bsymbol=%22R_10%22%7D[6h])").get("R_10", "0")
-    direction = get_metric("last_over_time(aether_trading_direction%7Bsymbol=%22R_10%22%7D[6h])").get("R_10", "0")
+    prob = get_metric('last_over_time(aether_inference_prob{symbol="R_10"}[6h])').get("R_10", "0")
+    edge = get_metric('last_over_time(aether_inference_payoff_edge{symbol="R_10"}[6h])').get("R_10", "0")
+    direction = get_metric('last_over_time(aether_trading_direction{symbol="R_10"}[6h])').get("R_10", "0")
     latency = get_metric("last_over_time(aether_laya_inference_latency_ms[6h])").get("global", "0")
     dir_txt = {"1": "CALL", "-1": "PUT"}.get(direction, "FLAT")
 

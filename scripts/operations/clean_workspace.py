@@ -305,16 +305,17 @@ def clean_python_artifacts(scan_root: Path, safe_remove: RemoveFn, repo_root: Pa
                 safe_remove(Path(root) / filename)
 
 
-def clean_workspace_artifacts(app_root: Path, repo_root: Path, safe_remove: RemoveFn) -> None:
+def clean_workspace_artifacts(app_root: Path, repo_root: Path, safe_remove: RemoveFn, *, light: bool = False) -> None:
     for scan_root in (app_root, repo_root):
         clean_named_caches(scan_root, safe_remove)
         clean_python_artifacts(scan_root, safe_remove, repo_root)
     logs_dir = repo_root / "logs"
     if logs_dir.exists():
         safe_remove(logs_dir)
-    app_data = app_root / "data"
-    if app_data.exists():
-        safe_remove(app_data)
+    if not light:
+        app_data = app_root / "data"
+        if app_data.exists():
+            safe_remove(app_data)
     for pattern in (repo_root.glob("pytest-cache-files-*"), app_root.glob("pytest-cache-files-*")):
         for stray in pattern:
             safe_remove(stray)
@@ -325,7 +326,7 @@ def stage_clean(*, light: bool = False) -> None:
     safe_remove, preserved_mounts = build_safe_remove(REPO_ROOT)
     for mount in preserved_mounts:
         print(f"Bind mount Docker preservado: {mount}")
-    clean_workspace_artifacts(APP_ROOT, REPO_ROOT, safe_remove)
+    clean_workspace_artifacts(APP_ROOT, REPO_ROOT, safe_remove, light=light)
     if light:
         return
     print("\n>>> Executando: Limpeza de dados locais de run/treino")

@@ -77,18 +77,6 @@ if profile_active core; then
   fi
 fi
 
-if profile_active indicator; then
-  require_service aether-market-signal-indicator Indicador || true
-  if service_running aether-market-signal-indicator; then
-    checked=$((checked + 1))
-    if ! curl -sf "http://127.0.0.1:9102/metrics" >/dev/null 2>&1; then
-      smoke_fail "Indicador" "/metrics"
-    else
-      docker_ui_ok "Indicador"
-    fi
-  fi
-fi
-
 if profile_active telemetry; then
   require_service aether-observe-metrics-prometheus Prometheus || true
   if service_running aether-observe-metrics-prometheus; then
@@ -109,6 +97,16 @@ if profile_active telemetry; then
       smoke_fail "Grafana" "/api/health"
     else
       docker_ui_ok "Grafana"
+    fi
+  fi
+
+  require_service aether-observe-traces-tempo Tempo || true
+  if service_running aether-observe-traces-tempo; then
+    checked=$((checked + 1))
+    if ! curl -sf "http://127.0.0.1:3200/ready" >/dev/null 2>&1; then
+      smoke_fail "Tempo" "/ready"
+    else
+      docker_ui_ok "Tempo"
     fi
   fi
 fi

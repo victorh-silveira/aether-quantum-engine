@@ -51,3 +51,21 @@ def test_build_safe_remove_skips_docker_bind_mounts(tmp_path: Path):
 
     assert meta_model.exists()
     assert not cache.exists()
+
+
+def test_stage_clean_light_preserves_app_data(tmp_path: Path, monkeypatch):
+    """Modo --light-clean deve preservar app/data e limpar apenas caches e logs."""
+    app_dir = tmp_path / "app"
+    data_file = app_dir / "data" / "dl" / "cache.parquet"
+    data_file.parent.mkdir(parents=True)
+    data_file.write_bytes(b"data")
+    logs_dir = tmp_path / "logs"
+    logs_dir.mkdir(parents=True)
+    (logs_dir / "run.log").write_text("ok", encoding="utf-8")
+
+    monkeypatch.setattr(clean_workspace, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(clean_workspace, "APP_ROOT", app_dir)
+    clean_workspace.stage_clean(light=True)
+
+    assert data_file.exists()
+    assert not logs_dir.exists()

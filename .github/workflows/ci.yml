@@ -17,6 +17,9 @@ on:
       - "src/**"
       - "tests/**"
       - "scripts/**"
+      - "tools/**"
+      - "requirements*.txt"
+      - "pyproject.toml"
       - "run.py"
   pull_request:
     branches: [main]
@@ -33,6 +36,9 @@ on:
       - "src/**"
       - "tests/**"
       - "scripts/**"
+      - "tools/**"
+      - "requirements*.txt"
+      - "pyproject.toml"
       - "run.py"
   workflow_dispatch:
 

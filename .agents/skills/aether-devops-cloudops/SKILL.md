@@ -1,33 +1,16 @@
 ---
 name: aether-devops-cloudops
-description: Endurecimento DevOps/CloudOps, Docker Compose, TimescaleDB, Redis, MinIO e limites de recursos.
+description: "Operacao Docker Compose (6 containers), hardening, SQL TimescaleDB, Makefile e workflows CI/CD."
 ---
 
-# Endurecimento e Operação DevOps/CloudOps
+# Skill: DevOps & CloudOps Senior
 
-## 1. Contexto e Pré-requisitos
-- Leia `docs/engineering-devops-cloudops-senior.md` e `docs/infra-docker.md`.
-- Certifique-se de ter Docker e Docker Compose instalados no host.
+## Operacao da Stack Docker (`core,telemetry`)
+1. Subir ou reiniciar stack: `make docker-up` / `make docker-restart`.
+2. Acompanhar logs em tempo real: `make docker-logs`.
+3. Validar contratos de compose, hardening e healthchecks: `infra/docker/sh/docker-smoke.sh` e `scripts/operations/qa/docker.py`.
 
-## 2. Procedimento Operacional Passo a Passo
-1. **Auditoria do docker-compose.yml:**
-   - Inspecione se todos os servicos possuem declaracoes de `mem_limit`, limites de CPU e diretivas `security_opt: ["no-new-privileges:true"]`.
-   - Valide se as portas expostas estao atreladas estritamente a `127.0.0.1`.
-2. **Inspeção de Saúde dos Containers:**
-   - Valide os healthchecks declarados em cada servico (Redis, Timescale, MinIO, Grafana).
-3. **Ciclo de Inicialização:**
-   - Execute a rotina de subida com verificacao de saude:
-     ```bash
-     make docker-up
-     make docker-status
-     ```
-
-## 3. Comandos de Verificação
-```bash
-make docker-status
-bash infra/docker/sh/docker-smoke.sh
-```
-
-## 4. Critérios de Aceite
-- Todos os containers em estado `healthy`.
-- Zero portas abertas para interfaces externas.
+## Manutencao de Dados e CI/CD
+- **TimescaleDB:** Migrations em `infra/docker/sql/002..011` aplicadas por `infra/docker/sh/timescale-lifecycle.sh`.
+- **Hardening:** Verificar binds `127.0.0.1`, `no-new-privileges:true`, `cap_drop: [ALL]` e rotacao `10m` em `infra/docker/docker-compose.yml`.
+- **CI/CD & Makefile:** Manter ajuda compacta em `Makefile` (`App`, `CI/CD`, `Docker`) e workflows em `.github/workflows/ci.yml`.

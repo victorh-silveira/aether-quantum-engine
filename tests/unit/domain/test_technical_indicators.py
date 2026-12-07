@@ -124,3 +124,18 @@ def test_compute_indicators_edge_and_short_series():
     ]
     assert _wilder_adx(flat_bars, 10) == (0.0, 0.0, 0.0, 0.0)
     assert compute_indicators(flat_bars).streak == 0
+    decay_bars = [
+        Candle("R_10", 10.0, 11.0, 10.0, 10.5, datetime.fromtimestamp(1_764_000_000, tz=UTC), 1_764_000_000),
+        Candle("R_10", 10.5, 11.5, 10.5, 11.0, datetime.fromtimestamp(1_764_000_300, tz=UTC), 1_764_000_300),
+        Candle("R_10", 11.0, 11.0, 11.0, 11.0, datetime.fromtimestamp(1_764_000_600, tz=UTC), 1_764_000_600),
+    ]
+    assert _wilder_adx(decay_bars, 1) == (0.0, 0.0, 0.0, 0.0)
+
+
+def test_indicator_config_ssot_parity_with_settings_json():
+    """Garante paridade entre defaults de IndicatorConfig e config/settings.json."""
+    from src.domain.indicators.indicator_config import IndicatorConfig, resolve_indicator_config
+    from src.shared.settings_io import load_settings_json
+
+    settings = load_settings_json()
+    assert resolve_indicator_config(settings) == IndicatorConfig()

@@ -113,3 +113,23 @@ def test_pending_losses_partial_wins_duplicates_restore_and_reset():
     assert restored.pending_loss == 0 and restored.recovery_losses == 0
     restored.restore_state({"total_session_profit": -30})
     assert restored.pending_loss == 0
+
+
+def test_kelly_selective_skips_when_base_cap_below_stake_min():
+    """Quando floor_enabled=False e base_cap < stake_min, deve retornar SKIP (stake=0.0)."""
+    sized = size_kelly_recovery(
+        balance=50.0,
+        probability=0.70,
+        payout_rate=0.80,
+        pending_loss=0.0,
+        stake_min=1.0,
+        min_pct=0.0,
+        max_pct=0.05,
+        fraction=0.25,
+        max_base_pct=0.0125,
+        recovery_enabled=False,
+        floor_enabled=False,
+    )
+    assert sized.base_stake == 0.0
+    assert sized.stake == 0.0
+    assert sized.source == "SKIP"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -43,7 +44,7 @@ async def persist_full_state_unlocked(orch: Any) -> None:
         if sig:
             await sync_market_signature(orch, sig)
     if hasattr(orch.persistence, "save"):
-        orch.persistence.save(s)
+        await asyncio.to_thread(orch.persistence.save, s)
     state_mgr = getattr(orch, "state_mgr", None)
     if state_mgr is not None and hasattr(state_mgr, "mirror_balance"):
         state_mgr.mirror_balance(float(orch.state.balance))

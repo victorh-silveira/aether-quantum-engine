@@ -28,3 +28,13 @@ WHERE settlement_source = 'pending'
 
 CREATE INDEX IF NOT EXISTS contract_executions_settlement_source_idx
   ON contract_executions (settlement_source, date_start DESC);
+
+DO $$
+BEGIN
+  IF to_regclass('public.contract_executions') IS NOT NULL THEN
+    ALTER TABLE contract_executions ADD COLUMN IF NOT EXISTS trace_id TEXT;
+    CREATE INDEX IF NOT EXISTS idx_contract_executions_trace_id
+      ON contract_executions (trace_id) WHERE trace_id IS NOT NULL;
+  END IF;
+END
+$$;

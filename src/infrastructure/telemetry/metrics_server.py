@@ -72,8 +72,11 @@ class MetricsServer:
                     self._instrumentor.runtime.record_event_loop_lag(lag_ms)
                     torch_mod = sys.modules.get("torch")
                     if torch_mod is not None and torch_mod.cuda.is_available():
-                        free_b, total_b = torch_mod.cuda.mem_get_info()
-                        self._instrumentor.runtime.record_gpu_vram(int(free_b), int(total_b))
+                        try:
+                            free_b, total_b = torch_mod.cuda.mem_get_info()
+                            self._instrumentor.runtime.record_gpu_vram(int(free_b), int(total_b))
+                        except Exception as exc:
+                            logger.debug("VRAM CUDA indisponivel: %s", exc)
                 body = PrometheusMetricsExporter.format_metrics(self._collector)
                 if self._instrumentor is not None and hasattr(self._instrumentor, "format_prometheus_metrics"):
                     body += self._instrumentor.format_prometheus_metrics()

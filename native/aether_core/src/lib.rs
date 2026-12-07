@@ -48,6 +48,7 @@ impl RustRingBuffer {
         self.sequence
     }
 
+    #[getter]
     pub fn count(&self) -> usize {
         std::cmp::min(self.sequence, self.capacity)
     }

@@ -1,0 +1,11 @@
+---
+description: "Qualidade de engenharia, suite automatizada com 100% de cobertura, pre-commit e Conventional Commits em PT-BR."
+alwaysApply: true
+---
+
+# Testes 100%, Qualidade e Commits Git
+
+- **Cobertura Obrigatoria:** Toda mudanca em `src/` exige testes unitarios correspondentes mantendo **100.00% de cobertura** (`make app-test`).
+- **Lint e Pre-commit:** Validar obrigatoriamente `make app-lint` (Ruff, Interrogate 100%, Vulture, limite de `300` linhas, JSON/YAML, Docker, Shell e Rust) antes de qualquer commit ou entrega.
+- **Commits em PT-BR:** Seguir Conventional Commits em **PT-BR** via `scripts/wsl/commit.sh` (ou `make app-commit`) com corpo nao vazio e linhas de ate `100` caracteres (`commitlint`).
+- **Higiene do Repositorio:** Manter scripts utilitarios sob `scripts/`/`tools/`, sem arquivos temporarios ou codigo morto na arvore versionada.

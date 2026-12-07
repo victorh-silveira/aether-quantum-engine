@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -27,9 +28,8 @@ class JsonStateStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
 
     async def save_snapshot(self, payload: dict[str, Any]) -> None:
-        """Persiste snapshot JSON em arquivo local."""
-        with self._path.open("w", encoding="utf-8") as handle:
-            json.dump(payload, handle, indent=2)
+        """Persiste snapshot JSON em arquivo local sem bloquear o event loop."""
+        await asyncio.to_thread(self.save, payload)
 
     async def save_state_bundle(
         self,
@@ -69,15 +69,9 @@ class JsonStateStore:
             await self.set_string(REDIS_DLAMBERT_LINEAR_LOSSES_KEY, str(max(0, int(consecutive_losses_linear))))
 
     async def load_snapshot(self) -> dict[str, Any] | None:
-        """Carrega snapshot JSON do arquivo local."""
-        if not self._path.exists() or self._path.stat().st_size == 0:
-            return None
-        try:
-            with self._path.open("r", encoding="utf-8") as handle:
-                data = json.load(handle)
-            return data if isinstance(data, dict) else None
-        except (json.JSONDecodeError, OSError):
-            return None
+        """Carrega snapshot JSON do arquivo local sem bloquear o event loop."""
+        data = await asyncio.to_thread(self.load)
+        return data if isinstance(data, dict) else None
 
     async def set_hash(self, key: str, mapping: dict[str, Any]) -> None:
         """Armazena hash em memoria para testes."""

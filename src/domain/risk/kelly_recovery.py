@@ -64,7 +64,8 @@ def size_kelly_recovery(
     elif edge <= 0 or kelly < stake_min:
         base = 0.0
     else:
-        base = min(base_cap, math.floor(kelly * 100 + 1e-9) / 100)
+        cand = min(base_cap, math.floor(kelly * 100 + 1e-9) / 100)
+        base = 0.0 if cand < stake_min else cand
     steps = max(1, math.ceil(pending_loss / (payout_rate * cap))) if recovery_enabled else 1
     portion = pending_loss / steps if recovery_enabled else 0.0
     target = max(base, portion / payout_rate)

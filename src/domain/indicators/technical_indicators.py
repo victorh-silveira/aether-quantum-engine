@@ -61,6 +61,8 @@ def _wilder_adx(bars: list[Candle], period: int) -> tuple[float, float, float, f
         sm_tr = sm_tr - (sm_tr / period) + tr
         sm_pdm = sm_pdm - (sm_pdm / period) + pdm
         sm_mdm = sm_mdm - (sm_mdm / period) + mdm
+        if sm_tr <= 1e-12:
+            return 0.0, 0.0, 0.0, 0.0
         pdi, mdi = 100.0 * sm_pdm / sm_tr, 100.0 * sm_mdm / sm_tr
         dxs.append((100.0 * abs(pdi - mdi) / (pdi + mdi)) if (pdi + mdi) > 1e-12 else 0.0)
     if len(dxs) <= period:

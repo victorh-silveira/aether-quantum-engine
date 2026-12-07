@@ -14,6 +14,7 @@ from uuid import uuid4
 
 import httpx
 from opentelemetry import trace as otel_trace
+from opentelemetry.trace import Status, StatusCode
 
 
 _logger = logging.getLogger("AETH")
@@ -94,6 +95,7 @@ def trace_span(
         except Exception as exc:
             status = {"code": 2, "message": f"{type(exc).__name__}: {exc}"}
             otel_span.record_exception(exc)
+            otel_span.set_status(Status(StatusCode.ERROR, str(exc)))
             raise
         finally:
             end_ns = max(start_ns + 1, time.time_ns())

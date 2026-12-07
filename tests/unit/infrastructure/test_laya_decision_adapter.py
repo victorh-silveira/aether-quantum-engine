@@ -310,3 +310,28 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
     assert list(rev["q1"]["criteria"].keys()) == ["PUT", "CALL"]
     assert "lower (PUT) or higher (CALL)" in rev["q1"]["instructions"]
     assert rev["q2"] == "plain"
+
+
+def test_build_technical_narrative_neutral_macd_mixed_rsi_doji_and_custom_config():
+    """Cobre hist=0 (neutral), rsi mixed, candle doji (FLAT) e rotulos dinamicos via config."""
+    from datetime import UTC, datetime
+
+    from src.domain.models.market_data import Candle
+
+    doji = Candle("R_10", 100.0, 100.5, 99.5, 100.0, datetime.now(UTC), 1_764_000_000)
+    text = build_technical_narrative(
+        "R_10",
+        {
+            "close": 100.0,
+            "macd_hist": 0.0,
+            "macd_hist_delta": 0.0,
+            "rsi_14": 70.0,
+            "stoch_k": 10.0,
+        },
+        [doji],
+        config={"laya": {"indicators": {"ema_fast": 8, "adx_fast": 12, "rsi_fast": 6}}},
+    )
+    assert "(neutral, dHist=+0.00)" in text
+    assert "(mixed)" in text
+    assert "FLAT(+0.00)" in text
+    assert "EMA8=" in text and "ADX12=" in text and "RSI6=" in text

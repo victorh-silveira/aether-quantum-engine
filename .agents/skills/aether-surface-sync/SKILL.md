@@ -1,35 +1,14 @@
 ---
 name: aether-surface-sync
-description: Protocolo obrigatorio de sincronizacao de superficie (docs, rules, skills, AGENTS.md).
+description: "Protocolo obrigatorio de sincronizacao de todos os .md e .mdc apos qualquer alteracao."
 ---
 
-# Sincronização de Superfície de IA e Engenharia
+# Skill: Surface Sync (.md e .mdc)
 
-## 1. Contexto e Pré-requisitos
-- Leia `docs/engineering-surface-sync.md`, `AGENTS.md` e `.agents/rules/aether-surface-sync.mdc`.
+Sempre que qualquer linha de codigo ou arquivo do repositorio for alterado, executar o ciclo completo seguindo `.agents/rules/aether-surface-sync.mdc`:
 
-## 2. Procedimento Operacional Passo a Passo
-1. **Mapeamento do Impacto:**
-   - Identifique todos os documentos em `docs/`, regras em `.agents/rules/` e skills em `.agents/skills/` que foram afetados pela alteracao de codigo.
-2. **Atualização Coordenada:**
-   - Atualize os textos tecnicos eliminando divergencias conceituais.
-   - Sincronize a matriz `docs/agent-coverage.md`.
-3. **Validação Automatizada:**
-   - Execute o teste de rastreabilidade de superficie:
-     ```bash
-     /mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe -m pytest tests/unit/repo/test_agent_coverage_matrix.py -v
-     ```
-4. **Fechamento via Commit Padronizado:**
-   - Execute o commit oficial em PT-BR:
-     ```bash
-     make app-commit ARGS='docs repo "sincroniza superficie de agentes" "Alinha documentacao, regras e habilidades ao contrato vigente."'
-     ```
-
-## 3. Comandos de Verificação
-```bash
-/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe -m pytest tests/unit/repo/test_agent_coverage_matrix.py -v
-make app-lint
-```
-
-## 4. Critérios de Aceite
-- 100% das regras e skills sincronizadas com a documentacao e validadas pelo teste automatizado.
+1. Mapear e atualizar todos os `.md` e `.mdc` afetados (`AGENTS.md`, `README.md`, `docs/*.md`, `.agents/rules/*.mdc`, `.agents/skills/*/SKILL.md`, `.agents/agents/*.md`, `docs/agent-coverage.md`).
+2. Validar higienizacao: verificar codigo morto (`vulture`), imports/variaveis nao usadas (`ruff`) e logica morta ou obsoleta.
+3. Rodar busca (`grep`) por valores antigos (parametros, caminhos, periodos, comandos Make) em todos os `.md` e `.mdc`.
+4. Validar com `pytest tests/unit/repo/test_agent_coverage_matrix.py -v` e `make app-lint && make app-test` (`100%` cobertura).
+5. Prosseguir com commit (`scripts/wsl/commit.sh` com `pre-commit`), `git pull --rebase` e `make app-run` quando aplicavel.

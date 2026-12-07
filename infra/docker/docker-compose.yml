@@ -109,6 +109,14 @@ services:
     cpus: 1.0
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     ulimits:
       nofile:
         soft: 65535

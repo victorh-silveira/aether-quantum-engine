@@ -1,5 +1,6 @@
 """Fluxo PAT: health, accounts, OTP e verificacao WebSocket."""
 
+import asyncio
 import json
 import logging
 import time
@@ -133,7 +134,7 @@ class DerivPatSession:
         """Executa health, accounts, OTP e opcionalmente persiste binding."""
         self._steps.clear()
         try:
-            self.health_check()
+            await asyncio.to_thread(self.health_check)
         except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
             code = int(getattr(exc, "code", 0) or 0)
             self.logger.warning(
@@ -142,7 +143,7 @@ class DerivPatSession:
                 exc,
             )
         try:
-            app_id = self.resolve_app_id()
+            app_id = await asyncio.to_thread(self.resolve_app_id)
         except DerivPatBindingError as exc:
             raise DerivRestError(str(exc)) from exc
         client = self._client(app_id)
@@ -168,7 +169,7 @@ class DerivPatSession:
             "OTP emitido",
         )
         if persist_binding:
-            save_binding(REPO_ROOT, self.pat, app_id)
+            await asyncio.to_thread(save_binding, REPO_ROOT, self.pat, app_id)
         return PatBootstrapResult(
             pat=self.pat,
             app_id=app_id,

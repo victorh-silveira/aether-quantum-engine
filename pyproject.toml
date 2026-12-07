@@ -90,8 +90,6 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "scripts/**/*.py" = ["T201", "E402", "S603", "S607", "S101", "I001"]
 "run.py" = ["T201", "S101"]
-"src/indicator/__main__.py" = ["T201", "S101"]
-"src/application/services/orchestrator/train_cli.py" = ["T201", "S101"]
 "src/infrastructure/api/deriv_http.py" = ["S310"]
 "src/infrastructure/api/deriv_rest_client.py" = ["S310"]
 "src/infrastructure/api/deriv_pat_binding.py" = ["S310"]
@@ -129,7 +127,7 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
     "torch_cuda: testes que exigem resolucao real de dispositivo CUDA",
     "real_settlement_watch: testes que executam _run_settlement_watch real",
-    "docker: testes de integracao que exigem stack Docker local (Redis/Timescale/MinIO/Meta/Loss se up)",
+    "docker: testes de integracao que exigem stack Docker local (Redis/Timescale/MinIO/Telemetry se up)",
 ]
 
 [tool.interrogate]

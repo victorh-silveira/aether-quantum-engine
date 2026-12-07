@@ -185,7 +185,7 @@ class BusinessMetricsInstrumentor:
 
     def record_trade(
         self,
-        symbol: str = "1HZ75V",
+        symbol: str = "R_10",
         direction: str = "CALL",
         *,
         is_win: bool | None = None,

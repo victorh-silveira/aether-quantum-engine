@@ -10,7 +10,7 @@ compose_args() {
 }
 
 compose_profiles_csv() {
-  echo "${COMPOSE_PROFILES:-${DOCKER_PROFILES:-core,telemetry,indicator}}" | tr -d ' '
+  echo "${COMPOSE_PROFILES:-${DOCKER_PROFILES:-core,telemetry}}" | tr -d ' '
 }
 
 profile_active() {

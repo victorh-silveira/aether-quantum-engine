@@ -21,7 +21,7 @@ _EXTRA_DF = frozenset(
         "pandas",
     }
 )
-_SCAN_ROOTS = ("src", "infra/docker")
+_SCAN_ROOTS = ("src", "infra/docker", "run.py", "scripts")
 _HOST_PIN_MARKERS = (
     "websockets==17.4",
     "httpx==0.28.1",
@@ -82,9 +82,13 @@ def test_first_party_has_no_pandas_import():
     root = repo_path()
     for rel in _SCAN_ROOTS:
         base = root / rel
-        if not base.is_dir():
+        if base.is_file():
+            targets = [base]
+        elif base.is_dir():
+            targets = list(base.rglob("*.py"))
+        else:
             continue
-        for path in base.rglob("*.py"):
+        for path in targets:
             text = path.read_text(encoding="utf-8")
             for line in text.splitlines():
                 if _PANDAS_IMPORT.match(line):

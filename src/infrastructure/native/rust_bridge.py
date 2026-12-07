@@ -115,8 +115,10 @@ def calculate_fast_realized_volatility(prices: list[float] | np.ndarray) -> floa
             logger.debug("Falha na computacao Rust da volatilidade realizada: %s", exc)
 
     arr = np.asarray(prices, dtype=np.float64)
-    valid = arr[arr > 0]
-    if len(valid) < 2:
+    if len(arr) < 2:
         return 0.0
-    rets = np.diff(np.log(valid))
+    valid_pairs = (arr[:-1] > 0) & (arr[1:] > 0)
+    if not np.any(valid_pairs):
+        return 0.0
+    rets = np.log(arr[1:][valid_pairs] / arr[:-1][valid_pairs])
     return float(np.sqrt(np.sum(rets**2)))

@@ -166,3 +166,44 @@ async def test_metrics_server_records_event_loop_lag_and_gpu_vram(monkeypatch):
     assert "application/openmetrics-text; version=1.0.0; charset=utf-8" in ex_text
     assert '# {trace_id="0123456789abcdef0123456789abcdef"} 1' in ex_text
     assert "# EOF" in ex_text
+
+
+@pytest.mark.asyncio
+async def test_metrics_server_handles_cuda_mem_get_info_error(monkeypatch):
+    """Falha em torch.cuda.mem_get_info nao pode derrubar o endpoint /metrics."""
+    import sys
+    from types import SimpleNamespace
+
+    def _raise_cuda():
+        raise RuntimeError("CUDA driver error")
+
+    fake_torch = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True, mem_get_info=_raise_cuda))
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    collector = QuantMetricsCollector()
+    inst = BusinessMetricsInstrumentor()
+    server = MetricsServer(collector, instrumentor=inst, host="127.0.0.1", port=9193)
+
+    class _Reader:
+        async def readline(self):
+            return b"GET /metrics HTTP/1.1\r\n"
+
+    class _Writer:
+        def __init__(self) -> None:
+            self.payload = b""
+
+        def write(self, data: bytes) -> None:
+            self.payload += data
+
+        async def drain(self) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+        async def wait_closed(self) -> None:
+            return None
+
+    writer = _Writer()
+    await server._handle_client(_Reader(), writer)
+    assert "HTTP/1.1 200 OK" in writer.payload.decode("utf-8")

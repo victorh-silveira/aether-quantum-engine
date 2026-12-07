@@ -30,7 +30,6 @@ endef
 RESOLVE_PY := $(shell bash linters/git-hooks/bin/resolve_conda_python.sh 2>/dev/null || echo python)
 PYTHON := $(RESOLVE_PY)
 INDICATOR_PYTHON ?= $(PYTHON)
-INDICATOR_TRAIN_MEMORY_MB ?= 3072
 QA_PYTHON ?= $(INDICATOR_PYTHON)
 LAYA_SETTINGS ?= config/settings.json
 

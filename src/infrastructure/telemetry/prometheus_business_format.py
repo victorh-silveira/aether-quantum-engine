@@ -45,7 +45,6 @@ def format_business_prometheus_metrics(inst: Any) -> str:
             f"aether_session_active_trades {inst._active_contracts_count}",
             f"aether_session_uptime_seconds {round(inst.session_uptime_seconds(), 1)}",
             f"aether_session_start_time_seconds {int(inst._session_start_time)}",
-            f"aether_session_stop_win_reached {1 if inst._session_stop_win_time is not None else 0}",
         ]
     for sym, d in inst._radar.items():
         lines.extend(

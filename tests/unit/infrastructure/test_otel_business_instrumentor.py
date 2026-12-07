@@ -291,7 +291,7 @@ def test_business_metrics_instrumentor_flat_and_trade_variants():
     instrumentor.record_trade(won=False, profit=-10.0, stake=10.0)
     payload = instrumentor.format_prometheus_metrics()
     assert 'aether_trading_direction{symbol="1HZ75V"} 0.0' in payload
-    assert 'aether_trading_contracts_total{symbol="1HZ75V",direction="CALL",outcome="LOSS"} 1' in payload
+    assert 'aether_trading_contracts_total{symbol="R_10",direction="CALL",outcome="LOSS"} 1' in payload
 
 
 def test_business_metrics_session_uptime_and_stop_win():

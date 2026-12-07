@@ -33,6 +33,7 @@ def test_rust_bridge_calculate_realized_volatility():
 
     assert calculate_fast_realized_volatility([100.0]) == 0.0
     assert calculate_fast_realized_volatility([]) == 0.0
+    assert calculate_fast_realized_volatility([100.0, 0.0, 105.0]) == 0.0
 
 
 def test_rust_bridge_mock_native_available(monkeypatch):
