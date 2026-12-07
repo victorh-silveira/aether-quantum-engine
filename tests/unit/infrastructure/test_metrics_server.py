@@ -111,3 +111,45 @@ async def test_metrics_server_start_bind_oserror():
 
     await server2.stop()
     await server1.stop()
+
+
+@pytest.mark.asyncio
+async def test_metrics_server_records_event_loop_lag_and_gpu_vram(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from src.infrastructure.telemetry.otel_business_instrumentor import BusinessMetricsInstrumentor
+
+    fake_torch = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True, mem_get_info=lambda: (2048, 4096)))
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    collector = QuantMetricsCollector()
+    inst = BusinessMetricsInstrumentor()
+    server = MetricsServer(collector, instrumentor=inst, host="127.0.0.1", port=9194)
+
+    class _Reader:
+        async def readline(self):
+            return b"GET /metrics HTTP/1.1\r\n"
+
+    class _Writer:
+        def __init__(self) -> None:
+            self.payload = b""
+
+        def write(self, data: bytes) -> None:
+            self.payload += data
+
+        async def drain(self) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+        async def wait_closed(self) -> None:
+            return None
+
+    writer = _Writer()
+    await server._handle_client(_Reader(), writer)
+    text = writer.payload.decode("utf-8")
+    assert "aether_sre_event_loop_lag_ms" in text
+    assert "aether_gpu_vram_free_bytes 2048" in text
+    assert "aether_gpu_vram_total_bytes 4096" in text
