@@ -1,3 +1,18 @@
+## [6.7.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.6.0...v6.7.0) (2026-12-07)
+
+### Funcionalidades
+
+* **tools:** medir sinais do Laya em sombra com cotacoes demo ([452aa0d](https://github.com/victorh-silveira/aether-quantum-engine/commit/452aa0d4c946f2275b61a4a8ad1e4e7884ccefe8))
+
+### Correcoes de Bug
+
+* **engine:** preservar a rubrica do Laya e validar o desempenho em replay ([536dbaa](https://github.com/victorh-silveira/aether-quantum-engine/commit/536dbaa7e1d7c7b4e6b7ab909c847b9fc0b88568))
+* **tools:** alinhar o contrato em sombra ao recebimento da cotacao ([3ac2729](https://github.com/victorh-silveira/aether-quantum-engine/commit/3ac27290d24497a528430c38d43e974578defc42))
+
+### Documentacao
+
+* **engine:** registrar resultados da comparacao pareada das rubricas ([06443d9](https://github.com/victorh-silveira/aether-quantum-engine/commit/06443d96bb4d76d944d414257ed4dec09b8acc12))
+
 ## [6.6.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.5.2...v6.6.0) (2026-12-07)
 
 ### Funcionalidades
