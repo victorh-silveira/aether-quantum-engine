@@ -1,3 +1,13 @@
+## [6.5.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.4.0...v6.5.0) (2026-12-07)
+
+### Funcionalidades
+
+* **engine:** recalibrar indicadores M5, simetria laya e skip_policy ([e6c8488](https://github.com/victorh-silveira/aether-quantum-engine/commit/e6c8488d16132c983eb1af1ea167471dfdbb1583))
+
+### Documentacao
+
+* **repo:** sincronizar regras e docs para indicadores M5 e skip_policy ([d6ab216](https://github.com/victorh-silveira/aether-quantum-engine/commit/d6ab21678f7c5798759fafcdabaf0f6e979a8b02))
+
 ## [6.4.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.3...v6.4.0) (2026-12-07)
 
 ### Funcionalidades
