@@ -1,3 +1,9 @@
+## [6.3.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.3.0...v6.3.1) (2026-12-07)
+
+### Correcoes de Bug
+
+* **infra:** ajustar tipografia de gauge e cards stat nos dashboards grafana ([1d0281d](https://github.com/victorh-silveira/aether-quantum-engine/commit/1d0281d93593dbfa5f2eef965db75f83401f1f16))
+
 ## [6.3.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.2.0...v6.3.0) (2026-12-07)
 
 ### Funcionalidades
