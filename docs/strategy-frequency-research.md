@@ -1,5 +1,7 @@
 # Pesquisa de frequência M15 com validação DEMO
 
+> **[Registro Historico Pre-v6.0.0]** Documento preservado como referencia estatistica da fase M15 nos 12 ativos OTC. Em producao (`v6.x`), o motor opera exclusivamente com **Laya System 1 (`convaiinnovations/laya`)** no **`R_10` M5**.
+
 A pesquisa compara oportunidades nos 12 ativos OTC sem alterar a configuração operacional de `persistent_trend_v3`. Seu objetivo é maximizar a média diária de ordens selecionadas com evidência de EV positivo, aceitando menor vantagem por operação. Resultados por OHLC são proxies: não constituem contratos liquidados pela Deriv nem qualificam operação REAL.
 
 ## Reprodução

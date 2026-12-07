@@ -8,7 +8,7 @@ aether-quantum-engine/
 ├── .github/                    # Workflows CI/CD e composite actions
 ├── config/                     # SSOT de configuracao (settings.json, python.json)
 ├── docs/                       # Documentacao tecnica, playbooks e CHANGELOG.md
-├── infra/docker/               # Compose unificado (Redis, TimescaleDB, MinIO, Prometheus, Grafana, Tempo)
+├── infra/                      # README.md + docker/ (Redis, TimescaleDB, MinIO, Prometheus, Grafana, Tempo, SQL 002..011)
 ├── linters/                    # Commitlint, semantic-release (releaserc.json) e git-hooks
 ├── native/aether_core/         # Extensao nativa Rust (PyO3 / maturin)
 ├── scripts/
@@ -19,7 +19,7 @@ aether-quantum-engine/
 ├── src/
 │   ├── domain/                 # Nucleo puro DDD (indicators/, models/, risk/, services/, symbols/)
 │   ├── application/            # Portas outbound e orquestracao do ciclo M5 (services/orchestrator/)
-│   ├── infrastructure/         # Deriv API/WSS, inferencia base Laya, Rust bridge, Redis, Timescale, OTel
+│   ├── infrastructure/         # Deriv API/WSS, inferencia base Laya, Rust bridge, Redis, Timescale, OTel (otel_auto)
 │   ├── presentation/           # Loggers estruturados em terminal e arquivo (sem emojis)
 │   └── shared/                 # Utilidades compartilhadas (asyncio_runner, paths, settings_io)
 ├── tests/                      # Suites unitarias, integracao e gates DDD (100.00% cobertura em src/)

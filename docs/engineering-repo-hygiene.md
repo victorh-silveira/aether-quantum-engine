@@ -42,12 +42,12 @@ Proibido `print()` / `rich.print` no hot path de ticks (I/O sync no loop).
 - Flag nova exige **TTL** no registro `src/domain/config_flag_ttl.py` (`TEMPORARY_FLAGS`) ou remocao no mesmo sprint.
 - Branch `else` legado apos migracao V2 nao pode ficar meses.
 - Sentinela: `test_temporary_feature_flags_not_expired` falha se flag existir apos data de expiry.
-- Catalogo ativo = TCN + meta + gates; knobs SSOT permanentes em `settings.json` ficam **fora** do registro.
+- Catalogo ativo = **Laya System 1 (`convaiinnovations/laya`)** no `R_10` M5; knobs SSOT permanentes em `settings.json` ficam **fora** do registro.
 
 ### Estrategias / indicadores orfaos
 
 - Dominio so com consumidores em `application/`.
-- Catalogo ativo de producao e o pipeline TCN + meta + gates (nao ha pasta `domain/strategies` paralela viva).
+- Catalogo ativo de producao e o motor **Laya System 1** (`R_10` M5), sem pasta `domain/strategies` paralela viva.
 - Pesquisa exploratoria fora de `app/src` (ex. `research/`, barrada do motor).
 
 ### Dumps e ad-hoc
@@ -78,7 +78,7 @@ TTL SSOT efemero: `REDIS_EPHEMERAL_SIG_TTL_SECONDS` = **900** (3 ciclos M5) em `
 - Registro: `src/domain/config_flag_ttl.py` → `TEMPORARY_FLAGS: list[tuple[str, date]]`.
 - Sentinela: `test_temporary_feature_flags_not_expired` falha se `date.today() > expiry`.
 - Knobs permanentes em `config/settings.json` **nao** entram no registro.
-- Catalogo ativo de producao: **TCN + meta + gates** (sem pasta `domain/strategies`); pesquisa em `research/` (gitignore).
+- Catalogo ativo de producao: **Laya System 1** (`R_10` M5); pesquisa em `research/` (gitignore).
 
 ### Timescale
 
@@ -87,7 +87,7 @@ TTL SSOT efemero: `REDIS_EPHEMERAL_SIG_TTL_SECONDS` = **900** (3 ciclos M5) em `
 
 ### MinIO
 
-- Bucket SSOT `dl-models`; ILM prefixo `optuna/` ~7d (`minio-init`).
+- Bucket SSOT `dl-models` para armazenamento local de artefatos S3.
 - Registry promovido separado de trials descartaveis.
 
 ## 4. Host / WSL2

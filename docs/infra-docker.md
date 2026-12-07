@@ -1,6 +1,6 @@
 # Infraestrutura Docker
 
-Stack local **hibrida**: motor no host (Conda/WSL, Python 3.13, CUDA local) com inferencia TCN no processo do motor; persistencia, indicador e observabilidade em containers. Doutrina CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md). Arquitetura: [`engineering-architecture-senior.md`](engineering-architecture-senior.md). SSOT operacional deste doc; atalho em [`infra/docker/README.md`](../infra/docker/README.md).
+Stack local **hibrida**: motor no host (Conda/WSL, Python 3.13, CUDA local) com inferencia **Laya System 1 (`convaiinnovations/laya`)** no processo do motor; persistencia e observabilidade em 6 containers. Doutrina CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md). Arquitetura: [`engineering-architecture-senior.md`](engineering-architecture-senior.md). SSOT operacional deste doc; atalho em [`infra/docker/README.md`](../infra/docker/README.md).
 
 ## Servicos
 
@@ -8,10 +8,9 @@ Stack local **hibrida**: motor no host (Conda/WSL, Python 3.13, CUDA local) com 
 |---------|-------------------|---------|---------------|-----|
 | Redis (`aether-core-cache-redis`) | `127.0.0.1:6379` | `core` | 256m | Estado, risco, `settlement:queue:priority` (AOF everysec, `maxmemory`/`noeviction`) |
 | TimescaleDB (`aether-core-data-timescaledb`) | `127.0.0.1:5432` | `core` | 1g | Ticks + OHLC macro **86400 s** (D1) / micro **300 s** (M5); chunk 1d; CRAG `candle_m5` para analytics |
-| MinIO (`aether-core-storage-minio`) | `127.0.0.1:9000` / `9001` | `core` | 512m | Checkpoints / TorchScript; imagem local `aether-core-storage-minio`; bucket `dl-models` |
-| Indicador (`aether-market-signal-indicator`) | `127.0.0.1:9102` | `indicator` | 512m | Subsistema isolado de analise M5/M15/H1 e confluencia institucional |
-| Prometheus (`aether-observe-metrics-prometheus`) | `127.0.0.1:9090` | `telemetry` | 256m | Coleta de metricas do host e dos containers |
-| Grafana (`aether-observe-dashboards-grafana`) | `127.0.0.1:3000` | `telemetry` | 256m | Dashboards operacionais Aether e Sinteticos |
+| MinIO (`aether-core-storage-minio`) | `127.0.0.1:9000` / `9001` | `core` | 512m | Object storage S3 local; bucket `dl-models` |
+| Prometheus (`aether-observe-metrics-prometheus`) | `127.0.0.1:9090` | `telemetry` | 512m | Coleta de metricas (`/metrics`) e Exemplars (`/metrics/exemplars`) |
+| Grafana (`aether-observe-dashboards-grafana`) | `127.0.0.1:3000` | `telemetry` | 256m | Dashboards Laya (`R_10` M5), TimescaleDB e SRE/Tempo |
 | Tempo (`aether-observe-traces-tempo`) | `127.0.0.1:3200` / `4318` | `telemetry` | 256m | Traces e ingestão OTLP HTTP. Imagem local `aether-observe-traces-tempo:2.7.2` |
 
 Hardening: `restart: unless-stopped`, log rotate 10m×3, binds em **127.0.0.1**, `mem_swappiness: 0`, `no-new-privileges`, `depends_on: service_healthy` onde aplicavel.
@@ -23,9 +22,9 @@ Logs de um servico: `make docker-logs DOCKER_SERVICE=<alias>`. Aliases Make → 
 | `redis`, `aether-core-cache-redis` | `aether-core-cache-redis` |
 | `ts`, `timescale`, `timescaledb`, `aether-core-data-timescaledb` | `aether-core-data-timescaledb` |
 | `minio`, `aether-core-storage-minio` | `aether-core-storage-minio` |
-| `indicator`, `aether-market-signal-indicator` | `aether-market-signal-indicator` |
 | `prom`, `prometheus`, `aether-observe-metrics-prometheus` | `aether-observe-metrics-prometheus` |
 | `grafana`, `aether-observe-dashboards-grafana` | `aether-observe-dashboards-grafana` |
+| `tempo`, `aether-observe-traces-tempo` | `aether-observe-traces-tempo` |
 
 ## Profiles e Make
 

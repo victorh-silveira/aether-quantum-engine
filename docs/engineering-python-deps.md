@@ -26,14 +26,11 @@ Rule: `aether-python-deps.mdc`. Skill: `aether-python-deps` (+ `aether-polars-ar
 | asyncpg | >=0.30 | Timescale |
 | minio | >=7.2 | artefatos S3 |
 | torch | 2.15.0 / 2.15.0+cu132 | Laya CUDA host / CI |
-| lightgbm | 4.7.0 | meta/loss tabular |
-| optuna | 5.0.0 | HPO offline |
-| scikit-learn | 1.9.1 | metricas |
-| joblib | 1.6.0 | serializacao meta/loss |
+| laya | 0.5.5 | Motor continuo System 1 (`convaiinnovations/laya`) |
+| opentelemetry-api / sdk / exporter-otlp | 1.46.1 | Traces distribuídos OTLP HTTP -> Tempo |
+| opentelemetry-instrumentation-* | 0.67b1 | Auto-instrumentação httpx, asyncpg, redis e logging |
 
-Sidecars ML: FastAPI + uvicorn[standard] (uvloop/httptools) em `python:3.13-slim`.
-
-Dev: ruff 0.17.4, pre-commit 4.7.0, interrogate 1.7.0, vulture 2.16, bandit 1.9.4, pip-audit 2.10.1, pytest 9.2.0 + asyncio/mock/timeout/xdist/cov, hypothesis 6.170.15 (Kelly / p_eff).
+Dev: ruff 0.17.6, pre-commit 4.7.0, interrogate 1.7.0, vulture 2.16, bandit 1.9.4, pip-audit 2.10.1, pytest 9.2.0 + asyncio/mock/timeout/xdist/cov, hypothesis 6.170.17.
 
 ---
 
@@ -103,23 +100,13 @@ Dev: ruff 0.17.4, pre-commit 4.7.0, interrogate 1.7.0, vulture 2.16, bandit 1.9.
 
 ### torch 2.6.0
 
-- Inferencia: `torch.inference_mode()`; hot path `to_thread(eager_local_predict)`.
-- Warm-up CUDA no bootstrap (WSL frio).
+- Inferencia: `torch.inference_mode()`; hot path `to_thread(_predict_sync)` via `laya==0.5.5`.
+- Warm-up CUDA no startup (`LayaDecisionAdapter.warmup()`).
 - `torch.compile` = opt-in offline; nao obrigar no DEMO live.
 
-### lightgbm 4.7.0
+### opentelemetry 1.46.1
 
-- Sidecar: `n_jobs=2` + `OMP_NUM_THREADS=2` (Compose/Dockerfile).
-- Host train: `n_jobs=1` tipico (nao disputar VRAM/CPU com inferencia).
-
-### optuna 5.0.0
-
-- HPO offline; storage paralelo: evitar SQLite no FS WSL (locks); preferir RDB/Redis.
-
-### scikit-learn / joblib
-
-- Fit de scalers so no train (anti lookahead).
-- `joblib` pin direto; modelos do MinIO com hash antes de unpickle (pickle arbitrario).
+- Auto-instrumentacao configurada em `otel_auto.py` (`HTTPX`, `AsyncPG`, `Redis`, `Logging`) com exportacao OTLP HTTP para o Grafana Tempo.
 
 ---
 
@@ -153,16 +140,16 @@ Nao pinar `coverage` se `pytest-cov` ja esta no requirements-dev.
 | Network | websockets, httpx | reuse; `max_size`/ping; sem client por request |
 | Vetores | numpy, polars | zero-copy/views; Lazy; offload do loop |
 | Estado | redis, asyncpg, minio | pipelines; COPY/batch; MinIO em thread |
-| ML | torch, lightgbm, joblib | inference_mode; threads limitadas; hash artefato |
-| QA | ruff, pytest-*, hypothesis | loop scope; xdist isolado; cov no CI; Hypothesis so dominio |
+| ML / Inferencia | torch, laya | inference_mode; warmup no startup; offload em thread |
+| Observabilidade | opentelemetry-* | BatchSpanProcessor OTLP HTTP; unificacao de trace_id |
+| QA | ruff, pytest-*, hypothesis | loop scope; xdist isolado; cov 100% no CI; Hypothesis so dominio |
 
 ## Anti-padroes
 
 - `AsyncClient()` no hot path; omitir `max_size`/`ping_*` no WSS
 - Polars eager em cadeia + query pesada no thread do loop
-- MinIO sync na corrotina; LightGBM `n_jobs=-1` no sidecar
+- MinIO sync na corrotina; inferencia CUDA bloqueando o event loop asyncio
 - pandas / `to_pandas`; Streams no settlement
-- SQLite Optuna paralelo no WSL; joblib sem validar origem
 
 ## Onde editar
 

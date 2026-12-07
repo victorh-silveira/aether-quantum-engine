@@ -2,7 +2,7 @@
 
 Contrato reutilizavel derivado deste repositorio de referencia (**Aether Quantum Engine**). Use este arquivo para orientar um agente a gerar ou adaptar qualquer projeto (Python ou outra linguagem) com o mesmo padrao de engenharia: DDD, hexagonal, TDD, qualidade, DX e documentacao.
 
-Dominios de negocio de outros PoCs sao apenas exemplos historicos de aplicacao do padrao — **nao** regra obrigatoria do novo projeto. O negocio deste repo (Deriv / OTC_SSMI / Setup Institucional M15) tambem nao deve ser copiado cegamente.
+Dominios de negocio de outros PoCs sao apenas exemplos historicos de aplicacao do padrao — **nao** regra obrigatoria do novo projeto. O negocio deste repo (Deriv / R_10 M5 / Laya System 1) tambem nao deve ser copiado cegamente.
 
 ## 1. Papel e objetivo
 
@@ -34,7 +34,7 @@ Regras:
 - Formatacao de payload / regras de saida ficam no dominio ou application — nao na CLI/controller.
 - Domain e use case nao emitem logs. Logging semantico fica na presentation e/ou adapters.
 - Composition root (wiring Settings → adapters → use case) fica na presentation.
-- Neste repo de referencia: motor **Python 3.13.12 + asyncio no host**; sidecars Docker; DataFrame **Polars-only**; inferencia critica CUDA no host; event loop sem bloqueio de CUDA/Polars pesado (offload). Doutrina: `docs/engineering-architecture-senior.md` + `docs/engineering-python-313-runtime.md`.
+- Neste repo de referencia: motor **Python 3.13.18 + asyncio no host**; sidecars Docker; DataFrame **Polars-only**; inferencia critica CUDA no host (`convaiinnovations/laya`); event loop sem bloqueio de CUDA/Polars pesado (offload). Doutrina: `docs/engineering-architecture-senior.md` + `docs/engineering-python-313-runtime.md`.
 
 ### Qualidade e estilo
 
@@ -199,7 +199,7 @@ Em projeto novo: ou adote a mesma matriz, ou documente equivalente minimo em `AG
 - Commits fora de Conventional Commits.
 - Docs / rules / skills desatualizadas apos mudanca de arquitetura.
 - Commitar `.env`, tokens ou artefactos `_tmp*`.
-- Copiar dominio Deriv/TCN/OTRS/Docker sem necessidade do novo dominio.
+- Copiar dominio Deriv/Laya/Docker sem necessidade do novo dominio.
 
 ## 10. PROMPT PARA COLAR
 

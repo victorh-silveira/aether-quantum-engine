@@ -70,19 +70,15 @@ Sidecars (Redis, TimescaleDB, MinIO, meta `:8005`, loss `:8006`) ficam em Docker
 - Alinhar driver NVIDIA do Windows host com libs CUDA do Conda/WSL (`libcuda.so`) sem conflito de bibliotecas dinâmicas.
 - Segredos Deriv/MinIO só via env / secret store local — nunca em manifests Conda, commits ou docs.
 
-## 5. Machine Learning
+## 5. Inferencia Laya System 1 (CUDA Host)
 
 | Papel | Onde | Contrato |
 |-------|------|----------|
-| Latência crítica TCN/LSTM/GRU | Host PyTorch CUDA | Batch 1, eager/`to_thread`, checkpoint local `data/dl/` |
-| Meta LightGBM 23D | Sidecar FastAPI `:8005` | schema_hash; clamp; nao decide lado; HTTP opcional |
-| Loss-classifier | Sidecar FastAPI `:8006` | schema_hash 24D; FLIP apos auto_learn; sem HARD SKIP |
-| Optuna / tuning | Offline / background | Não disputar VRAM com inferência live |
+| Decisao binaria Laya (`convaiinnovations/laya`) | Host PyTorch CUDA (`vegaml=False`) | Batch 1, `torch.inference_mode()` via `asyncio.to_thread`, sem fine-tuning local |
+| Filtros operacionais (`skip_policy`) | `src/domain/services/laya_skip_policy.py` | Knobs SSOT em `config/settings.json`; sem alterar probabilidades do modelo |
+| Warmup CUDA | `LayaDecisionAdapter.warmup()` | Pre-aquece kernels no boot antes do primeiro fechamento M5 |
 
-- Cliente `httpx.AsyncClient` com pool keep-alive, timeout agressivo e fallback no motor se sidecar atrasar.
-- Preferir payloads compactos (arrays) quando o contrato HTTP permitir; não inflar JSON no hot path.
-- Artefatos versionados no MinIO (`.pt`, dumps LightGBM/joblib, scalers). Validar integridade (hash) antes de carregar em memória quando o pipeline de hydrate/deploy o exigir.
-- Sidecars: Dockerfiles enxutos; `OMP_NUM_THREADS` dimensionado; `cgroups` (CPU/mem) para não saturar o host do motor.
+- Nao rodar sidecars HTTP de inferencia no caminho critico; toda decisao `CALL`/`PUT` ocorre no host com buffer M5 fechado (`>= 51` barras) e validacao anti-truncamento (`LAYA_CONTEXT`).
 
 ## 6. Dados: Polars SSOT + NumPy
 
@@ -111,8 +107,8 @@ Ver [`infra-docker.md`](infra-docker.md) e SSOT CloudOps [`engineering-devops-cl
 |---------|-------------------|
 | Redis 7.4 | Settlement SSOT **ZSET** `settlement:queue:priority`; AOF `everysec`; `maxmemory` + `noeviction`; `io-threads` |
 | TimescaleDB / PG 16 | Hypertables chunk **1 day**, compressão, retenção; CRAG `candle_m5` analytics; `asyncpg` em lote |
-| MinIO | Bucket `dl-models`; `minio-init` + ILM `optuna/` ~7d |
-| Meta / Loss | Multi-stage `/opt/venv`, `ml_common`, OMP*=2, binds `127.0.0.1:8005/8006` |
+| MinIO | Bucket `dl-models` para armazenamento S3 local de artefatos |
+| Prometheus + Grafana + Tempo | Scrape `:9100/metrics` + `/metrics/exemplars`, OTLP HTTP `:4318`, correlacao 3-vias |
 
 Compose: `mem_limit`/`cpus` + `mem_swappiness: 0`; healthchecks; `depends_on: service_healthy`; Make wait-healthy. Host: `vm.overcommit_memory=1`.
 
