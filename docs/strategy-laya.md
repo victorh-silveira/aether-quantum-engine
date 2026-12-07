@@ -33,7 +33,7 @@ A inferencia executa duas passadas simetricas completas (`CALL/PUT` e `PUT/CALL`
 Implementado em `src/domain/risk/kelly_recovery.py` e `src/infrastructure/handlers/trade_handler_proposal_quote.py`:
 
 - Kelly bruto `f=(b*p-(1-p))/b`; aplicar `risk_management.kelly.fraction` (`0.05`) somente a parte positiva, limitado pelo teto base `risk_management.kelly.max_base_pct` (`0.0125` = `1.25%`) e teto absoluto `5.00%`.
-- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.60`, `max_probability: 0.70`, `bb_extreme_margin: 0.15`, `max_counter_streak: 2`, `max_same_streak: 4`): ciclos com `edge <= 0`, em extremo de banda ou em climax de exaustao retornam `SKIP`.
+- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.57`, `max_probability: 0.74`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true`, `max_counter_streak: 3`, `max_same_streak: 6`): ciclos com `edge <= 0`, contra-vela em extremo de banda ou climax extremo retornam `SKIP`, preservando continuacoes limpas a favor da tendencia.
 - Guarda pre-compra (`SPOT_SLIP_VETO`): `max_adverse_spot_slippage_atr = 0.10` bloqueia ordens cujo `spot` da cotacao ja se deslocou contra a direcao alem de `0.10 ATR` em relacao a `close_t`.
 - Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.02`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
 

@@ -10,7 +10,7 @@ A preservacao de capital e o imperativo supremo do motor. O dimensionamento e go
 
 ## 2. Hard Gates Inegociaveis
 - **Kelly Fracionado (`kelly_selective`):** `f = (b * p - (1 - p)) / b` com multiplicador `fraction = 0.05`, teto base `max_base_pct = 0.0125` (`1.25%`), probabilidade sem inflacao e payout liquido cotado na Deriv (`min_payout_rate = 0.75`).
-- **Bloqueio de Edge Negativo:** Com `floor_enabled = false`, `recovery.enabled = false`, `skip_policy.min_probability = 0.60` e `skip_policy.max_probability = 0.70`, ciclos com `edge <= 0` ou em climax de exaustao retornam `SKIP` sem envio de ordem.
+- **Bloqueio de Edge Negativo:** Com `floor_enabled = false`, `recovery.enabled = false`, `skip_policy.min_probability = 0.57` e `skip_policy.max_probability = 0.74`, ciclos com `edge <= 0` ou em climax extremo retornam `SKIP` sem envio de ordem.
 - **Teto Absoluto e Sem Martingale:** Limite maximo de `5.00%` da banca por ordem; proibida qualquer progressao geometrica ou Martingale 2x.
 - **Stop-Win Realizado:** `stop_win_pct = 0.02` (`2.00%`), avaliado exclusivamente sobre `realized_session_pnl` (imune a movimentacoes externas de saldo).
 - **Idempotencia:** Persistir IDs liquidados para nao reaplicar resultados apos reconexao ou reinicio.

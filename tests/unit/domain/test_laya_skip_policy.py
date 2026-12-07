@@ -306,17 +306,19 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     v5 = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c5_snap, cfg)
     assert v5.should_skip is True and v5.reason == "contra_momentum_vela_e_macd"
 
-    # c3: climax >= 70% e streak=+4
+    # c3: climax >= 74% bloqueia; trend streak=+4 permite (max_same_streak=6)
     c3_climax = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.7673), _snapshot(streak=4.0), cfg)
     assert c3_climax.should_skip is True and "climax_probabilidade" in c3_climax.reason
-    c3_streak = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), _snapshot(streak=4.0), cfg)
-    assert c3_streak.should_skip is True and c3_streak.reason == "exaustao_streak(+4)"
+    c3_trend = evaluate_laya_skip(
+        _decision(TradeDirection.PUT, prob=0.5924), _snapshot(candle_dir=-1.0, macd_hist_delta=-0.01, streak=-2.0), cfg
+    )
+    assert c3_trend.should_skip is False
 
-    # c15 / c16: extremo superior BB%B >= 0.85
-    c15_snap = replace(_snapshot(candle_dir=1.0, streak=3.0), bollinger_pct_b=1.03)
-    assert "extremo_banda" in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c15_snap, cfg).reason
+    # c16: extremo superior BB%B >= 0.92 com contra-vela bloqueia; c8 a favor da tendencia passa
     c16_snap = replace(_snapshot(candle_dir=-1.0, macd_hist_delta=0.14, streak=-1.0), bollinger_pct_b=0.92)
     assert "extremo_banda" in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c16_snap, cfg).reason
+    c8_trend = replace(_snapshot(candle_dir=-1.0, macd_hist_delta=-0.10, streak=-1.0), bollinger_pct_b=0.09)
+    assert evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.6482), c8_trend, cfg).should_skip is False
 
     # c17: stoch_k < stoch_d em contra-vela mesmo com MACD defasado positivo
     c17_snap = replace(
@@ -328,9 +330,13 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     v17 = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c17_snap, cfg)
     assert v17.should_skip is True and v17.reason == "contra_momentum_vela_e_macd"
 
-    # max_counter_streak=2 bloqueia quando block_counter_momentum esta desativado
+    # max_counter_streak=2 e max_same_streak=4 bloqueiam quando block_counter_momentum esta desativado
     streak_cfg = {"laya": {"skip_policy": {"enabled": True, "max_counter_streak": 2, "max_same_streak": 4}}}
     assert (
         evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c17_snap, streak_cfg).reason
         == "contra_streak(-2)"
+    )
+    assert (
+        evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), _snapshot(streak=4.0), streak_cfg).reason
+        == "exaustao_streak(+4)"
     )
