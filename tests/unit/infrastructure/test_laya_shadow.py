@@ -1,12 +1,13 @@
 """Exercita observação de propostas, ticks e diagnóstico do primeiro contraimpulso."""
 
 import json
+from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
-from tools.laya_shadow import prices, request_quote, resolve_ticks, scenario
+from tools.laya_shadow import prices, request_quote, resolve_ticks, scenario, settle
 from tools.laya_shadow_report import COHORT, CROSSOVER, summarize
 
 
@@ -20,12 +21,39 @@ async def test_quote_only_and_economic_fields(monkeypatch):
     quote = await request_quote(ws, request, 300, 315)
     ws.send.assert_awaited_once_with(request, timeout=12)
     assert quote["status"] == "ok"
+    assert quote["proxy_start_epoch"] == 303
     assert quote["break_even"] == pytest.approx(1 / 1.78)
     with pytest.raises(ValueError, match="exclusivamente"):
         await request_quote(ws, {"proposal": 1, "buy": "contrato"}, 300, 315)
     assert ws.send.await_count == 1
     assert prices({**sample, "ask_price": "NaN"}) is None
     assert prices({**sample, "spot_time": None}) is None
+
+
+@pytest.mark.asyncio
+async def test_settlement_uses_quote_response_clock(monkeypatch):
+    """Um tick anterior ao fim da decisão e da cotação não pode ser a entrada."""
+    monkeypatch.setattr("tools.laya_shadow.time.time", lambda: 1000)
+    ws = SimpleNamespace(
+        send=AsyncMock(return_value={"history": {"times": [300, 302, 304, 602], "prices": [20, 18, 9, 10]}})
+    )
+    stream = StringIO()
+    await settle(ws, 300, {"CALL": {"status": "ok", "spot_epoch": 300, "proxy_start_epoch": 303}}, stream)
+    request = ws.send.await_args.args[0]
+    assert (request["start"], request["end"]) == (303, 603)
+    result = json.loads(stream.getvalue())
+    assert (result["entry_epoch"], result["exit_epoch"], result["win"]) == (304, 602, True)
+
+
+@pytest.mark.asyncio
+async def test_late_quote_is_not_usable(monkeypatch):
+    """Uma cotação que retorna após a janela é registrada, sem liquidação proxy."""
+    now = iter((310.2, 315.2))
+    monkeypatch.setattr("tools.laya_shadow.time.time", lambda: next(now))
+    sample = {"ask_price": "10", "payout": "17.80", "spot": 5000, "spot_time": 312}
+    ws = SimpleNamespace(send=AsyncMock(return_value={"proposal": sample}))
+    quote = await request_quote(ws, {"proposal": 1}, 300, 315)
+    assert quote["status"] == "fora_da_janela"
 
 
 def test_tick_endpoint_requires_temporal_coverage():

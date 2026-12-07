@@ -123,6 +123,7 @@ def summarize(path: Path) -> dict:
         }
     return {
         "fonte": "Cotações demo e ticks públicos. Entradas, expirações e retornos hipotéticos.",
+        "relogio_proxy": manifest.get("proxy_clock", "spot_da_proposta_legado"),
         "inicio_utc": epochs[0],
         "fim_exclusivo_utc": epochs[-1] + PERIOD,
         "ciclos_na_grade": len(epochs),
@@ -139,8 +140,15 @@ def main() -> None:
     """Imprime a avaliação, incluindo resultados pendentes como cobertura ausente."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("events", type=Path)
+    parser.add_argument("--output", type=Path, help="Grava o relatório JSON em UTF-8")
     args = parser.parse_args()
-    print(json.dumps(summarize(args.events), indent=2, ensure_ascii=False, allow_nan=False))
+    report = summarize(args.events)
+    if args.output is None:
+        print(json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False))
+    else:
+        args.output.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8"
+        )
 
 
 if __name__ == "__main__":

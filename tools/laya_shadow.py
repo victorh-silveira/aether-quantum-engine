@@ -37,7 +37,7 @@ def prices(values: dict) -> dict | None:
 
 
 def resolve_ticks(history: dict, start: int) -> dict | None:
-    """Usa o primeiro tick após o spot e o último tick até o vencimento proxy."""
+    """Usa o primeiro tick após a referência de entrada e o último até o vencimento proxy."""
     end = start + PERIOD
     ticks = sorted((int(t), float(p)) for t, p in zip(history.get("times", []), history.get("prices", []), strict=True))
     valid = [(t, p) for t, p in ticks if start < t <= end and math.isfinite(p) and p > 0]
@@ -75,7 +75,13 @@ async def request_quote(ws, request: dict, epoch: int, deadline: float) -> dict:
     if quote is None:
         return {"status": "proposta_invalida", "request_epoch": sent, "response_epoch": received}
     status = "ok" if epoch <= quote["spot_epoch"] <= deadline and received <= deadline else "fora_da_janela"
-    return {**quote, "status": status, "request_epoch": sent, "response_epoch": received}
+    return {
+        **quote,
+        "status": status,
+        "request_epoch": sent,
+        "response_epoch": received,
+        "proxy_start_epoch": math.floor(received),
+    }
 
 
 def append(stream, event: dict) -> None:
@@ -89,7 +95,7 @@ async def settle(market, boundary: int, quotes: dict, stream) -> None:
     for side, quote in quotes.items():
         if quote["status"] != "ok":
             continue
-        start = quote["spot_epoch"]
+        start = quote["proxy_start_epoch"]
         await asyncio.sleep(max(0, start + PERIOD + 3 - time.time()))
         try:
             response = await market.send(
@@ -99,7 +105,14 @@ async def settle(market, boundary: int, quotes: dict, stream) -> None:
             result = resolve_ticks(response.get("history", {}), start)
         except (TimeoutError, RuntimeError, OSError, ValueError, TypeError):
             result = None
-        event = {"event": "outcome", "epoch": boundary, "direction": side, "status": "sem_ticks"}
+        event = {
+            "event": "outcome",
+            "epoch": boundary,
+            "direction": side,
+            "status": "sem_ticks",
+            "proxy_start_epoch": start,
+            "proxy_expiry_epoch": start + PERIOD,
+        }
         if result is not None:
             signed = (result["exit"] - result["entry"]) * (1 if side == "CALL" else -1)
             event.update(result, status="proxy_ticks", win=signed > 0)
@@ -130,6 +143,7 @@ async def collect(args, sources, model, stream) -> None:
             {
                 "event": "manifest",
                 "mode": "demo_shadow",
+                "proxy_clock": "post_inference_quote_response",
                 "stake": args.stake,
                 "checkpoint": CHECKPOINT,
                 "source_commit": V4,
@@ -145,19 +159,6 @@ async def collect(args, sources, model, stream) -> None:
             for boundary in range(next_epoch, next_epoch + args.cycles * PERIOD, PERIOD):
                 deadline = boundary + sources.settings["laya"]["skip_policy"]["max_entry_delay_seconds"]
                 await asyncio.sleep(max(0, boundary + 0.5 - time.time()))
-                quote_tasks = {
-                    side: tasks.create_task(
-                        request_quote(
-                            broker,
-                            build_proposal_request(
-                                "R_10", TradeDirection[side], args.stake, {"duration": 5, "duration_unit": "m"}
-                            ),
-                            boundary,
-                            deadline,
-                        )
-                    )
-                    for side in ("CALL", "PUT")
-                }
                 try:
                     payload = await market.send(
                         {
@@ -183,12 +184,21 @@ async def collect(args, sources, model, stream) -> None:
                     ]
                     rows = await asyncio.to_thread(score_batch, model, sources, [bars], VARIANTS)
                 except (TimeoutError, RuntimeError, OSError, ValueError, KeyError, TypeError):
-                    quotes = {side: await task for side, task in quote_tasks.items()}
-                    append(stream, {"event": "cycle", "epoch": boundary, "status": "sem_decisao", "quotes": quotes})
+                    append(stream, {"event": "cycle", "epoch": boundary, "status": "sem_decisao"})
                     continue
                 inference_epoch = time.time()
                 snapshot = sources.indicators.compute_indicators(bars, sources.settings)
-                quotes = {side: await task for side, task in quote_tasks.items()}
+                directions = sorted({row["direction"] for row in rows})
+                requests = (
+                    build_proposal_request(
+                        "R_10", TradeDirection[side], args.stake, {"duration": 5, "duration_unit": "m"}
+                    )
+                    for side in directions
+                )
+                replies = await asyncio.gather(
+                    *(request_quote(broker, request, boundary, deadline) for request in requests)
+                )
+                quotes = dict(zip(directions, replies, strict=True))
                 for row in rows:
                     row["primeira_vela_contra_tendencia_forte"] = scenario(snapshot, row["direction"])
                     row["decisao_na_janela"] = inference_epoch <= deadline
