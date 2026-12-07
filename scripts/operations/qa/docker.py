@@ -24,7 +24,7 @@ def _compose_file(root: Path) -> Path:
 
 
 def _validate_grafana_dashboards(root: Path) -> None:
-    dashboards_dir = root / "infra" / "docker" / "grafana" / "indicator-dashboards"
+    dashboards_dir = root / "infra" / "docker" / "grafana" / "provisioning" / "dashboards"
     if not dashboards_dir.is_dir():
         return
     files = sorted(dashboards_dir.glob("*.json"))

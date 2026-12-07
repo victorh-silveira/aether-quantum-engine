@@ -146,7 +146,8 @@ def test_compose_lib_and_env_example_document_profiles():
     assert "AETHER_TRITON_HTTP" not in env
     assert "AETHER_META_CLASSIFIER_HTTP" not in env
     assert "AETHER_LOSS_CLASSIFIER_HTTP" not in env
-    assert "DOCKER_PROFILES=core,telemetry,indicator" in env
+    assert "DOCKER_PROFILES=core,telemetry" in env
+    assert "indicator" not in env
 
 
 def _tcp_open(host: str, port: int, timeout: float = 0.4) -> bool:
