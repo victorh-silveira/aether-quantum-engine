@@ -94,7 +94,7 @@ class BusinessMetricsInstrumentor:
     def record_cycle(self, symbol: str, *, is_execution: bool, reason: str = "ok", duration_ms: float = 0.0) -> None:
         """Registra automaticamente conclusao do ciclo com veredito de gates e metricas OTel."""
         verdict = "EXEC" if is_execution else "SKIP"
-        clean_reason = str(reason).strip() or "ok"
+        clean_reason = str(reason).split("(", 1)[0].strip() or "ok"
         key = (str(symbol), verdict, clean_reason)
         self._gate_verdicts[key] = self._gate_verdicts.get(key, 0) + 1
         if self._otel_cycle_counter is not None:

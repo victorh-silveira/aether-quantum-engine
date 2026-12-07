@@ -266,3 +266,12 @@ class LayaDecisionAdapter:
     ) -> LayaDecision:
         """Executa decisao do Laya fora do event loop asyncio."""
         return await asyncio.to_thread(self._predict_sync, symbol, candles, indicators, settings_context)
+
+    def _warmup_sync(self) -> None:
+        """Carrega e aquece o modelo Laya para evitar pico de latencia no ciclo 1."""
+        agent = self._ensure_agent()
+        agent.system_one('{"warmup": true}', _LAYA_QUESTIONS, max_len=64)
+
+    async def warmup(self) -> None:
+        """Executa warmup assincrono do modelo Laya sem bloquear o event loop."""
+        await asyncio.to_thread(self._warmup_sync)

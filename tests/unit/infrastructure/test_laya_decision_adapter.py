@@ -241,6 +241,8 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
     lazy_adapter = LayaDecisionAdapter(model_id="convaiinnovations/laya", device="auto")
     assert lazy_adapter._ensure_agent() is fake
     assert called["args"] == ("convaiinnovations/laya", "cpu", False)
+    await lazy_adapter.warmup()
+    assert fake.last_state[0] == {"warmup": True}
 
     from src.infrastructure.inference.laya_decision_adapter import reverse_direction_questions
 

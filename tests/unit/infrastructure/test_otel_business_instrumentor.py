@@ -35,12 +35,14 @@ def test_business_metrics_instrumentor_cycle_recording():
     instrumentor = BusinessMetricsInstrumentor()
     instrumentor.record_cycle("1HZ75V", is_execution=True)
     instrumentor.record_cycle("1HZ75V", is_execution=False, reason="quote_edge_below_min")
+    instrumentor.record_cycle("R_10", is_execution=False, reason="prob_abaixo_minimo(50.20%<56.20%)")
 
     payload = instrumentor.format_prometheus_metrics()
     assert 'aether_trading_gate_verdicts_total{symbol="1HZ75V",verdict="EXEC",reason="ok"} 1' in payload
     assert (
         'aether_trading_gate_verdicts_total{symbol="1HZ75V",verdict="SKIP",reason="quote_edge_below_min"} 1' in payload
     )
+    assert 'aether_trading_gate_verdicts_total{symbol="R_10",verdict="SKIP",reason="prob_abaixo_minimo"} 1' in payload
 
 
 def test_indicator_trade_metrics_exist_only_while_contract_is_active():
