@@ -1,3 +1,10 @@
+## [6.1.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.1.0...v6.1.1) (2026-12-07)
+
+### Correcoes de Bug
+
+* **infra:** ajustar ui/ux, last_over_time e tempo nos dashboards grafana ([969e022](https://github.com/victorh-silveira/aether-quantum-engine/commit/969e022b32932004cf1cee7cd143ee44d0bb0673))
+* **orchestrator:** aguardar scrape final do prometheus no shutdown ([424cb32](https://github.com/victorh-silveira/aether-quantum-engine/commit/424cb3238f411e6b095987bc4b58b06990be176f))
+
 ## [6.1.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.0.0...v6.1.0) (2026-12-07)
 
 ### Funcionalidades
