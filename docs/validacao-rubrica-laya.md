@@ -51,3 +51,19 @@ Para a rubrica curta, os três vetos retiraram 171 WIN e 160 LOSS. Essas operaç
 A consulta ao TimescaleDB encontrou zero contratos conciliados na janela. Antes da etapa de cotação, a política com os três vetos manteve 2.328, 1.048 e 1.717 oportunidades sem cotação comprovada nas variantes anterior, V4 e curta. Os resultados financeiros desta janela descrevem a simulação. Os dados sustentam a correção de integridade da rubrica e mantêm em aberto a vantagem financeira em execução.
 
 O resultado completo, com calibração por faixa, comparações pareadas e intervalos, está em `data/validacao-rubrica-fev2026/report.json`. SHA-256 das predições `e0fe64ce5fad3919d276dc32d4655628524b27bd4470e409cf5c9ea451e662df`.
+
+## Validação prospectiva em sombra
+
+O observador compara V4 e rubrica curta nos mesmos ciclos fechados e registra propostas demo para CALL e PUT em paralelo com a inferência. As duas variantes usam a mesma proposta quando escolhem o mesmo lado. O caminho de cotação aceita exclusivamente `proposal`. Uma execução de uma janela deve usar um arquivo JSONL novo, com duração configurada antes do início.
+
+```bash
+p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
+"$p" -m tools.laya_shadow --device cuda --cycles 8064 --output .cache/laya-sombra-janela-01.jsonl
+"$p" -m tools.laya_shadow_report .cache/laya-sombra-janela-01.jsonl
+```
+
+O observador usa 250 velas M5 fechadas e o checkpoint descrito no protocolo. Cada proposta expõe `ask`, payout, spot e horários. O resultado hipotético compara o primeiro tick público após o spot da proposta com o último tick até 300 segundos após esse spot. O arquivo distingue cotação fora da janela, ausência de cotação, ausência de ticks e decisão fora do prazo. O retorno modela stake fixa, piso de payout, edge, derrapagem e política de veto com a proposta observada. A latência entre um aceite e o primeiro tick real de compra, a recotação de stake e a liquidação contratual só são observáveis em ordens efetivamente liquidadas.
+
+A análise geral inclui sinais vetados, compara V4 e curta nos ciclos observáveis em ambas e apresenta cobertura juntamente com retorno e calibração. Dois recortes diagnosticam a hipótese de 7 de dezembro. O primeiro exige uma única vela na direção do sinal, spread EMA20–EMA50 contrário com magnitude de pelo menos 0,50 ATR, ADX10 de pelo menos 25 e diferença de DI10 contrária ao sinal. O segundo exige também que a mesma variante tenha escolhido o mesmo lado no ciclo M5 anterior com score abaixo do corte e cruzado o corte no ciclo atual. O relatório reaplica cada recorte como veto experimental e mede a diferença pareada de retorno sobre os mesmos ciclos. Os limiares desses recortes servem à medição.
+
+Avaliar retorno por ciclo com payout cotado, IC95% por blocos de dias UTC e repetir em uma segunda janela cronológica antes de propor mudanças de seleção. Os resultados parciais mostram cobertura e diagnóstico. O observador pode ser interrompido e o relatório identifica ciclos sem resultado quando lê o JSONL parcial.

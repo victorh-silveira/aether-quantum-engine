@@ -124,3 +124,5 @@ flowchart LR
 - **Historico de Versoes:** [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 
 A comparação offline das três rubricas em quatro semanas de R_10 M5 usa o histórico público e contabiliza as cotações conciliadas. [Protocolo e reprodução](docs/validacao-rubrica-laya.md)
+
+A coleta prospectiva em sombra consulta propostas demo e mede também os sinais pulados. [Protocolo e execução](docs/validacao-rubrica-laya.md#validação-prospectiva-em-sombra)

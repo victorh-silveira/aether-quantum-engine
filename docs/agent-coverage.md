@@ -20,7 +20,7 @@ A sincronizacao e testada automaticamente em `tests/unit/repo/test_agent_coverag
 | DevOps, CloudOps e Infra Docker (6 containers, SQL, CI/CD) | [infra-docker.md](infra-docker.md) + [engineering-devops-cloudops-senior.md](engineering-devops-cloudops-senior.md) | `aether-devops-cloudops.mdc` | `aether-devops-cloudops` |
 | Settings SSOT (`config/settings.json`) | [engineering-settings-ssot.md](engineering-settings-ssot.md) | `aether-settings-ssot.mdc` | `aether-settings-change` |
 | QA Senior, Tester Senior (100% cov), lint e commits PT-BR | [engineering-standards.md](engineering-standards.md) + [WORKFLOWS.md](../.github/workflows/WORKFLOWS.md) | `aether-testing-git.mdc` | `aether-precommit` |
-| Validação pareada das rubricas do Laya | [Protocolo e reprodução](validacao-rubrica-laya.md) | `aether-laya-decision.mdc` | `aether-session-review` |
+| Validação pareada das rubricas do Laya | [Protocolo, reprodução e coleta em sombra](validacao-rubrica-laya.md) | `aether-laya-decision.mdc` | `aether-session-review` |
 | Revisao de sessao e auditoria estatistica | [llm-trading-doctrine.md](llm-trading-doctrine.md) + [sample-size-lln.md](sample-size-lln.md) | `aether-risk-sizing.mdc` | `aether-session-review` |
 | Sincronizacao obrigatoria de `.md` e `.mdc` | [engineering-surface-sync.md](engineering-surface-sync.md) | `aether-surface-sync.mdc` | `aether-surface-sync` |
 

@@ -11,3 +11,5 @@ Auditar, calibrar e proteger a qualidade estatistica das decisoes do motor **Lay
 ## Regras e Skills Vinculadas
 - Regras: `aether-laya-decision.mdc`, `aether-risk-sizing.mdc`, `aether-settings-ssot.mdc`, `aether-surface-sync.mdc`.
 - Skills: `aether-laya-engine`, `aether-session-review`, `aether-settings-change`, `aether-surface-sync`.
+
+Acompanhar os sinais pulados e o primeiro contraimpulso pela [validação em sombra](../../docs/validacao-rubrica-laya.md#validação-prospectiva-em-sombra).

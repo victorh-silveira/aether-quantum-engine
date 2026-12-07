@@ -1,0 +1,96 @@
+"""Exercita observação de propostas, ticks e diagnóstico do primeiro contraimpulso."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from tools.laya_shadow import prices, request_quote, resolve_ticks, scenario
+from tools.laya_shadow_report import COHORT, CROSSOVER, summarize
+
+
+@pytest.mark.asyncio
+async def test_quote_only_and_economic_fields(monkeypatch):
+    """O caminho de cotação encaminha somente proposal e recusa buy."""
+    monkeypatch.setattr("tools.laya_shadow.time.time", lambda: 303.0)
+    sample = {"ask_price": "10", "payout": "17.80", "spot": 5000, "spot_time": 302}
+    ws = SimpleNamespace(send=AsyncMock(return_value={"proposal": sample}))
+    request = {"proposal": 1, "contract_type": "PUT"}
+    quote = await request_quote(ws, request, 300, 315)
+    ws.send.assert_awaited_once_with(request, timeout=12)
+    assert quote["status"] == "ok"
+    assert quote["break_even"] == pytest.approx(1 / 1.78)
+    with pytest.raises(ValueError, match="exclusivamente"):
+        await request_quote(ws, {"proposal": 1, "buy": "contrato"}, 300, 315)
+    assert ws.send.await_count == 1
+    assert prices({**sample, "ask_price": "NaN"}) is None
+    assert prices({**sample, "spot_time": None}) is None
+
+
+def test_tick_endpoint_requires_temporal_coverage():
+    """Ticks anteriores à proposta e posteriores à expiração jamais entram no resultado."""
+    history = {"times": [600, 302, 300, 602], "prices": [8.0, 10.0, 9.0, 12.0]}
+    assert resolve_ticks(history, 300) == {"entry": 10, "entry_epoch": 302, "exit": 8, "exit_epoch": 600}
+    assert resolve_ticks({"times": [306, 600], "prices": [10, 8]}, 300) is None
+    assert resolve_ticks({"times": [302, 594], "prices": [10, 8]}, 300) is None
+
+
+@pytest.mark.parametrize("side,sign", [("PUT", -1), ("CALL", 1)])
+def test_first_countertrend_is_symmetric(side, sign):
+    """Classifica a hipótese em ambos os lados e exige a primeira vela."""
+    state = SimpleNamespace(streak=sign, ema_spread_atr=-3 * sign, adx_14=52, di_diff_14=-30 * sign)
+    assert scenario(state, side)
+    state.streak *= 2
+    assert not scenario(state, side)
+
+
+def test_report_preserves_correct_skip_and_losing_purchase_proxy(tmp_path):
+    """Cotações compartilhadas permitem comparar a direção mesmo quando houve veto."""
+    quote = {"status": "ok", "ask": 10, "payout": 17.80, "spot": 5000, "break_even": 10 / 17.80}
+    events = [
+        {
+            "event": "manifest",
+            "mode": "demo_shadow",
+            "min_payout": 0.75,
+            "slippage_atr": 0.18,
+            "policy": {"min_probability": 0.558},
+        }
+    ]
+    for epoch, won, probability in ((300, True, 0.5198), (600, False, 0.5737)):
+        events.extend(
+            [
+                {
+                    "event": "cycle",
+                    "epoch": epoch,
+                    "status": "ok",
+                    "quotes": {"PUT": quote},
+                    "features": {"close": 5000, "atr": 2},
+                    "signals": [
+                        {
+                            "variant": v,
+                            "direction": "PUT",
+                            "probability": probability,
+                            "skip_full": won,
+                            "decisao_na_janela": True,
+                            COHORT: not won,
+                        }
+                        for v in ("v4", "curta")
+                    ],
+                },
+                {"event": "outcome", "epoch": epoch, "direction": "PUT", "status": "proxy_ticks", "win": won},
+            ]
+        )
+    path = tmp_path / "observacao.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in events), encoding="utf-8")
+    result = summarize(path)
+    variant = result["variantes"]["curta"]
+    assert variant["geral"]["acertos_dos_skips_observados"] == 1
+    assert variant["geral"]["losses"] == 1
+    assert variant[COHORT]["ciclos_observados"] == 1
+    assert variant[CROSSOVER]["losses"] == 1
+    assert variant[COHORT]["retorno_unitario_por_aposta"] == -1.0
+    assert result["curta_menos_v4"]["geral"]["ciclos_comuns"] == 2
+    delta = variant["efeito_de_veto_experimental"][CROSSOVER]["diferencas"]["retorno_unitario_por_ciclo_observado"]
+    assert delta["estimativa"] == 0.5
+    assert delta["ic95"] is None

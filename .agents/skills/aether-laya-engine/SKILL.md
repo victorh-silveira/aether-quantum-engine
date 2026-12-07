@@ -22,3 +22,5 @@ O menu `make help` e compacto: App, CI/CD e Docker, somente comandos essenciais 
 - Dados: `StreamHandler.get_closed_candles(symbol, 300)` exige M5 fechado, sem fallback diario; warmup minimo de 51 barras.
 - Validacao offline: `python -m tools.laya_inference_probe` com pesos locais e sem executor de ordens. Nao exigir variacao artificial de probabilidades ou prometer rentabilidade.
 - Orquestrador continuo: `src/application/services/orchestrator/trading_cycle_entry.py`
+
+- Validação prospectiva: `python -m tools.laya_shadow` consulta propostas demo e registra resultados hipotéticos por ticks. O relatório de `tools.laya_shadow_report` inclui os sinais vetados e o primeiro contraimpulso.

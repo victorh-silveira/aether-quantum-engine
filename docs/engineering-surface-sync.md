@@ -17,6 +17,8 @@ Rule soberana: `aether-surface-sync.mdc`. Skill: `aether-surface-sync`.
 | Telemetria, Prometheus, Grafana, Tempo ou logs | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `aether-observability-telemetry.mdc`, `aether-observability-telemetry/SKILL.md`, `observability-telemetry.md` |
 | Harness `.agents/` (rules, skills, agents) | `docs/agent-coverage.md`, `docs/engineering-surface-sync.md`, `AGENTS.md` |
 
+A coleta em sombra e os recortes diagnósticos acompanham o protocolo em [validacao-rubrica-laya.md](validacao-rubrica-laya.md).
+
 ## Ordem de fechamento
 
 1. Codigo + testes da mudanca (`100%` cobertura).

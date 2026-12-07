@@ -115,12 +115,12 @@ def resume_at(output: Path, metadata: dict, epochs: list[int]) -> int:
     )
 
 
-def score_batch(agent, sources: FrozenSources, windows: list[list]) -> list[dict]:
+def score_batch(agent, sources: FrozenSources, windows: list[list], variants: tuple[str, ...] = VARIANTS) -> list[dict]:
     """Calcula cada snapshot uma vez e lê as duas ordens da pergunta em todas as variantes."""
     snapshots = [sources.indicators.compute_indicators(bars, sources.settings) for bars in windows]
     indicators = [snapshot.to_dict() for snapshot in snapshots]
     rows_by_epoch = [[] for _ in windows]
-    for variant in VARIANTS:
+    for variant in variants:
         builder = sources.anterior if variant == "anterior" else sources.v4
         forward = sources.questions[variant]
         reversed_q = sources.v4.reverse_direction_questions(forward)
