@@ -1,3 +1,9 @@
+## [6.5.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.5.1...v6.5.2) (2026-12-07)
+
+### Correcoes de Bug
+
+* **config:** ajustar skip_policy para liberar continuacoes em tendencia ([2652442](https://github.com/victorh-silveira/aether-quantum-engine/commit/26524423efbc3fda7ce1e53096b415698695a622))
+
 ## [6.5.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.5.0...v6.5.1) (2026-12-07)
 
 ### Correcoes de Bug
