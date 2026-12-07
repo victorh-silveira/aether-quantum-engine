@@ -14,7 +14,7 @@ export OTEL_EXPORTER_OTLP_ENDPOINT ?= http://127.0.0.1:4318
 export WSLENV := $(if $(WSLENV),$(WSLENV):,)OTEL_EXPORTER_OTLP_ENDPOINT
 DOCKER_COMPOSE=docker compose -f $(DOCKER_DIR)/docker-compose.yml --project-directory $(DOCKER_DIR) --env-file .env
 DOCKER_LOGS_TAIL ?= 200
-DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb aether-core-storage-minio aether-observe-metrics-prometheus aether-observe-dashboards-grafana
+DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb aether-core-storage-minio aether-observe-metrics-prometheus aether-observe-dashboards-grafana aether-observe-traces-tempo
 
 define docker_service_name
 $(strip $(or \
@@ -23,6 +23,7 @@ $(strip $(or \
 	$(if $(filter minio aether-core-storage-minio,$(1)),aether-core-storage-minio),\
 	$(if $(filter prom prometheus aether-observe-metrics-prometheus,$(1)),aether-observe-metrics-prometheus),\
 	$(if $(filter grafana aether-observe-dashboards-grafana,$(1)),aether-observe-dashboards-grafana),\
+	$(if $(filter tempo aether-observe-traces-tempo,$(1)),aether-observe-traces-tempo),\
 	$(1)))
 endef
 
@@ -251,7 +252,7 @@ docker-ps:
 	$(DOCKER_COMPOSE) ps
 
 docker-logs:
-	$(DOCKER_COMPOSE) logs --tail=$(DOCKER_LOGS_TAIL) $(if $(F),-f,) $(if $(DOCKER_SERVICE),$(call docker_service_name,$(DOCKER_SERVICE)),$(DOCKER_LOGS_SERVICES))
+	$(DOCKER_COMPOSE) logs -f --tail=$(DOCKER_LOGS_TAIL) $(if $(DOCKER_SERVICE),$(call docker_service_name,$(DOCKER_SERVICE)),$(DOCKER_LOGS_SERVICES))
 
 docker-bash:
 	$(DOCKER_COMPOSE) exec -it $(call docker_service_name,$(or $(DOCKER_SERVICE),aether-core-data-timescaledb)) sh -c 'if [ -x /bin/bash ]; then exec /bin/bash; else exec /bin/sh; fi'
