@@ -153,3 +153,16 @@ async def test_metrics_server_records_event_loop_lag_and_gpu_vram(monkeypatch):
     assert "aether_sre_event_loop_lag_ms" in text
     assert "aether_gpu_vram_free_bytes 2048" in text
     assert "aether_gpu_vram_total_bytes 4096" in text
+
+    inst.runtime.record_laya_inference(120.0, tokens=390, dropped=0, trace_id="0123456789abcdef0123456789abcdef")
+
+    class _ExemplarReader:
+        async def readline(self):
+            return b"GET /metrics/exemplars HTTP/1.1\r\n"
+
+    ex_writer = _Writer()
+    await server._handle_client(_ExemplarReader(), ex_writer)
+    ex_text = ex_writer.payload.decode("utf-8")
+    assert "application/openmetrics-text; version=1.0.0; charset=utf-8" in ex_text
+    assert '# {trace_id="0123456789abcdef0123456789abcdef"} 1' in ex_text
+    assert "# EOF" in ex_text

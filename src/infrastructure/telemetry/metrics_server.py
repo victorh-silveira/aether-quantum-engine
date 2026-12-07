@@ -46,7 +46,25 @@ class MetricsServer:
             line = await reader.readline()
             req_line = line.decode("utf-8", errors="ignore").strip()
 
-            if req_line.startswith("GET /metrics"):
+            if req_line.startswith("GET /metrics/exemplars"):
+                runtime = getattr(self._instrumentor, "runtime", None)
+                total = int(getattr(runtime, "laya_trace_events_total", 0) or 0)
+                trace_id = getattr(runtime, "last_trace_id", None)
+                ex = f' # {{trace_id="{trace_id}"}} {total}' if trace_id else ""
+                body = (
+                    "# TYPE aether_laya_trace_events counter\n"
+                    "# HELP aether_laya_trace_events Ciclos Laya com trace_id no Tempo.\n"
+                    f'aether_laya_trace_events_total{{symbol="R_10"}} {total}{ex}\n'
+                    "# EOF\n"
+                )
+                resp = (
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Type: application/openmetrics-text; version=1.0.0; charset=utf-8\r\n"
+                    f"Content-Length: {len(body.encode('utf-8'))}\r\n"
+                    "Connection: close\r\n\r\n"
+                    f"{body}"
+                )
+            elif req_line.startswith("GET /metrics"):
                 if self._instrumentor is not None and hasattr(self._instrumentor, "runtime"):
                     t0 = asyncio.get_running_loop().time()
                     await asyncio.sleep(0)

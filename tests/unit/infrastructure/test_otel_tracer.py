@@ -141,3 +141,32 @@ def test_runtime_telemetry_metrics_export():
     assert 'aether_deriv_ws_errors_total{method="proposal"} 1' in text
     assert 'aether_quote_observed_payout_rate{symbol="OTC_SSMI"} 0.720000' in text
     assert 'aether_quote_observed_breakeven_prob{symbol="OTC_SSMI"} 0.581395' in text
+
+
+def test_trace_span_uses_active_otel_span_context_when_valid(monkeypatch):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    import src.infrastructure.telemetry.otel_tracer as tracer_mod
+
+    span_ctx = SimpleNamespace(is_valid=True, trace_id=0x1234567890ABCDEF1234567890ABCDEF, span_id=0x1122334455667788)
+
+    class _FakeSpan:
+        def get_span_context(self):
+            return span_ctx
+
+        def set_attribute(self, *_a):
+            return None
+
+        def record_exception(self, *_a):
+            return None
+
+    class _FakeTracer:
+        @contextmanager
+        def start_as_current_span(self, _name, **_kwargs):
+            yield _FakeSpan()
+
+    monkeypatch.setattr(tracer_mod.otel_trace, "get_tracer", lambda _name: _FakeTracer())
+    with trace_span("sdk.span") as tid:
+        assert tid == "1234567890abcdef1234567890abcdef"
+        assert current_trace_id() == "1234567890abcdef1234567890abcdef"

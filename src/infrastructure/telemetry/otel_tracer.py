@@ -69,15 +69,23 @@ def trace_span(
     """Cria span hierarquico no ContextVar atual e registra payload OTLP em memoria."""
     parent_trace = None if new_root else _TRACE_ID.get()
     parent_span = None if new_root else _SPAN_ID.get()
-    trace_id = parent_trace or uuid4().hex
-    span_id = uuid4().hex[:16]
-    tok_t = _TRACE_ID.set(trace_id)
-    tok_s = _SPAN_ID.set(span_id)
     start_ns = time.time_ns()
     status = {"code": 1}
     attrs = dict(attributes or {})
-    otel_ctx = otel_trace.get_tracer("aether.otel").start_as_current_span(str(name))
+    otel_ctx = otel_trace.get_tracer("aether.otel").start_as_current_span(
+        str(name),
+        context=otel_trace.Context() if new_root else None,
+    )
     with otel_ctx as otel_span:
+        span_ctx = otel_span.get_span_context() if hasattr(otel_span, "get_span_context") else None
+        if span_ctx is not None and getattr(span_ctx, "is_valid", False):
+            trace_id = format(int(span_ctx.trace_id), "032x")
+            span_id = format(int(span_ctx.span_id), "016x")
+        else:
+            trace_id = parent_trace or uuid4().hex
+            span_id = uuid4().hex[:16]
+        tok_t = _TRACE_ID.set(trace_id)
+        tok_s = _SPAN_ID.set(span_id)
         for k, v in attrs.items():
             if v is not None:
                 otel_span.set_attribute(str(k), v)

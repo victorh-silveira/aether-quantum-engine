@@ -23,7 +23,7 @@ from src.domain.indicators.technical_indicators import compute_indicators
 from src.domain.risk.kelly_recovery import sizing_from_config
 from src.domain.services.laya_skip_policy import evaluate_laya_skip, laya_entry_delay_reason
 from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
-from src.infrastructure.telemetry.otel_tracer import flush_otlp_spans_async, trace_span
+from src.infrastructure.telemetry.otel_tracer import current_trace_id, flush_otlp_spans_async, trace_span
 from src.presentation.terminal.log_context import bind_log_context, clear_log_context
 
 
@@ -96,6 +96,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
                 decision.latency_ms,
                 tokens=int(getattr(orch.laya, "last_context_tokens", 0) or 0),
                 dropped=int(getattr(orch.laya, "last_context_dropped", 0) or 0),
+                trace_id=current_trace_id(),
             )
         inst.record_inference_radar(
             str(symbol),

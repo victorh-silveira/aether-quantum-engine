@@ -20,6 +20,8 @@ class RuntimeTelemetryState:
     last_spot_slippage_atr: float | None = None
     spot_slippage_vetos_total: int = 0
     event_loop_lag_ms: float | None = None
+    last_trace_id: str | None = None
+    laya_trace_events_total: int = 0
     ws_reconnects_total: int = 0
     infra_health: dict[str, bool] = field(default_factory=dict)
     cycle_skips: dict[str, int] = field(default_factory=dict)
@@ -32,11 +34,16 @@ class RuntimeTelemetryState:
         """Atualiza duracao do ultimo ciclo de avaliacao/execucao."""
         self.last_cycle_duration_seconds = max(0.0, float(duration_seconds))
 
-    def record_laya_inference(self, latency_ms: float, tokens: int = 0, dropped: int = 0) -> None:
-        """Registra latencia da inferencia Laya CUDA e consumo de tokens do contexto."""
+    def record_laya_inference(
+        self, latency_ms: float, tokens: int = 0, dropped: int = 0, *, trace_id: str | None = None
+    ) -> None:
+        """Registra latencia da inferencia Laya CUDA, tokens do contexto e trace_id."""
         self.laya_inference_latency_ms = max(0.0, float(latency_ms))
         self.laya_context_tokens = max(0, int(tokens))
         self.laya_context_dropped_total += max(0, int(dropped))
+        if trace_id:
+            self.last_trace_id = str(trace_id)
+            self.laya_trace_events_total += 1
 
     def record_gpu_vram(self, free_bytes: int, total_bytes: int) -> None:
         """Atualiza leitura de VRAM livre e total da GPU CUDA."""
