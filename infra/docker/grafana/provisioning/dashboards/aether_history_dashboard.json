@@ -1,9 +1,8 @@
 {
   "annotations": { "list": [] },
-  "editable": true,
+  "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "id": null,
   "links": [],
   "liveNow": true,
   "panels": [
@@ -100,7 +99,7 @@
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT COUNT(*) AS total_ordens, COUNT(*) FILTER (WHERE profit > 0) AS wins, COUNT(*) FILTER (WHERE profit <= 0 AND settlement_source = 'broker') AS losses, ROUND((100.0 * COUNT(*) FILTER (WHERE profit > 0) / NULLIF(COUNT(*) FILTER (WHERE settlement_source = 'broker'), 0))::numeric, 2) AS win_rate_pct, ROUND(COALESCE(SUM(profit), 0)::numeric, 2) AS pnl_usd, ROUND(COALESCE(SUM(buy_price), 0)::numeric, 2) AS volume_usd FROM contract_executions WHERE updated_at >= NOW() - INTERVAL '24 hours';",
+          "rawSql": "SELECT COUNT(*) AS total_ordens, COUNT(*) FILTER (WHERE profit > 0) AS wins, COUNT(*) FILTER (WHERE profit <= 0 AND settlement_source IN ('broker', 'profit_table')) AS losses, ROUND((100.0 * COUNT(*) FILTER (WHERE profit > 0) / NULLIF(COUNT(*) FILTER (WHERE settlement_source IN ('broker', 'profit_table')), 0))::numeric, 2) AS win_rate_pct, ROUND(COALESCE(SUM(profit), 0)::numeric, 2) AS pnl_usd, ROUND(COALESCE(SUM(buy_price), 0)::numeric, 2) AS volume_usd FROM contract_executions WHERE updated_at >= NOW() - INTERVAL '24 hours';",
           "refId": "A"
         }
       ],
@@ -116,7 +115,7 @@
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT contract_id, symbol, direction, status, ROUND(buy_price::numeric, 2) AS buy_price, ROUND(payout::numeric, 2) AS payout, ROUND(profit::numeric, 2) AS profit, ROUND(signal_prob::numeric, 4) AS prob, settlement_source, to_timestamp(date_start) AS started_at FROM contract_executions ORDER BY date_start DESC NULLS LAST LIMIT 50;",
+          "rawSql": "SELECT contract_id, symbol, direction, status, ROUND(buy_price::numeric, 2) AS buy_price, ROUND(payout::numeric, 2) AS payout, ROUND(profit::numeric, 2) AS profit, ROUND(signal_prob::numeric, 4) AS prob, model_version, settlement_source, to_timestamp(date_start) AS started_at FROM contract_executions ORDER BY date_start DESC NULLS LAST LIMIT 50;",
           "refId": "A"
         }
       ],
@@ -142,11 +141,11 @@
   ],
   "refresh": "15s",
   "schemaVersion": 39,
-  "tags": ["aether", "laya", "quant", "timescaledb", "calibration"],
+  "tags": ["aether", "laya", "r10", "m5", "quant", "timescaledb"],
   "templating": { "list": [] },
   "time": { "from": "now-6h", "to": "now" },
   "timezone": "browser",
   "title": "Aether | Calibracao Quantitativa & TimescaleDB",
   "uid": "aether-laya-history-v6",
-  "version": 2
+  "version": 1
 }

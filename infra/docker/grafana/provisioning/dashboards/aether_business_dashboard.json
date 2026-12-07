@@ -1,9 +1,8 @@
 {
   "annotations": { "list": [] },
-  "editable": true,
+  "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "id": null,
   "links": [],
   "liveNow": true,
   "panels": [
@@ -120,7 +119,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
-          "decimals": 2,
+          "decimals": 0,
           "mappings": [
             { "options": { "1": { "color": "green", "text": "CALL" }, "-1": { "color": "red", "text": "PUT" }, "0": { "color": "text", "text": "FLAT" } }, "type": "value" }
           ]
@@ -236,6 +235,43 @@
       ],
       "title": "Vereditos de Ciclo (EXEC vs SKIP)",
       "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 19 },
+      "id": 103,
+      "panels": [],
+      "title": "Historico de Conviccao & Edge",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "decimals": 2, "unit": "percent" },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Corte 56.20%" }, "properties": [{ "id": "color", "value": { "fixedColor": "orange", "mode": "fixed" } }, { "id": "custom.lineStyle", "value": { "dash": [10, 10], "fill": "dash" } }] }
+        ]
+      },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 20 },
+      "id": 16,
+      "targets": [
+        { "expr": "aether_inference_prob{symbol=\"R_10\"} * 100", "legendFormat": "Probabilidade Laya (%)", "refId": "A" },
+        { "expr": "56.2", "legendFormat": "Corte 56.20%", "refId": "B" }
+      ],
+      "title": "Probabilidade Laya vs Corte Minimo (56.20%)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "decimals": 2, "unit": "percent" } },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 20 },
+      "id": 17,
+      "targets": [
+        { "expr": "aether_inference_payoff_edge{symbol=\"R_10\"} * 100", "legendFormat": "Edge Kelly (%)", "refId": "A" },
+        { "expr": "aether_quote_observed_payout_rate{symbol=\"R_10\"} * 100", "legendFormat": "Payout Liquido (%)", "refId": "B" }
+      ],
+      "title": "Edge Liquido Kelly vs Payout Broker (%)",
+      "type": "timeseries"
     }
   ],
   "refresh": "5s",
@@ -246,5 +282,5 @@
   "timezone": "browser",
   "title": "Aether | Laya System 1 - Operacao R_10 M5",
   "uid": "aether-laya-business-v6",
-  "version": 2
+  "version": 1
 }
