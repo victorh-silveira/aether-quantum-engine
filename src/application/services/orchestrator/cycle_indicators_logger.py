@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.domain.indicators.indicator_config import resolve_indicator_config
 from src.domain.indicators.technical_indicators import IndicatorSnapshot
 from src.domain.models.laya_decision import LayaDecision
 from src.presentation.terminal.log_context import bind_log_context, get_log_context, restore_log_context
@@ -15,6 +16,7 @@ def log_laya_cycle_decision(
     decision: LayaDecision,
 ) -> None:
     """Emite no logger AETH todos os indicadores, direcao e probabilidades antes da cotacao."""
+    cfg = resolve_indicator_config(getattr(orch, "config", None))
     prev_cid, prev_sym = get_log_context()
     bind_log_context(cycle_id=int(getattr(orch, "_active_cycle_id", 0) or 0), symbol=decision.symbol)
     try:
@@ -22,21 +24,31 @@ def log_laya_cycle_decision(
         orch.logger.info("------------------------------------------------------------------------")
         orch.logger.info("INDICATORS | %s M5 | close=%.2f", decision.symbol, snapshot.close)
         orch.logger.info(
-            "  TENDENCIA    | EMA5=%.2f | EMA9=%.2f | EMA20=%.2f | EMA21=%.2f | EMA50=%.2f | "
-            "spread=%.2fATR | sl9=%.2f | sl20=%.2f | sl50=%.2f",
+            "  TENDENCIA    | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | "
+            "spread=%.2fATR | sl%d=%.2f | sl%d=%.2f | sl%d=%.2f",
+            cfg.ema_ultra_fast,
             snapshot.ema_5,
+            cfg.ema_fast,
             snapshot.ema_9,
+            cfg.ema_mid,
             snapshot.ema_20,
+            cfg.ema_mid_alt,
             snapshot.ema_21,
+            cfg.ema_slow,
             snapshot.ema_50,
             snapshot.ema_spread_atr,
+            cfg.ema_fast,
             snapshot.ema9_slope,
+            cfg.ema_mid,
             snapshot.ema20_slope,
+            cfg.ema_slow,
             snapshot.ema50_slope,
         )
         orch.logger.info(
-            "  MOMENTUM     | RSI7=%.2f | RSI14=%.2f | MACD=%.2f | sig=%.2f | hist=%+.2f | dHist=%+.2f",
+            "  MOMENTUM     | RSI%d=%.2f | RSI%d=%.2f | MACD=%.2f | sig=%.2f | hist=%+.2f | dHist=%+.2f",
+            cfg.rsi_fast,
             snapshot.rsi_7,
+            cfg.rsi_slow,
             snapshot.rsi_14,
             snapshot.macd,
             snapshot.macd_signal,
@@ -44,38 +56,50 @@ def log_laya_cycle_decision(
             snapshot.macd_hist_delta,
         )
         orch.logger.info(
-            "  DIRECAO      | ADX14=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f) | ADX20=%.2f (+DI=%.2f -DI=%.2f dDI20=%+.2f)",
+            "  DIRECAO      | ADX%d=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f) | ADX%d=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f)",
+            cfg.adx_fast,
             snapshot.adx_14,
             snapshot.plus_di_14,
             snapshot.minus_di_14,
             snapshot.di_diff_14,
+            cfg.adx_slow,
             snapshot.adx_20,
             snapshot.plus_di_20,
             snapshot.minus_di_20,
             snapshot.di_diff_20,
         )
         orch.logger.info(
-            "  OSCILADORES  | CCI=%.2f | CMO=%.2f | Stoch=%.2f/%.2f | WR=%.2f | ROC3=%.2f | ROC9=%.2f",
+            "  OSCILADORES  | CCI%d=%.2f | CMO%d=%.2f | Stoch=%.2f/%.2f | WR%d=%.2f | ROC%d=%.2f | ROC%d=%.2f",
+            cfg.cci_period,
             snapshot.cci_14,
+            cfg.cmo_period,
             snapshot.cmo_14,
             snapshot.stoch_k,
             snapshot.stoch_d,
+            cfg.williams_r_period,
             snapshot.williams_r_14,
+            cfg.roc_fast_period,
             snapshot.roc_3,
+            cfg.roc_period,
             snapshot.roc_14,
         )
         orch.logger.info(
-            "  VOLATILIDADE | BB%%B=%.2f | BBw=%.2f%% | KC%%B=%.2f | ATR14=%.2f | ATR50=%.2f | ratio=%.2f",
+            "  VOLATILIDADE | BB%%B=%.2f | BBw=%.2f%% | KC%%B=%.2f | ATR%d=%.2f | ATR%d=%.2f | ratio=%.2f | sqz=%.0f",
             snapshot.bollinger_pct_b,
             snapshot.bollinger_width * 100.0,
             snapshot.keltner_pct_b,
+            cfg.atr_fast,
             snapshot.atr_14,
+            cfg.atr_slow,
             snapshot.atr_50,
             snapshot.atr_ratio,
+            snapshot.squeeze,
         )
         orch.logger.info(
-            "  ESTRUTURA    | Hurst=%.2f | Z=%.2f | body=%.2fATR | wick=%.2f/%.2f | dir=%+.2f | streak=%+.2f",
+            "  ESTRUTURA    | Hurst%d=%.2f | Z%d=%.2f | body=%.2fATR | wick=%.2f/%.2f | dir=%+.2f | streak=%+.2f",
+            cfg.hurst_window,
             snapshot.hurst_14,
+            cfg.zscore_window,
             snapshot.session_zscore,
             snapshot.body_atr,
             snapshot.upper_wick_atr,
