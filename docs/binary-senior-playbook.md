@@ -11,9 +11,9 @@
 ## 2. Checklist de Execucao do Ciclo M5
 
 1. **Janela Temporal (`max_entry_delay_seconds: 15`):** rejeita entradas atrasadas apos o fechamento da vela M5 (`atraso_vela`).
-2. **Faixa de Probabilidade (`min_probability: 0.57`, `max_probability: 0.74`):** bloqueia sinais abaixo do ponto de equilibrio do payout (`prob_abaixo_minimo`) e climax extremos (`climax_probabilidade`), com `bb_extreme_margin: 0.08` (`bb_extreme_requires_counter_candle: true`).
+2. **Faixa de Probabilidade (`min_probability: 0.562`, `max_probability: 0.74`):** bloqueia sinais abaixo do ponto de equilibrio do payout (`prob_abaixo_minimo`) e climax extremos (`climax_probabilidade`), com `bb_extreme_margin: 0.08` (`bb_extreme_requires_counter_candle: true`).
 3. **Viabilidade Economica (`min_payout_rate: 0.75`):** valida payout liquido minimo na cotacao preliminar e final (`payout_baixo`), evitando degradacao de break-even.
-4. **Guarda de Derrapagem (`max_adverse_spot_slippage_atr: 0.08`):** `SPOT_SLIP_VETO` aborta a compra se o `spot` da proposta ja se deslocou contra a direcao acima de `0.08 ATR` em relacao ao `close_t`.
+4. **Guarda de Derrapagem (`max_adverse_spot_slippage_atr: 0.18`):** `SPOT_SLIP_VETO` aborta a compra se o `spot` da proposta ja se deslocou contra a direcao acima de `0.18 ATR` em relacao ao `close_t`.
 5. **Reconciliacao Ativa (`PurchaseIntent`):** em queda de socket ou timeout de compra, reconcilia o contrato diretamente via `portfolio` e `profit_table` antes de liberar o ciclo seguinte.
 
 ---

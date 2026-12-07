@@ -37,8 +37,8 @@ Ponto de entrada unico e soberano para agentes autonomos de IA e desenvolvedores
 
 ### Gestao de Capital e Dimensionamento (`kelly_selective`):
 - **Kelly Fracionado:** `f=(b*p-(1-p))/b`, multiplicador e teto base configuraveis via `risk_management.kelly.fraction` (atual `0.05`) e `risk_management.kelly.max_base_pct` (atual `0.0125`) com payout liquido cotado. Nao elevar probabilidades para fabricar edge.
-- **Modo Seletivo (`kelly_selective`):** Com `floor_enabled: false`, `skip_policy.min_probability: 0.57`, `skip_policy.max_probability: 0.74`, `bb_extreme_margin: 0.08` e `bb_extreme_requires_counter_candle: true`, ciclos sem vantagem matematica positiva (`edge <= 0`) ou em climax extremo sao vetados (`SKIP`), sem travar continuacoes a favor da tendencia.
-- **Protecao de Derrapagem:** `orchestrator.execution.max_adverse_spot_slippage_atr` (`0.08 ATR`) veta compras cujo `spot` na cotacao ja se deslocou contra a direcao acima do limite configurado.
+- **Modo Seletivo (`kelly_selective`):** Com `floor_enabled: false`, `skip_policy.min_probability: 0.562`, `skip_policy.max_probability: 0.74`, `bb_extreme_margin: 0.08` e `bb_extreme_requires_counter_candle: true`, ciclos sem vantagem matematica positiva (`edge <= 0`) ou em climax extremo sao vetados (`SKIP`), sem travar continuacoes a favor da tendencia.
+- **Protecao de Derrapagem:** `orchestrator.execution.max_adverse_spot_slippage_atr` (`0.18 ATR`) veta compras cujo `spot` na cotacao ja se deslocou contra a direcao acima do limite configurado.
 - **Modelo Base Laya:** Operacao exclusiva com o modelo base `convaiinnovations/laya` (`vegaml=False`), sem fine-tuning local ou checkpoints promovidos.
 - **Make e CUDA:** `make app-cuda-install` instala PyTorch CUDA; `make app-cuda-check` e `make app-cuda-runtime-check` validam inferencia e GPU sem ordens. `make app-run` verifica CUDA antes de iniciar pelo Makefile.
 - **Organizacao do Make:** Ajuda compacta em App, CI/CD e Docker, somente comandos e descricoes objetivas em uma frase; CI/CD subdividido em Local, Pre-commit e Workflows. Sem metadados, caminhos ou tutoriais no menu. Rotina diaria: docker-up seguido de app-run.

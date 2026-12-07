@@ -458,7 +458,7 @@
               },
               {
                 "color": "green",
-                "value": 57.0
+                "value": 56.2
               }
             ]
           },
@@ -811,7 +811,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Corte 57.00%"
+              "options": "Corte 56.20%"
             },
             "properties": [
               {
@@ -849,12 +849,12 @@
           "refId": "A"
         },
         {
-          "expr": "57.0",
-          "legendFormat": "Corte 57.00%",
+          "expr": "56.2",
+          "legendFormat": "Corte 56.20%",
           "refId": "B"
         }
       ],
-      "title": "Probabilidade Laya vs Corte Minimo (57.00%)",
+      "title": "Probabilidade Laya vs Corte Minimo (56.20%)",
       "type": "timeseries"
     },
     {

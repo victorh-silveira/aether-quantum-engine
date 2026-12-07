@@ -51,9 +51,9 @@
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
       "enabled": true,
-      "min_probability": 0.57,
+      "min_probability": 0.562,
       "max_probability": 0.74,
-      "min_body_atr": 0.12,
+      "min_body_atr": 0.06,
       "max_abs_zscore": 2.5,
       "bb_extreme_margin": 0.08,
       "bb_extreme_requires_counter_candle": true,
@@ -160,7 +160,7 @@
     "watchdog_stale_tick_seconds": 300,
     "ws_reconnect_delay_seconds": 8,
     "execution": {
-      "max_adverse_spot_slippage_atr": 0.08,
+      "max_adverse_spot_slippage_atr": 0.18,
       "proposal_retry_scales": [
         0.85,
         0.7,

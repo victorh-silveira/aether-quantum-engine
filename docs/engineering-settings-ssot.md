@@ -16,7 +16,7 @@ O arquivo `config/settings.json` e a fonte unica de verdade (SSOT) para configur
 - `risk_management.params`: fonte unica de `duration: 5`, `duration_unit: "m"`, `stake_min: 1.0`, `min_stake_pct: 0.01`, `max_stake_pct: 0.05`, `min_payout_rate: 0.75`, `stop_win_pct: 0.02`.
 - `risk_management.kelly`: `mode: "kelly_selective"`, `floor_enabled: false`, `fraction: 0.05` (multiplicador da fracao Kelly positiva) e `max_base_pct: 0.0125` (teto base de 1,25%); nao fabricar probabilidade minima.
 - `risk_management.recovery`: `enabled: false`, `method: "payout_amortization"`, `reference_commit: "460c4f41"`.
-- `orchestrator`: intervalos de reconciliacao, cadencia M5 (`300s`) e `execution.max_adverse_spot_slippage_atr: 0.08` (`SPOT_SLIP_VETO` pre-compra em unidades de `ATR(14)`).
+- `orchestrator`: intervalos de reconciliacao, cadencia M5 (`300s`) e `execution.max_adverse_spot_slippage_atr: 0.18` (`SPOT_SLIP_VETO` pre-compra em unidades de `ATR(14)`).
 - `infra` e `telemetry`: configuracao de Redis, TimescaleDB, MinIO e servidor Prometheus local.
 - `trading`: `mode` (`demo` ou `real`) e `deriv_app_id` (lido em conjunto com variaveis de ambiente).
 
