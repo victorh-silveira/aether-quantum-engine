@@ -1,3 +1,9 @@
+## [6.7.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.0...v6.7.1) (2026-12-07)
+
+### Correcoes de Bug
+
+* **engine:** distinguir vetos economicos e validar a frequencia do Laya ([1b34951](https://github.com/victorh-silveira/aether-quantum-engine/commit/1b349515bedb09eb6b50d92ce9d748a463eaf371))
+
 ## [6.7.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.6.0...v6.7.0) (2026-12-07)
 
 ### Funcionalidades
