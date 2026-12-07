@@ -68,14 +68,19 @@ def test_build_technical_narrative_covers_all_regimes():
         "R_10",
         {
             "close": 105.0,
+            "ema_5": 104.5,
             "ema_9": 104.0,
             "ema_20": 102.0,
             "ema_50": 100.0,
             "ema_spread_atr": 1.0,
+            "ema9_slope": 0.25,
             "ema20_slope": 0.2,
             "adx_14": 26.0,
             "di_diff_14": 5.0,
             "hurst_14": 0.65,
+            "efficiency_ratio": 0.42,
+            "ema20_dist_atr": 1.5,
+            "clv": 0.75,
             "macd_hist": 0.5,
             "macd_hist_delta": 0.1,
             "rsi_7": 72.0,
@@ -83,51 +88,65 @@ def test_build_technical_narrative_covers_all_regimes():
             "stoch_k": 85.0,
             "cci_14": 120.0,
             "bollinger_pct_b": 0.9,
+            "keltner_pct_b": 1.15,
             "atr_14": 2.0,
-            "streak": 2.0,
+            "streak": 3.0,
             "body_atr": 0.5,
         },
         candles,
     )
     assert (
-        "bullish (rising, price above EMA9/EMA20)" in bull
-        and "strong trend" in bull
+        "bullish immediate flow, clean bullish close near high" in bull
         and "overbought" in bull
         and "near upper band" in bull
+        and "bullish background" in bull
+        and "upside Keltner/RSI exhaustion" in bull
     )
     bear = build_technical_narrative(
         "R_10",
         {
             "close": 95.0,
+            "ema_5": 96.0,
             "ema_9": 97.0,
             "ema_20": 98.0,
             "ema_50": 100.0,
+            "ema_spread_atr": -1.0,
+            "ema9_slope": -0.25,
             "ema20_slope": -0.2,
             "adx_14": 21.0,
             "di_diff_14": -4.0,
             "hurst_14": 0.40,
+            "clv": -0.75,
             "macd_hist": -0.5,
             "macd_hist_delta": -0.1,
+            "rsi_7": 25.0,
             "rsi_14": 30.0,
             "bollinger_pct_b": 0.1,
+            "keltner_pct_b": -0.15,
             "atr_ratio": 1.20,
+            "body_atr": 0.90,
+            "streak": -3.0,
         },
         candles,
     )
     assert (
-        "bearish (falling, price below EMA9/EMA20)" in bear
-        and "moderate trend" in bear
+        "bearish immediate flow, clean bearish close near low" in bear
         and "oversold" in bear
         and "near lower band" in bear
         and "expanding" in bear
+        and "bearish background" in bear
+        and "downside Keltner/RSI exhaustion" in bear
+        and "oversized bar inside low-Hurst range" in bear
     )
     neutral = build_technical_narrative(
         "R_10",
         {
-            "close": 99.0,
+            "close": 101.0,
+            "ema_5": 100.0,
             "ema_9": 100.0,
             "ema_20": 98.0,
             "ema_50": 97.0,
+            "ema9_slope": -0.1,
             "ema20_slope": -0.1,
             "macd_hist": 0.2,
             "macd_hist_delta": -0.1,
@@ -136,66 +155,41 @@ def test_build_technical_narrative_covers_all_regimes():
         candles,
     )
     assert (
-        "mixed/transition (falling, price between EMA9/EMA20)" in neutral
-        and "weak ranging" in neutral
+        "transitional immediate flow, neutral mid-range bar" in neutral
         and "bullish fading" in neutral
         and "neutral" in neutral
         and "mid-band" in neutral
         and "compressed" in neutral
+        and "flat background" in neutral
+        and "Room available" in neutral
     )
     over_up = build_technical_narrative("R_10", {"bollinger_pct_b": 0.98, "hurst_14": 0.60, "squeeze": 1.0}, candles)
-    assert (
-        "overextended above upper band" in over_up
-        and "overbought" in over_up
-        and "trending" in over_up
-        and "squeeze=on" in over_up
-    )
+    assert "overextended above upper band" in over_up and "overbought" in over_up and "squeeze=on" in over_up
     over_dn = build_technical_narrative(
-        "R_10", {"bollinger_pct_b": 0.02, "ema20_slope": 0.0, "di_diff_14": 0.0, "hurst_14": 0.50}, candles
+        "R_10",
+        {
+            "bollinger_pct_b": 0.02,
+            "ema20_slope": 0.0,
+            "di_diff_14": 0.0,
+            "hurst_14": 0.50,
+            "macd_hist": -0.2,
+            "macd_hist_delta": 0.1,
+        },
+        candles,
     )
-    assert (
-        "overextended below lower band" in over_dn
-        and "oversold" in over_dn
-        and "flat" in over_dn
-        and "balanced DI" in over_dn
-        and "random" in over_dn
-    )
+    assert "overextended below lower band" in over_dn and "oversold" in over_dn and "bearish fading" in over_dn
     cautions = build_technical_narrative(
         "R_10",
-        {
-            "close": 99.0,
-            "ema_9": 100.0,
-            "ema_20": 98.0,
-            "ema_50": 97.0,
-            "ema20_slope": 0.1,
-            "candle_dir": -1.0,
-            "macd_hist_delta": -0.2,
-            "body_atr": 0.45,
-            "upper_wick_atr": 0.50,
-        },
+        {"close": 99.0, "upper_wick_atr": 0.50, "clv": 0.0},
         candles,
     )
-    assert "pullback below EMA9" in cautions
-    assert "strong bearish counter-impulse" in cautions
-    assert "upper rejection wick" in cautions
+    assert "upper-wick rejection" in cautions
     cautions_bear = build_technical_narrative(
         "R_10",
-        {
-            "close": 101.0,
-            "ema_9": 100.0,
-            "ema_20": 102.0,
-            "ema_50": 103.0,
-            "ema20_slope": -0.1,
-            "candle_dir": 1.0,
-            "macd_hist_delta": 0.2,
-            "body_atr": 0.45,
-            "lower_wick_atr": 0.50,
-        },
+        {"close": 101.0, "lower_wick_atr": 0.50, "clv": 0.0},
         candles,
     )
-    assert "rebound above EMA9" in cautions_bear
-    assert "strong bullish counter-impulse" in cautions_bear
-    assert "lower rejection wick" in cautions_bear
+    assert "lower-wick rejection" in cautions_bear
 
 
 def test_extract_choice_probs_handles_real_schema_and_ties():

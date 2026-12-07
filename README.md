@@ -44,10 +44,10 @@ flowchart LR
     IND --> NAR["laya_narrative (contexto causal em 3 estados)"]
     NAR --> CTX["LayaContext (tokenizer real, dropped=0)"]
     CTX --> LAYA["LayaDecisionAdapter (passadas simetricas CALL/PUT + PUT/CALL)"]
-    LAYA --> SKIP{"laya.skip_policy (min_probability >= 56.20%)"}
+    LAYA --> SKIP{"laya.skip_policy (min_probability >= 55.80%)"}
     SKIP -- "SKIP" --> LOG["Log SKIP | ... (sem chamar proposal)"]
     SKIP -- "EXECUTAR" --> QUOTE["quote_laya_sizing + resize_laya_proposal"]
-    QUOTE --> SLIP{"SPOT_SLIP_VETO (<= 0.10 ATR)"}
+    QUOTE --> SLIP{"SPOT_SLIP_VETO (<= 0.18 ATR)"}
     SLIP -- "DERRAPAGEM ADVERSA" --> VETO["SKIP | spot_slippage (aborta compra)"]
     SLIP -- "OK" --> INTENT["PurchaseIntent + Buy WSS 5m alinhado ao fechamento"]
     INTENT --> SETTLE["Redis ZSET + TimescaleDB -> Reconciliacao ativa"]
@@ -59,7 +59,7 @@ flowchart LR
 ### Garantias de Execucao e Resiliencia
 
 1. **Inferencia Simetrica e Sem Truncamento:** o `LayaDecisionAdapter` executa duas passadas (`CALL/PUT` e `PUT/CALL`) via `average_symmetric_probs`, eliminando vies posicional, enquanto `encode_laya_context` e `validate_laya_usage` rejeitam qualquer truncamento de tokens (`dropped > 0`).
-2. **Dimensionamento `kelly_selective`:** calcula a fracao Kelly liquida sobre o payout real cotado na Deriv (`f = (b * p - (1 - p)) / b`, `fraction = 0.05`, `max_base_pct = 1.25%`, teto absoluto `5.00%`). Com `floor_enabled: false`, `min_probability: 0.57` e `max_probability: 0.74`, ciclos sem vantagem matematica positiva (`edge <= 0`) ou em climax extremo sao vetados.
+2. **Dimensionamento `kelly_selective`:** calcula a fracao Kelly liquida sobre o payout real cotado na Deriv (`f = (b * p - (1 - p)) / b`, `fraction = 0.05`, `max_base_pct = 1.25%`, teto absoluto `5.00%`). Com `floor_enabled: false`, `min_probability: 0.558` e `max_probability: 0.695`, ciclos sem vantagem matematica positiva (`edge <= 0`) ou em climax extremo sao vetados.
 3. **Guarda Pre-Compra contra Derrapagem (`SPOT_SLIP_VETO`):** `validate_adverse_spot_slippage` compara o `spot` em tempo real da proposta contra o `close` da vela fechada em unidades de `ATR(10)`, vetando entradas que ja se deslocaram contra a direcao acima de `0.08 ATR`.
 4. **Reconciliacao Ativa e Estado:** `PurchaseIntent` protege o ciclo contra quedas de WebSocket entre `proposal` e `buy`, reconciliando contratos pendentes diretamente contra `portfolio` e `profit_table` da Deriv, com fila de liquidacao em **Redis ZSET** e auditoria historica em **TimescaleDB**.
 5. **Stop-Win Realizado:** `stop_win_pct` (`2.00%`) e avaliado exclusivamente sobre `realized_session_pnl`, imune a movimentacoes externas de saldo.
@@ -72,7 +72,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `anchor` / `symbols` | `R_10` | `["R_10"]` | Ativo sintetico unico em velas M5 (`300s`) |
 | `laya` | `model_id` | `convaiinnovations/laya` | Modelo base `vegaml=False` com inferencia GPU CUDA |
-| `laya.skip_policy` | `min_probability` / `max_probability` | `0.57` / `0.74` | Faixa util acima do break-even sem climax extremo |
+| `laya.skip_policy` | `min_probability` / `max_probability` | `0.558` / `0.695` | Faixa util acima do break-even sem climax extremo |
 | `laya.skip_policy` | `max_entry_delay_seconds` | `15` | Janela maxima apos fechamento da vela M5 |
 | `orchestrator.execution` | `max_adverse_spot_slippage_atr` | `0.08` | Limite maximo de derrapagem adversa na proposta |
 | `risk_management.kelly` | `mode` / `floor_enabled` | `kelly_selective` / `false` | Opera somente com edge positivo |

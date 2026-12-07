@@ -304,9 +304,9 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
         bollinger_pct_b=0.62,
     )
     v5 = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c5_snap, cfg)
-    assert v5.should_skip is True and v5.reason == "contra_momentum_vela_e_macd"
+    assert v5.should_skip is True and "contra_impulso_forte" in v5.reason
 
-    # c3: climax >= 74% bloqueia; trend streak=+4 permite (max_same_streak=6)
+    # c3: climax >= 69.5% bloqueia; trend streak=+2 permite (max_same_streak=6)
     c3_climax = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.7673), _snapshot(streak=4.0), cfg)
     assert c3_climax.should_skip is True and "climax_probabilidade" in c3_climax.reason
     c3_trend = evaluate_laya_skip(
@@ -320,15 +320,31 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     c8_trend = replace(_snapshot(candle_dir=-1.0, macd_hist_delta=-0.10, streak=-1.0), bollinger_pct_b=0.09)
     assert evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.6482), c8_trend, cfg).should_skip is False
 
-    # c17: stoch_k < stoch_d em contra-vela mesmo com MACD defasado positivo
+    # c17: stoch_k < stoch_d em contra-vela bloqueia quando block_counter_momentum esta ativo
     c17_snap = replace(
         _snapshot(candle_dir=-1.0, macd_hist_delta=0.01, streak=-2.0),
         bollinger_pct_b=0.76,
         stoch_k=76.54,
         stoch_d=88.98,
     )
-    v17 = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c17_snap, cfg)
+    cm_cfg = {"laya": {"skip_policy": {"enabled": True, "block_counter_momentum": True}}}
+    v17 = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c17_snap, cm_cfg)
     assert v17.should_skip is True and v17.reason == "contra_momentum_vela_e_macd"
+
+    # Novos guardrails anti-exaustao: Keltner, impulso esticado em range de baixo Hurst e pullback macro
+    kc_snap = replace(_snapshot(), keltner_pct_b=1.18)
+    assert "exaustao_keltner" in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.62), kc_snap, cfg).reason
+    kc_put = replace(_snapshot(candle_dir=-1.0), keltner_pct_b=-0.15)
+    assert "exaustao_keltner" in evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.62), kc_put, cfg).reason
+    lh_snap = replace(_snapshot(candle_dir=1.0), hurst_14=0.49, body_atr=0.96)
+    assert (
+        "impulso_esticado_range" in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.60), lh_snap, cfg).reason
+    )
+    macro_snap = replace(_snapshot(candle_dir=-1.0, streak=-4.0), ema_spread_atr=1.09)
+    assert (
+        "exaustao_pullback_macro"
+        in evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.60), macro_snap, cfg).reason
+    )
 
     # max_counter_streak=2 e max_same_streak=4 bloqueiam quando block_counter_momentum esta desativado
     streak_cfg = {"laya": {"skip_policy": {"enabled": True, "max_counter_streak": 2, "max_same_streak": 4}}}

@@ -139,3 +139,7 @@ def test_indicator_config_ssot_parity_with_settings_json():
 
     settings = load_settings_json()
     assert resolve_indicator_config(settings) == IndicatorConfig()
+    single = compute_indicators(_make_candles(1, step=0.0))
+    assert single.session_zscore == 0.0
+    assert -1.0 <= single.clv <= 1.0
+    assert single.efficiency_ratio == 0.0

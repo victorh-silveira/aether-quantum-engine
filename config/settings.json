@@ -42,7 +42,8 @@
       "bollinger_std": 2.0,
       "keltner_atr_mult": 1.5,
       "hurst_window": 32,
-      "zscore_window": 48
+      "zscore_window": 48,
+      "er_period": 10
     },
     "invert_direction_demo": false,
     "minority_margin_demo_pp": 0.0,
@@ -51,8 +52,8 @@
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
       "enabled": true,
-      "min_probability": 0.562,
-      "max_probability": 0.74,
+      "min_probability": 0.558,
+      "max_probability": 0.695,
       "min_body_atr": 0.06,
       "max_abs_zscore": 2.5,
       "bb_extreme_margin": 0.08,
@@ -63,10 +64,15 @@
       "min_atr_ratio": 0.0,
       "max_atr_ratio": 0.0,
       "max_entry_delay_seconds": 15,
-      "block_counter_momentum": true,
+      "block_counter_momentum": false,
       "block_strong_counter_trend": false,
       "max_counter_streak": 3,
-      "max_same_streak": 6
+      "max_same_streak": 6,
+      "max_keltner_pct_b": 1.12,
+      "low_hurst_threshold": 0.5,
+      "max_low_hurst_body_atr": 0.8,
+      "max_macro_opposed_streak": 3,
+      "macro_opposed_spread_atr": 0.5
     }
   },
   "api_config": {

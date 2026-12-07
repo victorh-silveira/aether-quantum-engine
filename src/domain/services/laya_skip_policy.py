@@ -122,4 +122,34 @@ def evaluate_laya_skip(
     max_ratio = float(policy.get("max_atr_ratio", 0.0) or 0.0)
     if (min_ratio > 0.0 and snapshot.atr_ratio < min_ratio) or (max_ratio > 0.0 and snapshot.atr_ratio > max_ratio):
         return SkipVerdict(should_skip=True, reason=f"volatilidade_anomala(ratio={snapshot.atr_ratio:.2f})")
+    max_kc = float(policy.get("max_keltner_pct_b", 0.0) or 0.0)
+    if max_kc > 0.0 and (
+        (sign > 0.0 and snapshot.keltner_pct_b >= max_kc) or (sign < 0.0 and snapshot.keltner_pct_b <= (1.0 - max_kc))
+    ):
+        return SkipVerdict(should_skip=True, reason=f"exaustao_keltner(KC%B={snapshot.keltner_pct_b:.2f})")
+    low_h = float(policy.get("low_hurst_threshold", 0.0) or 0.0)
+    max_lh_body = float(policy.get("max_low_hurst_body_atr", 0.0) or 0.0)
+    if (
+        low_h > 0.0
+        and max_lh_body > 0.0
+        and snapshot.hurst_14 <= low_h
+        and (snapshot.candle_dir * sign) > 0.0
+        and snapshot.body_atr >= max_lh_body
+    ):
+        return SkipVerdict(
+            should_skip=True,
+            reason=f"impulso_esticado_range(H={snapshot.hurst_14:.2f},body={snapshot.body_atr:.2f}ATR)",
+        )
+    max_opp_streak = int(policy.get("max_macro_opposed_streak", 0) or 0)
+    opp_spread = float(policy.get("macro_opposed_spread_atr", 0.0) or 0.0)
+    if (
+        max_opp_streak > 0
+        and opp_spread > 0.0
+        and (snapshot.streak * sign) >= float(max_opp_streak)
+        and (snapshot.ema_spread_atr * sign) <= -opp_spread
+    ):
+        return SkipVerdict(
+            should_skip=True,
+            reason=f"exaustao_pullback_macro(streak={snapshot.streak:+.0f},spread={snapshot.ema_spread_atr:+.2f}ATR)",
+        )
     return SkipVerdict(should_skip=False, reason="")

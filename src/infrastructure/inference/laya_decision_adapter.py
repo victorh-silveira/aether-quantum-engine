@@ -47,10 +47,10 @@ def _finite_probability(value: Any, default: float = 0.5) -> float:
 _LAYA_QUESTIONS = {
     "direction": {
         "type": "choice",
-        "instructions": "Based on the technical analysis below, will the next 5-minute candle close higher (CALL) or lower (PUT)?",
+        "instructions": "Evaluate the M5 candle microstructure and immediate momentum in `analysis`: will the next 5-minute candle of R_10 close higher (CALL) or lower (PUT)?",
         "criteria": {
-            "CALL": "Bullish continuation or oversold rebound; price closes higher.",
-            "PUT": "Bearish continuation or overbought pullback; price closes lower.",
+            "CALL": "Fresh unexhausted bullish impulse in `analysis` (positive CLV close near high without heavy upper wick, rising short EMA5/EMA9 slope or positive MACD delta, or oversold bounce inside macro uptrend) with room before upper Keltner exhaustion.",
+            "PUT": "Fresh unexhausted bearish impulse in `analysis` (negative CLV close near low without heavy lower wick, falling short EMA5/EMA9 slope or negative MACD delta, or overbought rejection inside macro downtrend) with room before lower Keltner exhaustion.",
         },
     }
 }
@@ -92,6 +92,9 @@ def _format_candles_summary(candles: list[Candle], limit: int = 8) -> list[dict[
             "d": round(bar.close - bar.open, 2),
             "u": round(bar.high - max(bar.open, bar.close), 2),
             "l": round(min(bar.open, bar.close) - bar.low, 2),
+            "clv": round(((bar.close - bar.low) - (bar.high - bar.close)) / (bar.high - bar.low), 2)
+            if (bar.high - bar.low) > 1e-12
+            else 0.0,
         }
         for idx, bar in enumerate(tail)
     ]

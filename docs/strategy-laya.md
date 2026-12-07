@@ -6,7 +6,7 @@ Na versao `6.0.0` (`main`), o motor opera exclusivamente com inferencia direta e
 
 - **Ativo:** `R_10` (Volatility 10 Index — operacao 24/7).
 - **Timeframe e Contrato:** velas fechadas **M5 (`300s`)**, contratos Rise/Fall de **5 minutos** (`duration=5`, `duration_unit="m"`).
-- **Politica de SKIP Configuravel:** Todo ciclo M5 gera uma decisao `CALL` ou `PUT` pelo Laya (em caso de empate exato `P(CALL) == P(PUT)`, aplica-se desempate deterministico `ema_20 >= ema_50 -> CALL`, senao `PUT`). Em seguida, `laya.skip_policy` em `config/settings.json` (`enabled`, `min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`) decide antes da cotacao na Deriv se o ciclo e executado ou registrado como `SKIP | ...`.
+- **Politica de SKIP Configuravel:** Todo ciclo M5 gera uma decisao `CALL` ou `PUT` pelo Laya (em caso de empate exato `P(CALL) == P(PUT)`, aplica-se desempate deterministico `ema_20 >= ema_50 -> CALL`, senao `PUT`). Em seguida, `laya.skip_policy` em `config/settings.json` (`enabled`, `min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr`) decide antes da cotacao na Deriv se o ciclo e executado ou registrado como `SKIP | ...`.
 
 ---
 
@@ -33,7 +33,7 @@ A inferencia executa duas passadas simetricas completas (`CALL/PUT` e `PUT/CALL`
 Implementado em `src/domain/risk/kelly_recovery.py` e `src/infrastructure/handlers/trade_handler_proposal_quote.py`:
 
 - Kelly bruto `f=(b*p-(1-p))/b`; aplicar `risk_management.kelly.fraction` (`0.05`) somente a parte positiva, limitado pelo teto base `risk_management.kelly.max_base_pct` (`0.0125` = `1.25%`) e teto absoluto `5.00%`.
-- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.562`, `max_probability: 0.74`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true`, `max_counter_streak: 3`, `max_same_streak: 6`): ciclos com `edge <= 0`, contra-vela em extremo de banda ou climax extremo retornam `SKIP`, preservando continuacoes limpas a favor da tendencia.
+- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.558`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true`, `max_counter_streak: 3`, `max_same_streak: 6`, `max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`): ciclos com `edge <= 0`, exaustao em Keltner, impulso esticado em range ou climax extremo retornam `SKIP`.
 - Guarda pre-compra (`SPOT_SLIP_VETO`): `max_adverse_spot_slippage_atr = 0.18` bloqueia ordens cujo `spot` da cotacao ja se deslocou contra a direcao alem de `0.18 ATR` em relacao a `close_t`.
 - Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.02`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
 

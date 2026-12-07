@@ -96,11 +96,15 @@ def log_laya_cycle_decision(
             snapshot.squeeze,
         )
         orch.logger.info(
-            "  ESTRUTURA    | Hurst%d=%.2f | Z%d=%.2f | body=%.2fATR | wick=%.2f/%.2f | dir=%+.2f | streak=%+.2f",
+            "  ESTRUTURA    | Hurst%d=%.2f | ER%d=%.2f | Z%d=%.2f | dEMA20=%+.2fATR | CLV=%+.2f | body=%.2fATR | wick=%.2f/%.2f | dir=%+.2f | streak=%+.2f",
             cfg.hurst_window,
             snapshot.hurst_14,
+            cfg.er_period,
+            snapshot.efficiency_ratio,
             cfg.zscore_window,
             snapshot.session_zscore,
+            snapshot.ema20_dist_atr,
+            snapshot.clv,
             snapshot.body_atr,
             snapshot.upper_wick_atr,
             snapshot.lower_wick_atr,

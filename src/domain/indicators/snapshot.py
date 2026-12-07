@@ -54,6 +54,9 @@ class IndicatorSnapshot:
     ema9_slope: float = 0.0
     roc_3: float = 0.0
     squeeze: float = 0.0
+    clv: float = 0.0
+    efficiency_ratio: float = 0.0
+    ema20_dist_atr: float = 0.0
 
     def to_dict(self) -> dict[str, float]:
         """Converte todos os indicadores para dicionario serializavel."""

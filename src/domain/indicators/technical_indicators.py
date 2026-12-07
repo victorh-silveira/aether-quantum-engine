@@ -6,6 +6,7 @@ from math import log
 from typing import Any
 
 from src.domain.indicators.indicator_config import IndicatorConfig, resolve_indicator_config
+from src.domain.indicators.microstructure import calc_microstructure
 from src.domain.indicators.snapshot import IndicatorSnapshot
 from src.domain.models.market_data import Candle
 
@@ -192,34 +193,6 @@ def _calc_bands_and_hurst(
     return bb_b, bb_w, kc_b, squeeze, hurst
 
 
-def _calc_microstructure(
-    bars: list[Candle], atr_fast: float, zscore_win: int = 48
-) -> tuple[float, float, float, int, int, float]:
-    """Calcula corpo/pavios normalizados, direcao, streak e Z-score rolante estacionario."""
-    last = bars[-1]
-    norm = atr_fast if atr_fast > 1e-12 else max(last.high - last.low, 1e-12)
-    body_atr = abs(last.close - last.open) / norm
-    upper_atr = (last.high - max(last.open, last.close)) / norm
-    lower_atr = (min(last.open, last.close) - last.low) / norm
-    c_dir = 1 if last.close > last.open else (-1 if last.close < last.open else 0)
-    streak = 0
-    if c_dir != 0:
-        for bar in reversed(bars):
-            b_dir = 1 if bar.close > bar.open else (-1 if bar.close < bar.open else 0)
-            if b_dir != c_dir:
-                break
-            streak += c_dir
-    roll_bars = bars[-max(2, zscore_win) :]
-    sess_tps = [(b.high + b.low + b.close) / 3.0 for b in roll_bars]
-    if len(sess_tps) >= 2:
-        mean_s = sum(sess_tps) / len(sess_tps)
-        std_s = (sum((x - mean_s) ** 2 for x in sess_tps) / len(sess_tps)) ** 0.5
-        zscore = (last.close - mean_s) / std_s if std_s > 1e-12 else 0.0
-    else:
-        zscore = 0.0
-    return body_atr, upper_atr, lower_atr, c_dir, streak, zscore
-
-
 def compute_indicators(bars: list[Candle], config: dict[str, Any] | None = None) -> IndicatorSnapshot:
     """Calcula o pacote multiescala de indicadores causais sobre velas M5 fechadas."""
     if not bars:
@@ -250,7 +223,9 @@ def compute_indicators(bars: list[Candle], config: dict[str, Any] | None = None)
     bb_b, bb_w, kc_b, squeeze, hurst = _calc_bands_and_hurst(
         closes, ema20_s[-1], atr_f, cfg.bollinger_period, cfg.bollinger_std, cfg.keltner_atr_mult, cfg.hurst_window
     )
-    body_atr, up_atr, lo_atr, c_dir, streak, zscore = _calc_microstructure(bars, atr_f, cfg.zscore_window)
+    body_atr, up_atr, lo_atr, c_dir, streak, zscore, clv, er_val, ema20_dist = calc_microstructure(
+        bars, atr_f, ema20_s[-1], cfg.zscore_window, cfg.er_period
+    )
     return IndicatorSnapshot(
         close=closes[-1],
         ema_9=ema9_s[-1],
@@ -297,4 +272,7 @@ def compute_indicators(bars: list[Candle], config: dict[str, Any] | None = None)
         ema9_slope=ema9_slope,
         roc_3=roc_fast,
         squeeze=squeeze,
+        clv=clv,
+        efficiency_ratio=er_val,
+        ema20_dist_atr=ema20_dist,
     )

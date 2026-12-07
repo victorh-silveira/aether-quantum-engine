@@ -41,6 +41,7 @@ class IndicatorConfig:
     keltner_atr_mult: float = 1.5
     hurst_window: int = 32
     zscore_window: int = 48
+    er_period: int = 10
 
 
 _FLOAT_FIELDS = frozenset({"bollinger_std", "keltner_atr_mult"})
