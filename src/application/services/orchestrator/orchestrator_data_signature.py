@@ -1,4 +1,4 @@
-"""Assinatura multi-timeframe M3+H2 (prefixos legado m5/m15) com fronteira de 180s para invalidacao de cache."""
+"""Assinatura de estado M5 (300s) para deteccao de fechamento e invalidacao de cache."""
 
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def _last_candle_epoch(candles: list) -> int | None:
 
 
 def get_data_state_signature(orch: Any, *, now: float | None = None) -> str:
-    """Monta assinatura M2+H1 com prefixos legado m5b/m5/m15 (m5b + m5:{sym}@{epoch})."""
+    """Monta assinatura M5 com fronteira fechada (m5b + m5:{sym}@{epoch})."""
     stream = getattr(orch, "stream", None)
     if stream is None:
         return ""

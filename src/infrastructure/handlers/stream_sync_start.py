@@ -25,7 +25,7 @@ def _resolve_macro_d1_cap(handler: Any) -> int:
 
 
 def _resolve_sync_targets(handler: Any) -> tuple[int, int, int]:
-    """Define quantas velas buscar; treino lean foca no micro (TCN)."""
+    """Define quantas velas buscar para warmup M5 e historico diario."""
     lean = bool(handler.config.get("_startup_train_lean"))
     startup = handler.config.get("_startup_fetch_count")
     micro_default = resolve_micro_fetch_count(handler.config)

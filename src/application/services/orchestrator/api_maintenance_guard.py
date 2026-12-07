@@ -147,7 +147,7 @@ def log_api_maintenance_hibernation(orch: Any) -> None:
 
 
 def api_maintenance_blocks_trading_cycle(orch: Any) -> bool:
-    """True quando o ciclo deve ser suspenso sem coletar TCN ou instanciar risco."""
+    """True quando o ciclo deve ser suspenso sem executar inferencia Laya ou instanciar risco."""
     if not orchestrator_api_maintenance_active(orch):
         return False
     log_api_maintenance_hibernation(orch)
