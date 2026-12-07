@@ -179,6 +179,7 @@ services:
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=15d"
       - "--storage.tsdb.retention.size=512MB"
+      - "--enable-feature=exemplar-storage"
       - "--web.enable-lifecycle"
     ports:
       - "127.0.0.1:9090:9090"

@@ -7,10 +7,26 @@ datasources:
     access: proxy
     url: http://aether-observe-traces-tempo:3200
     isDefault: false
-    editable: true
+    editable: false
     jsonData:
       httpMethod: GET
       tracesToMetrics:
+        datasourceUid: prometheus
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        tags:
+          - key: service.name
+            value: service
+          - key: symbol
+            value: symbol
+        queries:
+          - name: "Latencia Laya CUDA (ms)"
+            query: "aether_laya_inference_latency_ms"
+          - name: "Vereditos M5 (EXEC vs SKIP)"
+            query: "aether_trading_gate_verdicts_total{symbol=\"R_10\"}"
+          - name: "Banca da Sessao (USD)"
+            query: "aether_session_balance_usd"
+      serviceMap:
         datasourceUid: prometheus
       nodeGraph:
         enabled: true

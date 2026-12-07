@@ -3,7 +3,9 @@
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "links": [],
+  "links": [
+    { "asDropdown": false, "icon": "external link", "includeVars": true, "keepTime": true, "tags": ["aether"], "targetBlank": false, "title": "Navegar Dashboards Aether", "type": "dashboards" }
+  ],
   "liveNow": true,
   "panels": [
     {
@@ -243,7 +245,8 @@
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 11 },
       "id": 15,
       "targets": [
-        { "expr": "aether_trading_gate_verdicts_total{symbol=\"R_10\"}", "legendFormat": "{{verdict}} ({{reason}})", "refId": "A" }
+        { "expr": "aether_trading_gate_verdicts_total{symbol=\"R_10\"}", "legendFormat": "{{verdict}} ({{reason}})", "refId": "A" },
+        { "exemplar": true, "expr": "aether_laya_trace_events_total{symbol=\"R_10\"}", "legendFormat": "Traces Laya (Exemplars)", "refId": "B" }
       ],
       "title": "Vereditos de Ciclo (EXEC vs SKIP)",
       "type": "timeseries"

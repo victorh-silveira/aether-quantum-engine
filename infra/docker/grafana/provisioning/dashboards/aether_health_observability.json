@@ -3,7 +3,9 @@
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "links": [],
+  "links": [
+    { "asDropdown": false, "icon": "external link", "includeVars": true, "keepTime": true, "tags": ["aether"], "targetBlank": false, "title": "Navegar Dashboards Aether", "type": "dashboards" }
+  ],
   "liveNow": true,
   "panels": [
     {

@@ -8,5 +8,9 @@ datasources:
     url: http://aether-observe-metrics-prometheus:9090
     jsonData:
       timeInterval: 5s
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: tempo
+          urlDisplayLabel: "Ver Trace no Tempo"
     isDefault: true
     editable: false
