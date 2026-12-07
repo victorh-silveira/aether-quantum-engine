@@ -24,7 +24,7 @@ async def main() -> None:
     adapter = LayaDecisionAdapter()
     for label, slope in (("alta", 1.5), ("baixa", -1.5), ("lateral", 0.0)):
         bars = []
-        for index in range(120):
+        for index in range(250):
             epoch = 1_764_000_000 + index * 300
             opening = 4800 + index * slope + math.sin(index * 0.7) * 2
             close = opening + slope + math.sin(index) * 0.5
@@ -39,7 +39,7 @@ async def main() -> None:
                     epoch,
                 )
             )
-        decision = await adapter.decide("R_10", bars, compute_indicators(bars).to_dict(), settings)
+        decision = await adapter.decide("R_10", bars, compute_indicators(bars, settings).to_dict(), settings)
         print(
             json.dumps(
                 {

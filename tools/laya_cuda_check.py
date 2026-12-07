@@ -65,7 +65,7 @@ async def check_laya(settings: dict, torch) -> dict:
     hook = agent.model.register_forward_pre_hook(assert_cuda, with_kwargs=True)
     try:
         bars = sample_bars()
-        indicators = compute_indicators(bars).to_dict()
+        indicators = compute_indicators(bars, settings).to_dict()
         decision = await adapter.decide("R_10", bars, indicators, settings)
         return {
             "model_version": decision.model_version,

@@ -50,6 +50,10 @@ class IndicatorSnapshot:
     session_zscore: float
     plus_di_20: float = 0.0
     minus_di_20: float = 0.0
+    ema_5: float = 0.0
+    ema9_slope: float = 0.0
+    roc_3: float = 0.0
+    squeeze: float = 0.0
 
     def to_dict(self) -> dict[str, float]:
         """Converte todos os indicadores para dicionario serializavel."""

@@ -236,7 +236,7 @@ async def test_bollinger_demo_direction_reaches_quote_and_order(pipeline, monkey
     orch.config["laya"]["minority_margin_demo_pp"] = margin
     snapshot = replace(compute_indicators(bars), bollinger_pct_b=band)
     monkeypatch.setattr(
-        "src.application.services.orchestrator.trading_cycle_entry.compute_indicators", lambda _: snapshot
+        "src.application.services.orchestrator.trading_cycle_entry.compute_indicators", lambda *_a, **_k: snapshot
     )
     original = TradeDirection.CALL if p_call >= 0.5 else TradeDirection.PUT
     p_put = 1 - p_call

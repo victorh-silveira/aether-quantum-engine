@@ -67,7 +67,8 @@ def _closed_m5_candles(orch: Any, symbol: str) -> list[Any]:
 async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     """Calcula indicadores, consulta Laya, registra logs e envia ordem continua."""
     symbol = str(getattr(orch, "anchor", "R_10") or "R_10")
-    candles = candles[-120:]
+    bars_win = int(((orch.config or {}).get("laya", {}).get("indicators", {}) or {}).get("bars_window", 250) or 250)
+    candles = candles[-max(51, bars_win) :]
     closed_at = candles[-1].epoch + 300
     started_age = max(0.0, time.time() - closed_at)
     if reason := laya_entry_delay_reason(orch.config, started_age):
@@ -76,7 +77,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
             inst.record_cycle(symbol, is_execution=False, reason=reason)
         return False
     inference_started = time.monotonic()
-    snapshot = compute_indicators(candles)
+    snapshot = compute_indicators(candles, orch.config)
     try:
         decision = await orch.laya.decide(symbol, candles, snapshot.to_dict(), orch.config)
     except ValueError as exc:

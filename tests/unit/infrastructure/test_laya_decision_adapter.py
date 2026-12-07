@@ -143,10 +143,23 @@ def test_build_technical_narrative_covers_all_regimes():
         and "mid-band" in neutral
         and "compressed" in neutral
     )
-    over_up = build_technical_narrative("R_10", {"bollinger_pct_b": 0.98}, candles)
-    assert "overextended above upper band" in over_up
-    over_dn = build_technical_narrative("R_10", {"bollinger_pct_b": 0.02}, candles)
-    assert "overextended below lower band" in over_dn
+    over_up = build_technical_narrative("R_10", {"bollinger_pct_b": 0.98, "hurst_14": 0.60, "squeeze": 1.0}, candles)
+    assert (
+        "overextended above upper band" in over_up
+        and "overbought" in over_up
+        and "trending" in over_up
+        and "squeeze=on" in over_up
+    )
+    over_dn = build_technical_narrative(
+        "R_10", {"bollinger_pct_b": 0.02, "ema20_slope": 0.0, "di_diff_14": 0.0, "hurst_14": 0.50}, candles
+    )
+    assert (
+        "overextended below lower band" in over_dn
+        and "oversold" in over_dn
+        and "flat" in over_dn
+        and "balanced DI" in over_dn
+        and "random" in over_dn
+    )
     cautions = build_technical_narrative(
         "R_10",
         {
@@ -244,6 +257,7 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
     assert "mode" not in fake.last_state[0]["settings"]
     assert len(fake.last_state[0]["recent_candles"]) == 5
     assert fake.last_state[0]["recent_candles"][-1]["t"] == "t0"
+    assert "u" in fake.last_state[0]["recent_candles"][-1] and "l" in fake.last_state[0]["recent_candles"][-1]
 
     # Inferencia simetrica neutraliza vies posicional e desempata por EMA20 >= EMA50
     class _BiasedAgent:
@@ -284,6 +298,15 @@ async def test_laya_decision_adapter_decide_async(monkeypatch):
 
     from src.infrastructure.inference.laya_decision_adapter import reverse_direction_questions
 
-    rev = reverse_direction_questions({"q1": {"criteria": {"CALL": "up", "PUT": "down"}}, "q2": "plain"})
+    rev = reverse_direction_questions(
+        {
+            "q1": {
+                "instructions": "will it close higher (CALL) or lower (PUT)?",
+                "criteria": {"CALL": "up", "PUT": "down"},
+            },
+            "q2": "plain",
+        }
+    )
     assert list(rev["q1"]["criteria"].keys()) == ["PUT", "CALL"]
+    assert "lower (PUT) or higher (CALL)" in rev["q1"]["instructions"]
     assert rev["q2"] == "plain"

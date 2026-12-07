@@ -22,13 +22,15 @@ def log_laya_cycle_decision(
         orch.logger.info("------------------------------------------------------------------------")
         orch.logger.info("INDICATORS | %s M5 | close=%.2f", decision.symbol, snapshot.close)
         orch.logger.info(
-            "  TENDENCIA    | EMA9=%.2f | EMA20=%.2f | EMA21=%.2f | EMA50=%.2f | "
-            "spread=%.2fATR | sl20=%.2f | sl50=%.2f",
+            "  TENDENCIA    | EMA5=%.2f | EMA9=%.2f | EMA20=%.2f | EMA21=%.2f | EMA50=%.2f | "
+            "spread=%.2fATR | sl9=%.2f | sl20=%.2f | sl50=%.2f",
+            snapshot.ema_5,
             snapshot.ema_9,
             snapshot.ema_20,
             snapshot.ema_21,
             snapshot.ema_50,
             snapshot.ema_spread_atr,
+            snapshot.ema9_slope,
             snapshot.ema20_slope,
             snapshot.ema50_slope,
         )
@@ -53,12 +55,13 @@ def log_laya_cycle_decision(
             snapshot.di_diff_20,
         )
         orch.logger.info(
-            "  OSCILADORES  | CCI14=%.2f | CMO14=%.2f | Stoch=%.2f/%.2f | WR=%.2f | ROC=%.2f",
+            "  OSCILADORES  | CCI=%.2f | CMO=%.2f | Stoch=%.2f/%.2f | WR=%.2f | ROC3=%.2f | ROC9=%.2f",
             snapshot.cci_14,
             snapshot.cmo_14,
             snapshot.stoch_k,
             snapshot.stoch_d,
             snapshot.williams_r_14,
+            snapshot.roc_3,
             snapshot.roc_14,
         )
         orch.logger.info(

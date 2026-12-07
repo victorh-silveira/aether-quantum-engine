@@ -81,7 +81,7 @@ async def infer(adapter: LayaDecisionAdapter, config: dict, pairs: list) -> list
     """Calcula cada decisão uma vez com o mesmo adaptador do ciclo operacional."""
     results = []
     for bars, next_close in pairs:
-        snapshot = compute_indicators(bars)
+        snapshot = compute_indicators(bars, config)
         decision = await adapter.decide("R_10", bars, snapshot.to_dict(), config)
         close = bars[-1].close
         outcome = "CALL" if next_close > close else "PUT" if next_close < close else "EMPATE"

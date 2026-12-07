@@ -54,16 +54,6 @@ _LAYA_QUESTIONS = {
         },
     }
 }
-_LAYA_QUESTIONS_REVERSED = {
-    "direction": {
-        "type": "choice",
-        "instructions": "Based on the technical analysis below, will the next 5-minute candle close higher (CALL) or lower (PUT)?",
-        "criteria": {
-            "PUT": "Bearish continuation or overbought pullback; price closes lower.",
-            "CALL": "Bullish continuation or oversold rebound; price closes higher.",
-        },
-    }
-}
 
 
 def sanitize_settings_context(config: dict[str, Any]) -> dict[str, Any]:
@@ -91,8 +81,8 @@ def _compact_trading_settings(config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _format_candles_summary(candles: list[Candle], limit: int = 6) -> list[dict[str, float | str]]:
-    """Formata fechamentos e deltas relativos das ultimas velas fechadas."""
+def _format_candles_summary(candles: list[Candle], limit: int = 8) -> list[dict[str, float | str]]:
+    """Formata fechamentos, deltas e pavios das ultimas velas fechadas."""
     tail = candles[-max(1, limit) :]
     total = len(tail)
     return [
@@ -100,12 +90,14 @@ def _format_candles_summary(candles: list[Candle], limit: int = 6) -> list[dict[
             "t": f"t-{total - 1 - idx}" if idx < total - 1 else "t0",
             "c": round(bar.close, 2),
             "d": round(bar.close - bar.open, 2),
+            "u": round(bar.high - max(bar.open, bar.close), 2),
+            "l": round(min(bar.open, bar.close) - bar.low, 2),
         }
         for idx, bar in enumerate(tail)
     ]
 
 
-def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 6) -> dict:
+def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 8) -> dict:
     """Monta a entrada causal comum ao dataset e ao motor de execucao."""
     tail = candles[-max(1, limit) :]
     return {
@@ -152,15 +144,22 @@ def _extract_choice_probs(
 
 
 def reverse_direction_questions(questions: dict[str, Any]) -> dict[str, Any]:
-    """Inverte a ordem das opcoes em criteria para inferencia simetrica."""
+    """Inverte a ordem das opcoes e instrucoes para inferencia simetrica."""
     reversed_q: dict[str, Any] = {}
     for q_name, q_body in questions.items():
         if isinstance(q_body, dict) and isinstance(q_body.get("criteria"), dict):
             crit_items = list(q_body["criteria"].items())
-            reversed_q[q_name] = {**q_body, "criteria": dict(reversed(crit_items))}
+            updated = {**q_body, "criteria": dict(reversed(crit_items))}
+            instr = updated.get("instructions")
+            if isinstance(instr, str) and "higher (CALL) or lower (PUT)" in instr:
+                updated["instructions"] = instr.replace("higher (CALL) or lower (PUT)", "lower (PUT) or higher (CALL)")
+            reversed_q[q_name] = updated
         else:
             reversed_q[q_name] = q_body
     return reversed_q
+
+
+_LAYA_QUESTIONS_REVERSED = reverse_direction_questions(_LAYA_QUESTIONS)
 
 
 def average_symmetric_probs(
@@ -192,7 +191,7 @@ class LayaDecisionAdapter:
         self,
         model_id: str = "convaiinnovations/laya",
         device: str = "auto",
-        context_candles: int = 6,
+        context_candles: int = 8,
         agent: Any | None = None,
     ) -> None:
         self.model_id = model_id
@@ -281,7 +280,7 @@ class LayaDecisionAdapter:
             ensure_ascii=False,
             separators=(",", ":"),
         )
-        agent.system_one(warmup_payload, _LAYA_QUESTIONS, max_len=460)
+        agent.system_one(warmup_payload, _LAYA_QUESTIONS, max_len=740)
 
     async def warmup(self) -> None:
         """Executa warmup assincrono do modelo Laya sem bloquear o event loop."""

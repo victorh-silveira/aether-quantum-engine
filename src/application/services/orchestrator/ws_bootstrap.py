@@ -238,7 +238,8 @@ async def start_orchestrator_streams(orch: Orchestrator) -> bool:
         for attempt in range(1, retries + 1):
             orch.logger.debug("STRM: sincronizando velas...")
             try:
-                bars = int((orch.config.get("data_handler") or {}).get("history_bars", 121))
+                dh = orch.config.get("data_handler") or {}
+                bars = int(dh.get("micro_history_bars", dh.get("history_bars", 250)))
                 orch.stream.config["_startup_fetch_count"] = bars
                 reconnect_quiet = bool(getattr(orch, "_streams_ever_started", False))
                 boot_log = orch.logger.debug if reconnect_quiet else orch.logger.info
