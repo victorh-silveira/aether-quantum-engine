@@ -44,10 +44,11 @@ RESET  := \033[0m
 .DEFAULT_GOAL := help
 
 .PHONY: app-run app-test app-lint app-workflows-lint app-validate app-security app-build app-clean app-install \
+	app-rust-lint app-rust-validate app-rust-security app-rust-test app-rust-build \
 	app-cuda-install app-cuda-check app-cuda-runtime-check \
 	app-pre-commit app-pre-commit-run app-commit app-setup-wsl help docker-up docker-down \
 	docker-restart docker-reset docker-clean docker-ps docker-logs \
-	docker-smoke docker-bash docker-hydrate docker-timescale-lifecycle lint test
+	docker-smoke docker-bash docker-hydrate docker-timescale-lifecycle docker-sanitize-run lint test
 
 
 define help_command
@@ -83,7 +84,7 @@ help:
 	$(call help_command,docker-down,Para os containers preservando os dados e volumes)
 	$(call help_command,docker-restart,Reinicia os servicos e aguarda os healthchecks)
 	$(call help_command,docker-ps,Exibe o estado atual dos containers da stack)
-	$(call help_command,docker-logs,Exibe os logs dos servicos com filtro por DOCKER_SERVICE)
+	$(call help_command,docker-logs,Exibe logs continuos dos servicos com filtro por DOCKER_SERVICE)
 	$(call help_command,docker-reset,DESTRUTIVO - apaga dados e artefatos e recria a stack)
 	$(call help_command,docker-clean,DESTRUTIVO - remove containers e volumes persistidos)
 	@printf '$(BLUE)========================================================================$(RESET)\n'
@@ -186,12 +187,8 @@ app-setup-wsl:
 # ------------------------------------------------------------------------------
 
 docker-sanitize-run:
-	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-sanitize-run · limpa checkpoints e artefactos da run anterior"'
+	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-sanitize-run · limpa checkpoints e artefatos da run anterior"'
 	$(PYTHON) scripts/operations/sanitize_fresh_run.py
-
-docker-sanitize-run-keep-meta:
-	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-sanitize-run-keep-meta · limpa TCN/loss/estado (mantem meta_lgbm.pkl)"'
-	$(PYTHON) scripts/operations/sanitize_fresh_run.py --keep-meta-bundle
 
 docker-up:
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-up · Aether stack (profiles: $(DOCKER_PROFILES))"'
@@ -217,9 +214,9 @@ docker-down:
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_nl'
 
 docker-restart:
-	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-restart · reiniciando containers (volumes preservados)"'
+	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-restart · recriando containers (volumes preservados)"'
 	@test -f .env || cp .env.example .env
-	$(DOCKER_COMPOSE) restart
+	$(DOCKER_COMPOSE) up -d --force-recreate --no-build
 	@bash infra/docker/sh/docker-wait-healthy.sh
 	@$(DOCKER_COMPOSE) ps
 
@@ -228,7 +225,7 @@ docker-reset:
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-reset · ATENCAO: sanitiza run + volumes"'
 	@echo -e "$(RED)  Limpando checkpoints/artefactos + volumes Redis/Timescale/MinIO; recria a stack$(RESET)"
 	@echo ""
-	@$(MAKE) --no-print-directory docker-sanitize-run-keep-meta
+	@$(MAKE) --no-print-directory docker-sanitize-run
 	$(DOCKER_COMPOSE) down --volumes --remove-orphans
 	@$(MAKE) --no-print-directory docker-up
 
