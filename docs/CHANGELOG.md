@@ -1,3 +1,9 @@
+## [6.8.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.3...v6.8.0) (2026-12-08)
+
+### Funcionalidades
+
+* **tools:** medir o efeito isolado do Keltner em sombra ([ce2d17a](https://github.com/victorh-silveira/aether-quantum-engine/commit/ce2d17acd730e4458fab4cec1d54272c93f8de1f))
+
 ## [6.7.3](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.2...v6.7.3) (2026-12-08)
 
 ### Correcoes de Bug
