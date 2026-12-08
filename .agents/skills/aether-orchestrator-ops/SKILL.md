@@ -18,3 +18,5 @@ description: "Operacao do orquestrador M5, conexao Deriv WSS, settlement Redis Z
 - **Telemetria:** Prometheus `:9100/metrics`, Grafana `:3000`, Tempo OTLP (`trace_id` por ciclo).
 
 - Na análise de frequência, separar `sem_edge_kelly` de `stake_kelly_inviavel`. O evento `SKIP` econômico inclui payout líquido, equilíbrio e edge.
+
+- Se a recotação convergir pelo valor conservador, o evento `KELLY_RECOTACAO` registra a quarta tentativa, a stake efetiva e o alvo calculado.

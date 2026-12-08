@@ -42,3 +42,5 @@ Expostas em `http://0.0.0.0:9100/metrics` via [`metrics_server.py`](../src/infra
 Para reproduzir uma inferência, correlacionar `epoch`, `sig` e `rubric` em `LAYA_CONTEXT`. O contador `dropped` mede a perda de tokens do estado. A integridade das opções é verificada ao montar as perguntas.
 
 Os vetos econômicos distinguem `sem_edge_kelly` de `stake_kelly_inviavel`. O log do ciclo inclui payout líquido, taxa de equilíbrio e edge. Filtros aplicados antes de cotação registram stake zero.
+
+Correlacionar `KELLY_RECOTACAO` com `PROPOSAL`, `KELLY` e `BUY_TIMING` pelo ciclo ao auditar oscilações nas stakes cotadas.

@@ -7,6 +7,7 @@ import pytest
 
 from src.domain.models.trade import TradeDirection
 from src.infrastructure.handlers.laya_quote_sizing import resize_laya_proposal
+from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
 from src.infrastructure.handlers.trade_handler_proposal_quote import resolve_order_proposal
 from tests.unit.infrastructure.test_trade_handler_laya import _handler
 
@@ -99,6 +100,58 @@ async def test_kelly_selective_converges_despite_payout_cent_rounding():
     )
     assert result[0] == "p_ok"
     assert resolver.await_count == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("result", ["viavel", "acima_alvo", "expirado", "expirado_na_resposta"])
+async def test_conservative_quote_after_observed_cent_rounding(result, monkeypatch, caplog):
+    """Reproduz os tres valores observados e testa a ultima proposta sem enviar compra."""
+    clock = SimpleNamespace(time=lambda: now[0])
+    now = [905.0]
+    monkeypatch.setattr("src.infrastructure.handlers.trade_handler_requests.time", clock)
+    handler = SimpleNamespace(ws=SimpleNamespace(send=AsyncMock(return_value={"balance": {"balance": 9881.41}})))
+    amounts = [(5.07, 9.04), (6.14, 10.95), (6.26, 11.16), (6.04, 10.77 if result == "viavel" else 10.76)]
+    requested = []
+
+    async def resolve(_handler, _symbol, _direction, stake, _params, request, _timeout):
+        """Confere a stake pedida contra o roteiro de respostas da Deriv."""
+        index = len(requested)
+        ask, gross = amounts[index]
+        assert stake == request["amount"] == ask
+        requested.append(stake)
+        if (result == "expirado" and index == 2) or (result == "expirado_na_resposta" and index == 3):
+            now[0] = 916.0
+        return str(index), ask, gross, {}
+
+    params = {
+        "_signal_candle_epoch": 600,
+        "entry_window_seconds": 15,
+        "_laya_sizing": {
+            "probability": 0.5663,
+            "pending": 0,
+            "config": {
+                "params": {"min_payout_rate": 0.75},
+                "kelly": {"mode": "kelly_selective", "floor_enabled": False, "fraction": 0.05},
+                "recovery": {"enabled": False},
+            },
+        },
+    }
+    with caplog.at_level("INFO", logger="AETH"):
+        if result == "viavel":
+            proposal = await resize_laya_proposal(
+                handler, "R_10", TradeDirection.CALL, 5.07, params, {"amount": 5.07}, 10, resolve
+            )
+            assert proposal[:3] == ("3", 6.04, 10.77)
+            assert "KELLY_RECOTACAO | tentativa=4 | stake=$6.04 | alvo=$6.16" in caplog.text
+        else:
+            error = SignalExpiredError if result.startswith("expirado") else RuntimeError
+            match = "expirou" if result.startswith("expirado") else "instavel"
+            with pytest.raises(error, match=match):
+                await resize_laya_proposal(
+                    handler, "R_10", TradeDirection.CALL, 5.07, params, {"amount": 5.07}, 10, resolve
+                )
+    assert requested == ([5.07, 6.14, 6.26] if result == "expirado" else [5.07, 6.14, 6.26, 6.04])
+    assert all(call.args[0] == {"balance": 1} for call in handler.ws.send.await_args_list)
 
 
 @pytest.mark.asyncio

@@ -11,3 +11,5 @@ alwaysApply: true
 - **Formatacao de Logs:** Exibir indicadores, probabilidades, confianca, latencia, duracoes e dinheiro com **duas casas decimais** nos logs Python, preservando precisao integral interna e nas metricas Prometheus.
 
 A política técnica registra stake zero nos ciclos vetados antes da cotação. O dimensionamento separa edge não positivo de stake inviável após consultar payout.
+
+Após três propostas sem convergência, a recotação conservadora do Kelly seletivo valida a fronteira antes de consultar saldo, antes de cotar e ao receber a proposta. O fluxo também valida a fronteira no envio da compra.

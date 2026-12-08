@@ -31,3 +31,5 @@ Todas as 9 rules em `.agents/rules/*.mdc` estao com `alwaysApply: true`.
 A revisão de frequência usa o [replay pareado de política](validacao-rubrica-laya.md) e os motivos econômicos no log do orquestrador.
 
 A comparação direcional entre fechamentos está documentada no [protocolo de validação](validacao-rubrica-laya.md#comparação-direcional).
+
+A recotação conservadora do Kelly tem regressões no módulo `test_laya_final_quote.py` e o contrato está descrito no [guia do orquestrador](engineering-orchestrator.md).

@@ -27,3 +27,5 @@ Mapa SSOT das fontes de log do motor continuo Laya System 1. Contrato normativo:
 
 - OpenTelemetry / Prometheus embutido (`:9100/metrics` no host, `:9090` Prometheus) via `otel_business_instrumentor.py` e `prometheus_business_format.py`.
 - Dashboards Grafana provisionados (`:3000`) e traces no Tempo (`:4318`).
+
+O evento `KELLY_RECOTACAO` identifica a aceitação de uma proposta conservadora na quarta tentativa, com stake efetiva e alvo recalculado.

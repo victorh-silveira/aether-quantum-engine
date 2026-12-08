@@ -22,3 +22,5 @@ A preservacao de capital e o imperativo supremo do motor. O dimensionamento e go
 ## 4. Proibicoes Estritas
 - Proibido fabricar edge minimo ou aumentar stake discricionariamente fora da formula Kelly configurada.
 - Proibido remover tetos de protecao financeira ou travas de saldo minimo.
+
+Na quarta tentativa conservadora, o preço deve corresponder à stake solicitada e caber no Kelly recalculado, sem tolerância acima dele. A tentativa requer Kelly seletivo, piso e recuperação desligados e janela M5 válida.
