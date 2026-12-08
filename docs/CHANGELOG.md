@@ -1,3 +1,9 @@
+## [6.7.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.1...v6.7.2) (2026-12-08)
+
+### Correcoes de Bug
+
+* **engine:** corrigir o contexto da previsao direcional M5 do Laya ([de612e6](https://github.com/victorh-silveira/aether-quantum-engine/commit/de612e6c1e91fa6cf59ca6754179f162d4f52e20))
+
 ## [6.7.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.0...v6.7.1) (2026-12-07)
 
 ### Correcoes de Bug
