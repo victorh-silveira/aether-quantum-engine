@@ -26,3 +26,5 @@ O menu `make help` e compacto: App, CI/CD e Docker, somente comandos essenciais 
 - Validação prospectiva: `python -m tools.laya_shadow` consulta propostas demo e registra resultados hipotéticos por ticks. O relatório de `tools.laya_shadow_report` inclui os sinais vetados e o primeiro contraimpulso.
 
 - Replay direcional: usar `tools.laya_direction_replay` para comparar as duas rubricas nas mesmas velas M5. O relatório mede CALL, PUT, acertos que mudaram e Brier sem seleção por score.
+
+- Use `tools.laya_shadow --keltner` para medir apenas a contribuição do veto de Keltner, com a rubrica operacional e a mesma cotação em ambos os cenários.

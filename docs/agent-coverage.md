@@ -33,3 +33,5 @@ A revisão de frequência usa o [replay pareado de política](validacao-rubrica-
 A comparação direcional entre fechamentos está documentada no [protocolo de validação](validacao-rubrica-laya.md#comparação-direcional).
 
 A recotação conservadora do Kelly tem regressões no módulo `test_laya_final_quote.py` e o contrato está descrito no [guia do orquestrador](engineering-orchestrator.md).
+
+A validação de filtros inclui o [Keltner isolado em sombra](validacao-rubrica-laya.md#keltner-isolado-em-sombra), com cobertura no módulo `test_laya_shadow.py`.

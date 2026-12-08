@@ -15,3 +15,5 @@ Auditar, calibrar e proteger a qualidade estatistica das decisoes do motor **Lay
 Acompanhar os sinais pulados e o primeiro contraimpulso pela [validação em sombra](../../docs/validacao-rubrica-laya.md#validação-prospectiva-em-sombra).
 
 Separar diagnóstico de direção entre fechamentos M5 de liquidação por ticks. Medir ambos os lados e as inversões acertadas ou erradas no replay pareado.
+
+A comparação isolada do Keltner reaplica os demais filtros em ambos os cenários e registra cobertura de cotação e ticks. [Protocolo](../../docs/validacao-rubrica-laya.md#keltner-isolado-em-sombra)

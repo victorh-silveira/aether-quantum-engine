@@ -130,3 +130,17 @@ Arquivos locais `.cache/laya-direcao-marco-final.json`, `.cache/laya-direcao-con
 Em 7 de dezembro às 22h55 BRT, a Deriv registrou o CALL demo `23121037599` com entrada a 5.006,865, saída a 5.004,286 e P&L de −US$ 4,13. O tick de entrada ficou 0,112 abaixo do fechamento de referência, favorável ao CALL. O score registrado foi 56,485%, para stake de US$ 4,13 e payout bruto de US$ 7,36. A execução respeitou a cotação. Em outro ciclo às 21h40, a sequência US$ 5,07, US$ 6,14 e US$ 6,26 oscilou por arredondamento do payout. O teste de regressão reproduz as três propostas e verifica que a quarta pode aceitar US$ 6,04 quando a nova cotação sustenta essa stake.
 
 O replay dos quatro ciclos de 22h45 a 23h00 manteve CALL às 22h55 nas duas rubricas. Entre fechamentos M5, a rubrica atual acertou zero direções e a anterior acertou uma. Trata-se de quatro decisões consecutivas de uma sessão. O relatório local é `.cache/laya-direcao-incidente-2255.json`.
+
+## Keltner isolado em sombra
+
+O modo `--keltner` usa a rubrica operacional, as mesmas 250 velas M5 fechadas e a política lida de `config/settings.json`. Para cada decisão, avalia a política original e uma cópia com apenas `max_keltner_pct_b` zerado. A mesma proposta demo e a mesma sequência de ticks alimentam as duas avaliações. O relatório conta sinais liberados, WINs, LOSSes, falta de cotação ou ticks e retorno incremental por stake. A simulação usa stake unitária, payout cotado, edge positivo e derrapagem da proposta. A compra e a recotação final do Kelly não fazem parte do modo sombra.
+
+```bash
+p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
+"$p" -m tools.laya_shadow --keltner --device cuda --cycles 2880 \
+  --output .cache/laya-keltner-sombra-janela01.jsonl
+"$p" -m tools.laya_shadow_report .cache/laya-keltner-sombra-janela01.jsonl \
+  --output .cache/laya-keltner-sombra-janela01-relatorio.json
+```
+
+O diagnóstico retrospectivo reaplicou a política a 2.880 previsões da rubrica operacional de 16 a 25 de março de 2026, UTC. Com payout líquido fixo de 78%, banca de referência de US$ 9.881,41 para verificar se o Kelly admitia a stake mínima e P&L em stakes unitárias, retirar apenas Keltner passou de 300 a 392 operações elegíveis. As 92 adicionais tiveram 57 WINs, 35 LOSSes e +9,46 unidades. A diferença pareada estimada foi de +0,33 unidade por 100 ciclos, IC95% de −0,17 a +0,87. O rótulo retrospectivo compara fechamentos M5. O resultado está em `.cache/laya-keltner-retrospectivo.json`.

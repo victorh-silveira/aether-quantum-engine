@@ -128,3 +128,5 @@ A comparação offline das três rubricas em quatro semanas de R_10 M5 usa o his
 A coleta prospectiva em sombra consulta propostas demo e mede também os sinais pulados. [Protocolo e execução](docs/validacao-rubrica-laya.md#validação-prospectiva-em-sombra)
 
 A pergunta direcional do Laya compara o próximo fechamento M5 com o último fechamento já encerrado. O contexto separa tendência, variação entre fechamentos e extensão da faixa.
+
+O modo `tools.laya_shadow --keltner` compara a mesma proposta demo e o mesmo resultado por ticks com e sem o veto isolado. [Protocolo](docs/validacao-rubrica-laya.md#keltner-isolado-em-sombra)

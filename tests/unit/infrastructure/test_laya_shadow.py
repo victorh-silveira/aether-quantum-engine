@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from tools.laya_shadow import prices, request_quote, resolve_ticks, scenario, settle
+from tools.laya_shadow import prices, request_quote, resolve_ticks, scenario, settle, without_keltner
 from tools.laya_shadow_report import COHORT, CROSSOVER, summarize
 
 
@@ -122,3 +122,61 @@ def test_report_preserves_correct_skip_and_losing_purchase_proxy(tmp_path):
     delta = variant["efeito_de_veto_experimental"][CROSSOVER]["diferencas"]["retorno_unitario_por_ciclo_observado"]
     assert delta["estimativa"] == 0.5
     assert delta["ic95"] is None
+
+
+def test_keltner_ablation_preserves_other_policy_values():
+    """A hipótese altera uma única chave sem modificar o original."""
+    settings = {"laya": {"skip_policy": {"max_keltner_pct_b": 1.12, "min_probability": 0.558}}}
+    candidate = without_keltner(settings)
+    assert candidate["laya"]["skip_policy"] == {"max_keltner_pct_b": 0.0, "min_probability": 0.558}
+    assert settings["laya"]["skip_policy"]["max_keltner_pct_b"] == 1.12
+
+
+def test_keltner_report_keeps_quote_and_other_filters_identical(tmp_path):
+    """Conta um WIN, um LOSS e uma cotação ausente, deixando os demais vetos ativos."""
+    quote = {"status": "ok", "ask": 10, "payout": 17.80, "spot": 5000, "break_even": 10 / 17.80}
+    events = [
+        {
+            "event": "manifest",
+            "mode": "demo_shadow",
+            "variants": ["atual"],
+            "experiment": "keltner_isolado",
+            "min_payout": 0.75,
+            "slippage_atr": 0.18,
+            "policy": {"min_probability": 0.558},
+        }
+    ]
+    for epoch, other_skip, win, priced in (
+        (300, False, True, True),
+        (600, False, False, True),
+        (900, True, True, True),
+        (1200, False, True, False),
+    ):
+        events.append(
+            {
+                "event": "cycle",
+                "epoch": epoch,
+                "quotes": {"PUT": quote if priced else {"status": "atraso"}},
+                "features": {"close": 5000, "atr": 2},
+                "signals": [
+                    {
+                        "variant": "atual",
+                        "direction": "PUT",
+                        "probability": 0.59,
+                        "decisao_na_janela": True,
+                        "skip_full": True,
+                        "skip_sem_keltner": other_skip,
+                        COHORT: False,
+                    }
+                ],
+            }
+        )
+        if priced:
+            events.append({"event": "outcome", "epoch": epoch, "direction": "PUT", "status": "proxy_ticks", "win": win})
+    path = tmp_path / "keltner.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in events), encoding="utf-8")
+    effect = summarize(path)["variantes"]["atual"]["keltner_isolado"]
+    assert effect["candidatos_liberados_pela_politica"] == 3
+    assert effect["candidatos_sem_cotacao_ou_ticks"] == 1
+    assert effect["wins_liberados"] == effect["losses_liberados"] == 1
+    assert effect["pnl_incremental_unidades"] == pytest.approx(-0.22)

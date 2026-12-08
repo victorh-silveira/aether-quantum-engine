@@ -28,3 +28,5 @@ A coleta em sombra e os recortes diagnósticos acompanham o protocolo em [valida
 5. Commit em PT-BR via `scripts/wsl/commit.sh` (com `pre-commit`), `git pull --rebase` e `make app-run` (quando aplicavel).
 
 Mudanças na pergunta direcional do Laya atualizam o protocolo de [validação por fechamento](validacao-rubrica-laya.md#comparação-direcional).
+
+Mudanças nas comparações de políticas em sombra atualizam o [protocolo de validação](validacao-rubrica-laya.md#keltner-isolado-em-sombra).
