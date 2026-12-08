@@ -30,3 +30,7 @@ O orquestrador (`src/application/services/orchestrator/`) opera em loop continuo
 - A divida e os IDs liquidados integram o snapshot de risco; reconexao ou reconciliacao nao reaplicam resultados.
 
 No Kelly seletivo, com piso e recuperação desligados, três propostas finais sem convergência permitem uma última cotação conservadora. A stake solicitada é o menor valor entre a solicitação anterior e o alvo recalculado. A aceitação exige preço dentro do alvo recalculado com a nova proposta e validade dentro da mesma janela M5. As verificações finais de derrapagem e intenção de compra continuam no fluxo.
+
+A proposta preliminar consulta a base percentual quando configurada. Na primeira ordem elegível, a proposta final só aceita exatamente a base recalculada no saldo confirmado. Depois da primeira liquidação a recotação pode acompanhar o Kelly fracionado, respeitando a base.
+
+Na inicializacao, apos preparar os workers, o motor agenda a auditoria do `profit_table` que tambem roda apos reconexao. Ela concilia compras persistidas que ficaram pendentes durante a troca de sessao.

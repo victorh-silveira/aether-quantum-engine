@@ -13,6 +13,7 @@ from src.application.services.orchestrator.execution_proposal import (
     proposal_retry_scales,
     proposal_stake_attempts,
 )
+from src.application.services.orchestrator.laya_sizing import is_initial_laya_order
 from src.application.services.orchestrator.purchase_intent import PurchaseIntent
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
 from src.domain.models.trade import Contract, TradeDirection
@@ -69,6 +70,7 @@ async def place_order(
             "probability": metrics["laya_probability"],
             "pending": executor.orch.risk_manager.pending_loss,
             "config": risk_cfg,
+            "initial": is_initial_laya_order(executor.orch),
             "on_balance": lambda bal: setattr(executor.orch.state, "balance", float(bal)),
         }
         params["_signal_candle_epoch"] = metrics.get("_order_candle_epoch")

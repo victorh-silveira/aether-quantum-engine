@@ -3,16 +3,29 @@ description: "Autoridade 100% da decisao binaria continua CALL/PUT via Laya Syst
 alwaysApply: true
 ---
 
-# Regra Laya System 1 Continuo (`R_10` M5)
+# Regra: Laya System 1 Continuo (`R_10` M5)
 
-- **Decisao Unica:** Toda escolha `CALL` ou `PUT` pertence exclusivamente ao `LayaDecisionAdapter` (`laya==0.5.5`, `convaiinnovations/laya`, `vegaml=False`).
-- **Politica de SKIP Configuravel:** A direcao `CALL`/`PUT` pertence ao Laya; filtros de `SKIP` operam apenas via `laya.skip_policy` em `config/settings.json` (`min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr`) com log explicito `SKIP | ...`. O encerramento por meta usa `risk_management.params.stop_win_pct`.
-- **Ativo e Timeframe:** `R_10` em velas M5 fechadas (`300s`), contrato Rise/Fall de 5 minutos (`duration=5`, `duration_unit="m"`).
-- **Entrada para o Laya:** enviar velas OHLC fechadas (`context_candles: 8`, buffer M5 `250` velas), pacote multiescala de `compute_indicators` configurado em `laya.indicators` (`EMA 5/9/20/21/50`, `MACD 5/13/4`, `RSI 5/14`, `Stoch 8/2/3`, `CCI 10`, `CMO 9`, `WR 8`, `ROC 3/9`, `ADX 10/14`, `ATR 10/50`, `KC 1.5*ATR` + `squeeze`, `Hurst 32` sobre log-retornos, `Z-Score 48` rolante) e configuracoes sanitizadas de `config/settings.json`.
-- **CUDA e Make:** usar `app-cuda-check`, `app-cuda-runtime-check` e `app-run` do Makefile. Operacao exclusiva com o modelo base `convaiinnovations/laya`, sem fine-tuning local ou checkpoints promovidos.
-- **Ordem Operacional:** Ambiente pronto: docker-up e app-run. Treino e pre-commit pertencem a fluxos separados; nao executar limpeza/reset como pre-requisito diario. Ajuda compacta em App, CI/CD e Docker, sem metadados ou tutoriais.
-- **Contexto sem Truncamento:** calcular `max_len` com tokenizer real, incluindo pergunta e opcoes, dentro da capacidade do encoder. Validar os IDs integrais da instrução e de cada opção nas duas ordens. Rejeitar truncamento e registrar `LAYA_CONTEXT` com epoch, `sig` do estado, `rubric` das perguntas e tokens descartados do estado. Probabilidades e confianca nao representam acerto financeiro validado.
-- **Stake Kelly Seletivo:** `fraction` e `max_base_pct` configuraveis em `config/settings.json`, probabilidade sem inflacao, payout real, modo `kelly_selective` (`floor_enabled: false`, bloqueando entradas sem edge positivo) e teto absoluto de 5%.
-- **Logs Obrigatorios:** `make app-run` deve registrar `INDICATORS | ...` e `LAYA_DECISION | ...` a cada ciclo M5.
+Regra inviolavel de inferencia, integridade de contexto, politica de filtros e operacao do motor **Laya System 1**.
 
-- **Alvo direcional:** A referência é o último fechamento M5 concluído. A narrativa diferencia a extensão da faixa da evidência direcional e inclui as mudanças entre fechamentos. O replay direcional mede ambos os lados antes dos filtros.
+## 1. Soberania de Decisao e Contrato
+- **Autoridade Unica:** 100% da decisao `CALL`/`PUT` pertence exclusivamente ao `LayaDecisionAdapter` (`laya==0.5.5`, modelo base `convaiinnovations/laya`, `vegaml=False`). Proibido fine-tuning local ou uso de checkpoints promovidos.
+- **Ativo e Contrato:** `R_10` em velas M5 fechadas (`300s`), contrato Rise/Fall de 5 minutos (`duration=5`, `duration_unit="m"`).
+
+## 2. Entrada, Indicadores e Alvo Direcional
+- **Payload de Inferencia:** Enviar exclusivamente velas OHLC fechadas (`context_candles: 8`, buffer M5 de `250` velas), configuracoes sanitizadas de `config/settings.json` e o pacote multiescala de `compute_indicators` definido no SSOT `laya.indicators`:
+  - `EMA 5/9/20/21/50`, `MACD 5/13/4`, `RSI 5/14`, `Stoch 8/2/3`, `CCI 10`, `CMO 9`, `WR 8`, `ROC 3/9`, `ADX 10/14`, `ATR 10/50`, `KC 1.5*ATR` + `squeeze`, `Hurst 32` (log-retornos) e `Z-Score 48` rolante.
+- **Alvo Direcional e Replay:** A referencia e o ultimo fechamento M5 concluido. A narrativa deve diferenciar a extensao da faixa da evidencia direcional e incluir as mudancas entre fechamentos. O replay direcional deve medir ambos os lados antes da aplicacao dos filtros.
+
+## 3. Integridade de Contexto e Tokenizacao
+- **Zero Truncamento:** Calcular `max_len` com o tokenizer real, incluindo pergunta e opcoes dentro da capacidade do encoder. Rejeitar qualquer truncamento.
+- **Validacao e Registro (`LAYA_CONTEXT`):** Validar os IDs integrais da instrucao e de cada opcao nas duas ordens. Registrar `LAYA_CONTEXT` com `epoch`, `sig` do estado, `rubric` das perguntas e contagem de tokens descartados do estado.
+- **Rigor Probabilistico:** Nunca inflar probabilidades artificialmente nem interpretar probabilidades ou confianca como taxa de acerto financeiro validada.
+
+## 4. Politica de `SKIP`, Kelly Seletivo e Encerramento
+- **Filtros de `SKIP`:** Configurados exclusivamente via `laya.skip_policy` em `config/settings.json` (`min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr`), sempre com log explicito `SKIP | ...`.
+- **Dimensionamento (`kelly_selective`):** `fraction` e `max_base_pct` via `config/settings.json`, probabilidade real sem inflacao, payout real, `floor_enabled: false` (bloqueando entradas sem edge positivo) e teto absoluto de **5% da banca**.
+- **Stop-Win:** Encerramento gracioso por meta controlado por `risk_management.params.stop_win_pct`.
+
+## 5. Operacao, CUDA e Logs Obrigatorios
+- **Fluxo Diario e Make:** Ambiente pronto executa `make docker-up` seguido de `make app-run`. Usar `app-cuda-check` e `app-cuda-runtime-check` para validacao de GPU. Treino e pre-commit pertencem a fluxos separados; nunca exigir limpeza/reset como pre-requisito diario. Manter `make help` compacto em App, CI/CD e Docker (sem metadados ou tutoriais).
+- **Logs por Ciclo M5:** `make app-run` deve registrar obrigatoriamente `INDICATORS | ...`, `LAYA_CONTEXT` e `LAYA_DECISION | ...` em todo ciclo.

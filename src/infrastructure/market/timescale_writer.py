@@ -204,16 +204,18 @@ class TimescaleMarketWriter:
         if tick_batch or bar_batch or contract_batch:
             await self._flush_batches(tick_batch, bar_batch, contract_batch)
 
-    async def fetch_inferred_rest_profits(self, *, limit: int = 50) -> dict[int, float | None]:
-        """Carrega o lucro inferido historico para comparar com o resultado oficial."""
+    async def fetch_unconfirmed_contract_profits(self, *, mode: str, limit: int = 50) -> dict[int, float | None]:
+        """Carrega compras pendentes e lucros inferidos para conciliacao oficial por modo."""
         if self._closed:
             return {}
         try:
             pool = await self._ensure_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
-                    "SELECT contract_id, profit FROM contract_executions WHERE settlement_source='inferred_rest' "
-                    "ORDER BY updated_at DESC LIMIT $1",
+                    "SELECT contract_id, profit FROM contract_executions WHERE account_mode=$1 "
+                    "AND settlement_source IN ('pending', 'inferred_rest') "
+                    "ORDER BY updated_at DESC, contract_id DESC LIMIT $2",
+                    mode,
                     int(limit),
                 )
             return {int(r["contract_id"]): r["profit"] for r in rows}

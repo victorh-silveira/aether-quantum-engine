@@ -44,7 +44,14 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
         min_rate = float(config.get("params", {}).get("min_payout_rate", 0.0) or 0.0)
         if min_rate > 0.0 and rate < min_rate:
             raise RuntimeError(f"LAYA_SIZING payout abaixo do minimo: {rate:.2f} < {min_rate:.2f}")
-        sizing = sizing_from_config(balance, float(context["probability"]), rate, float(context["pending"]), config)
+        sizing = sizing_from_config(
+            balance,
+            float(context["probability"]),
+            rate,
+            float(context["pending"]),
+            config,
+            initial=context.get("initial", False),
+        )
         if sizing.stake <= 0.0:
             reason = "sem edge positivo" if sizing.edge <= 0.0 else "stake Kelly inviavel"
             raise RuntimeError(
@@ -55,7 +62,9 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
         cap = math.floor(balance * max_pct * 100 + 1e-9) / 100
         tol = max(0.05, stake * 0.01)
         fits_sizing = ask <= sizing.stake if fallback else abs(stake - sizing.stake) <= tol
-        if abs(ask - stake) < 0.005 and ask <= cap + 1e-9 and fits_sizing:
+        if sizing.fixed_initial:
+            fits_sizing = ask == sizing.stake
+        if abs(ask - stake) < 0.005 and sizing.minimum_stake <= ask <= cap + 1e-9 and fits_sizing:
             logger = logging.getLogger("AETH")
             if fallback:
                 logger.info("KELLY_RECOTACAO | tentativa=%d | stake=$%.2f | alvo=$%.2f", attempt + 1, ask, sizing.stake)
@@ -77,6 +86,6 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
                 sizing.capped,
             )
             return proposal
-        stake = min(stake, sizing.stake) if attempt == 2 else sizing.stake
+        stake = max(sizing.minimum_stake, min(stake, sizing.stake)) if attempt == 2 else sizing.stake
         request = dict(request, amount=stake)
     raise RuntimeError("LAYA_SIZING cotacao instavel; nenhuma compra enviada")

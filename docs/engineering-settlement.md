@@ -61,3 +61,5 @@ Poll minimo da fila: **~2 s** (`settlement_queue_ops`). Tolerancia pos-expiry: s
 - Redis: AOF everysec + `maxmemory-policy noeviction` (sem drop silencioso de contratos)
 
 Skill: `aether-settlement-debug`. Doutrina CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md).
+
+Na inicializacao e apos reconexao, a auditoria consulta o `profit_table` para retificar compras `pending` e resultados `inferred_rest` do mesmo modo de conta. A correcao atualiza a linha por `contract_id` e preserva a precedencia da liquidacao `broker`. O P&L da sessao corrente permanece contabilizado pelo fluxo de settlement.

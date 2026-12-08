@@ -18,6 +18,7 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+export COMPOSE_PROFILES="$(compose_profiles_csv)"
 mapfile -t COMPOSE_FLAGS < <(compose_args)
 COMPOSE=(docker compose "${COMPOSE_FLAGS[@]}")
 fail=0

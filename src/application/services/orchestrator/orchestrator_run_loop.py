@@ -86,6 +86,7 @@ async def run_orchestrator_main_loop(orch: Any) -> None:
     await await_stream_warm_up_gate(orch)
     await start_settlement_worker(orch)
     await start_ingestion_watchdog(orch)
+    orch.trade_handler.schedule_profit_table_audit(orch, reason="startup")
     await orch._run_trading_cycle_if_ready()
     while orch.running:
         cooldown = float(getattr(orch, "_cooldown_until", 0.0) or 0.0)

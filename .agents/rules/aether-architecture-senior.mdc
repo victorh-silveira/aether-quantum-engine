@@ -3,8 +3,20 @@ description: "Arquitetura senior DDD/hexagonal, dominio puro, runtime CPython 3.
 alwaysApply: true
 ---
 
-# Arquitetura Senior e Dominio Puro
+# Regra: Arquitetura Senior e Dominio Puro
 
-- **Camadas DDD / Hexagonal:** `src/domain/` permanece puro, sem imports de infraestrutura ou frameworks (`laya`, `torch`, `redis`, `asyncpg`, `httpx`, `websockets`, `opentelemetry`). Toda comunicacao externa passa por `src/application/ports/`.
-- **Runtime e DataFrames:** Executar no host com **CPython 3.13.18** (`deriv-api`), `asyncio` sem bloquear o event loop (`asyncio.to_thread` para GPU/IO), **Polars** zero-copy (**pandas e estritamente proibido**) e modulo nativo **Rust/PyO3** (`native/aether_core/`, `cargo test`).
-- **Hard Gates de Codigo:** Maximo de **300 linhas** por arquivo em `src/**/*.py`, docstrings completas (`100%` Interrogate), sem codigo morto (Vulture) e **zero emojis** em codigo, logs, docs ou commits.
+Regra inviolavel de design estrutural, concorrencia e higiene de codigo do **Aether Quantum Engine**.
+
+## 1. Fronteiras DDD / Hexagonal
+- **Pureza do Dominio:** `src/domain/` deve permanecer 100% puro. Proibido importar infraestrutura ou frameworks (`laya`, `torch`, `redis`, `asyncpg`, `httpx`, `websockets`, `opentelemetry`).
+- **Inversao de Dependencia:** Toda comunicacao entre dominio e adaptadores externos ocorre exclusivamente atraves de contratos definidos em `src/application/ports/`.
+
+## 2. Runtime, Concorrencia e Dados
+- **Host e Event Loop:** Runtime **CPython 3.13.18** (ambiente Conda `deriv-api`) com `asyncio`. Nunca bloquear o event loop; isolar obrigatoriamente operacoes de GPU, CPU pesada ou I/O sincrono via `asyncio.to_thread`.
+- **Manipulacao Colunar:** Utilizar **Polars** com foco em operacoes zero-copy. **Pandas e estritamente proibido**.
+- **Core Nativo:** Alteracoes ou integracoes com o modulo **Rust/PyO3** (`native/aether_core/`) devem preservar fronteiras FFI seguras e passar em `cargo test`.
+
+## 3. Hard Gates de Codigo
+- **Modularidade:** Maximo de **300 linhas** por arquivo em `src/**/*.py`.
+- **Documentacao:** **100%** de cobertura de docstrings validada via **Interrogate** (PT-BR).
+- **Higiene:** Zero codigo morto (**Vulture**) e **zero emojis** em codigo-fonte, logs, documentacao ou commits.

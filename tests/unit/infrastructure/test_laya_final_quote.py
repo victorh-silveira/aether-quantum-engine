@@ -247,3 +247,37 @@ def test_validate_adverse_spot_slippage_guards():
         validate_adverse_spot_slippage(TradeDirection.CALL, {"spot": 100.30}, {"_laya_spot_guard": guard})
     with pytest.raises(SpotSlippageVetoError, match="spot_slippage"):
         validate_adverse_spot_slippage(TradeDirection.PUT, {"spot": 99.70}, {"_laya_spot_guard": guard})
+
+
+@pytest.mark.asyncio
+async def test_initial_laya_quote_revalidates_exact_base_and_session_scales():
+    """O primeiro preço usa a banca atual e a próxima liquidação libera o Kelly."""
+    from src.application.services.orchestrator.laya_sizing import quote_laya_sizing
+
+    config = {
+        "kelly": {"mode": "kelly_selective", "base_pct": 0.005, "fraction": 0.05, "max_base_pct": 0.0125},
+        "recovery": {"enabled": False},
+    }
+    handler = SimpleNamespace(
+        fetch_proposal_snapshot=AsyncMock(return_value={"rate": 0.78}),
+        ws=SimpleNamespace(send=AsyncMock(return_value={"balance": {"balance": 9877.28}})),
+    )
+    orch = SimpleNamespace(
+        config={"risk_management": config},
+        state=SimpleNamespace(balance=10000),
+        trade_handler=handler,
+        risk_manager=SimpleNamespace(pending_loss=0),
+        _session_wins=0,
+        _session_losses=0,
+    )
+    decision = SimpleNamespace(symbol="R_10", direction=TradeDirection.CALL, probability=0.65)
+    first = await quote_laya_sizing(orch, decision)
+    assert first.stake == handler.fetch_proposal_snapshot.await_args.args[2] == 50.0
+    params = {"_laya_sizing": {"config": config, "probability": 0.65, "pending": 0, "initial": True}}
+    resolver = AsyncMock(side_effect=[("old", 50, 89.00, {}), ("new", 49.39, 87.91, {})])
+    proposal = await resize_laya_proposal(
+        handler, "R_10", TradeDirection.CALL, 50.0, params, {"amount": 50.0}, 10, resolver
+    )
+    assert proposal[:2] == ("new", 49.39)
+    orch._session_losses = 1
+    assert (await quote_laya_sizing(orch, decision)).stake > first.stake

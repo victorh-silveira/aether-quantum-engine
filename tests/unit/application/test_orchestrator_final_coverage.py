@@ -100,6 +100,7 @@ async def test_orchestrator_run_loop_and_state_restore():
     orch = SimpleNamespace(
         config={"orchestrator": {}},
         metrics_server=SimpleNamespace(start=AsyncMock()),
+        trade_handler=MagicMock(),
         logger=MagicMock(),
         running=True,
         ws=SimpleNamespace(is_running=True),
@@ -140,6 +141,7 @@ async def test_orchestrator_run_loop_and_state_restore():
         assert await orl.start_streams(orch) is True
         await orl.subscribe_transactions(orch)
         await orl.run_orchestrator_main_loop(orch)
+        orch.trade_handler.schedule_profit_table_audit.assert_called_once_with(orch, reason="startup")
 
     # state_restore
     store = SimpleNamespace(

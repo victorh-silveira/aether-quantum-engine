@@ -52,7 +52,7 @@
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
       "enabled": true,
-      "min_probability": 0.558,
+      "min_probability": 0.50,
       "max_probability": 0.695,
       "min_body_atr": 0.06,
       "max_abs_zscore": 2.5,
@@ -201,6 +201,7 @@
       "mode": "kelly_selective",
       "floor_enabled": false,
       "fraction": 0.05,
+      "base_pct": 0.005,
       "max_base_pct": 0.0125
     },
     "recovery": {

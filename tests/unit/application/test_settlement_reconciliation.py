@@ -203,16 +203,16 @@ async def test_reconcile_after_ws_recovery_active_guard():
 
 
 @pytest.mark.asyncio
-async def test_backfill_inferred_rest_contracts_none_and_happy_path():
-    from src.application.services.orchestrator.settlement_backfill import backfill_inferred_rest_contracts
+async def test_backfill_unconfirmed_contract_audits_none_and_happy_path():
+    from src.application.services.orchestrator.settlement_backfill import backfill_unconfirmed_contract_audits
 
     orch_none = MagicMock()
     orch_none.market_writer = None
-    assert await backfill_inferred_rest_contracts(orch_none) == 0
+    assert await backfill_unconfirmed_contract_audits(orch_none) == 0
 
     orch = MagicMock()
     orch.anchor = "OTC_SSMI"
-    orch.market_writer.fetch_inferred_rest_profits = AsyncMock(return_value={777: None, 888: None})
+    orch.market_writer.fetch_unconfirmed_contract_profits = AsyncMock(return_value={777: None, 888: None})
     orch.ws = AsyncMock()
     orch.ws.send = AsyncMock(
         return_value={
@@ -234,7 +234,7 @@ async def test_backfill_inferred_rest_contracts_none_and_happy_path():
         "src.application.services.orchestrator.settlement_audit.record_settlement_audit",
         new=AsyncMock(),
     ) as audit_mock:
-        updated = await backfill_inferred_rest_contracts(orch, limit=10)
+        updated = await backfill_unconfirmed_contract_audits(orch, limit=10)
     assert updated == 1
     audit_mock.assert_awaited_once()
 
@@ -262,7 +262,7 @@ async def test_missing_broker_result_keeps_pending_until_retry():
             AsyncMock(side_effect=[False, True]),
         ),
         patch(
-            "src.application.services.orchestrator.settlement_reconciliation.backfill_inferred_rest_contracts",
+            "src.application.services.orchestrator.settlement_reconciliation.backfill_unconfirmed_contract_audits",
             AsyncMock(),
         ),
     ):

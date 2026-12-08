@@ -5,7 +5,7 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-postgres",
-        "postgresql://aether:aether@localhost:5432/aether"
+        "${env:AETHER_TIMESCALEDB_DSN}"
       ]
     },
     "redis": {
@@ -15,7 +15,7 @@
         "@liangshanli/mcp-server-redis"
       ],
       "env": {
-        "REDIS_HOST": "localhost",
+        "REDIS_HOST": "127.0.0.1",
         "REDIS_PORT": "6379"
       }
     },
@@ -36,7 +36,7 @@
         "prometheus-mcp-server"
       ],
       "env": {
-        "PROMETHEUS_BASE_URL": "http://localhost:9090"
+        "PROMETHEUS_BASE_URL": "http://127.0.0.1:9090"
       }
     },
     "grafana": {
@@ -46,18 +46,10 @@
         "@tocharianou/grafana-mcp"
       ],
       "env": {
-        "GRAFANA_URL": "http://localhost:3000",
-        "GRAFANA_USERNAME": "admin",
-        "GRAFANA_PASSWORD": "aether"
+        "GRAFANA_URL": "http://127.0.0.1:3000",
+        "GRAFANA_USERNAME": "${env:AETHER_GRAFANA_USER}",
+        "GRAFANA_PASSWORD": "${env:AETHER_GRAFANA_PASSWORD}"
       }
-    },
-    "filesystem": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-filesystem",
-        "C:\\Users\\victor-silveira\\Desktop\\GitHub\\aether-quantum-engine"
-      ]
     },
     "context7": {
       "command": "npx",

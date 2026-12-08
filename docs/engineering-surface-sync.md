@@ -30,3 +30,7 @@ A coleta em sombra e os recortes diagnósticos acompanham o protocolo em [valida
 Mudanças na pergunta direcional do Laya atualizam o protocolo de [validação por fechamento](validacao-rubrica-laya.md#comparação-direcional).
 
 Mudanças nas comparações de políticas em sombra atualizam o [protocolo de validação](validacao-rubrica-laya.md#keltner-isolado-em-sombra).
+
+Mudanças na stake inicial do Kelly atualizam a documentação de risco, o SSOT, o fluxo de proposta e a referência de logging.
+
+Para mudancas de configuracao, rodar `pytest -o addopts= tests/unit/application/test_doctrine_settings_ssot.py -v` para diagnostico focado e `make app-test` para cobertura integral.

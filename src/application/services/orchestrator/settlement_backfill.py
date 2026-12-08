@@ -51,6 +51,8 @@ def _extract_underlying_from_row(row: dict) -> str | None:
     shortcode = row.get("shortcode")
     if isinstance(shortcode, str) and "_" in shortcode:
         parts = shortcode.split("_")
+        if len(parts) >= 4 and parts[1] == "R" and parts[2].isdigit():
+            return f"{parts[1]}_{parts[2]}"
         if len(parts) >= 2 and parts[1]:
             return parts[1]
     return shortcode if isinstance(shortcode, str) else None
@@ -215,17 +217,18 @@ async def backfill_pending_contracts(orch: Any, contract_ids: list[int]) -> int:
     return settled
 
 
-async def backfill_inferred_rest_contracts(orch: Any, *, limit: int = 60) -> int:
-    """Reconcilia contratos gravados como inferred_rest usando profit_table oficial."""
+async def backfill_unconfirmed_contract_audits(orch: Any, *, limit: int = 60) -> int:
+    """Concilia a auditoria historica com o profit_table sem reaplicar P&L a sessao."""
     writer = getattr(orch, "market_writer", None)
-    fetch_profits = getattr(writer, "fetch_inferred_rest_profits", None)
+    fetch_profits = getattr(writer, "fetch_unconfirmed_contract_profits", None)
     if not callable(fetch_profits):
         return 0
-    pending = fetch_profits(limit=limit)
+    mode = str(getattr(orch, "config", {}).get("trading", {}).get("mode", "demo"))
+    pending = fetch_profits(mode=mode, limit=limit)
     if not inspect.isawaitable(pending):
         return 0
-    inferred = await pending
-    if not inferred:
+    unconfirmed = await pending
+    if not unconfirmed:
         return 0
     try:
         rows = await query_profit_table(orch.ws, limit=limit, timeout=30.0)
@@ -235,7 +238,7 @@ async def backfill_inferred_rest_contracts(orch: Any, *, limit: int = 60) -> int
     updated = 0
     from src.application.services.orchestrator.settlement_audit import record_settlement_audit  # noqa: PLC0415
 
-    for c_id, previous_profit in inferred.items():
+    for c_id, previous_profit in unconfirmed.items():
         row = by_id.get(int(c_id))
         if row is None or not profit_row_is_complete(row):
             continue
@@ -244,7 +247,7 @@ async def backfill_inferred_rest_contracts(orch: Any, *, limit: int = 60) -> int
             logger.warning(
                 "SETTLE | cid=%s | P&L inferido=%.2f | P&L oficial=%.2f", c_id, previous_profit, _profit_from_row(row)
             )
-        sym = str(payload.get("underlying_symbol") or getattr(orch, "anchor", "OTC_SSMI"))
+        sym = str(payload.get("underlying") or getattr(orch, "anchor", "R_10"))
         contract_stub = type("ContractStub", (), {"direction": str(payload.get("contract_type") or "UNKNOWN")})()
         await record_settlement_audit(orch, payload, contract_stub, sym)
         updated += 1

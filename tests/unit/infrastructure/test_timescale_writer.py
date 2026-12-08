@@ -149,7 +149,7 @@ async def test_timescale_ping():
 async def test_fetch_inferred_rest_and_backfill_paths():
     from types import SimpleNamespace
 
-    from src.application.services.orchestrator.settlement_backfill import backfill_inferred_rest_contracts
+    from src.application.services.orchestrator.settlement_backfill import backfill_unconfirmed_contract_audits
 
     writer = TimescaleMarketWriter(dsn="postgresql://u:p@localhost/db")
     conn = AsyncMock()
@@ -158,42 +158,45 @@ async def test_fetch_inferred_rest_and_backfill_paths():
     pool.acquire.return_value.__aenter__ = AsyncMock(return_value=conn)
     pool.acquire.return_value.__aexit__ = AsyncMock(return_value=False)
     with patch.object(writer, "_ensure_pool", AsyncMock(return_value=pool)):
-        assert await writer.fetch_inferred_rest_profits(limit=10) == {101: 1.0, 202: None}
+        assert await writer.fetch_unconfirmed_contract_profits(mode="demo", limit=10) == {101: 1.0, 202: None}
+        sql, mode, limit = conn.fetch.await_args.args
+        assert "account_mode=$1" in sql and "('pending', 'inferred_rest')" in sql
+        assert (mode, limit) == ("demo", 10)
     with patch.object(writer, "_ensure_pool", AsyncMock(side_effect=RuntimeError("db off"))):
-        assert await writer.fetch_inferred_rest_profits(limit=10) == {}
+        assert await writer.fetch_unconfirmed_contract_profits(mode="demo", limit=10) == {}
     writer._closed = True
-    assert await writer.fetch_inferred_rest_profits(limit=10) == {}
+    assert await writer.fetch_unconfirmed_contract_profits(mode="demo", limit=10) == {}
 
     orch = SimpleNamespace(market_writer=None, ws=AsyncMock(), anchor="OTC_SSMI", config={"trading": {"mode": "demo"}})
-    assert await backfill_inferred_rest_contracts(orch) == 0
+    assert await backfill_unconfirmed_contract_audits(orch) == 0
 
     mw = MagicMock()
-    mw.fetch_inferred_rest_profits = AsyncMock(return_value={})
+    mw.fetch_unconfirmed_contract_profits = AsyncMock(return_value={})
     orch.market_writer = mw
-    assert await backfill_inferred_rest_contracts(orch) == 0
+    assert await backfill_unconfirmed_contract_audits(orch) == 0
 
-    mw.fetch_inferred_rest_profits = AsyncMock(return_value={101: -1.0, 202: None})
+    mw.fetch_unconfirmed_contract_profits = AsyncMock(return_value={101: -1.0, 202: None})
     orch.ws.send = AsyncMock(side_effect=RuntimeError("ws down"))
-    assert await backfill_inferred_rest_contracts(orch) == 0
+    assert await backfill_unconfirmed_contract_audits(orch) == 0
 
     orch.ws.send = AsyncMock(return_value={"profit_table": None})
-    assert await backfill_inferred_rest_contracts(orch) == 0
+    assert await backfill_unconfirmed_contract_audits(orch) == 0
 
     orch.ws.send = AsyncMock(
         return_value={
             "profit_table": {
                 "transactions": [
-                    {"contract_id": 101, "sell_price": 17.2, "buy_price": 10.0, "shortcode": "CALL_OTC_SSMI_10_1_2"}
+                    {"contract_id": 101, "sell_price": 17.2, "buy_price": 10.0, "shortcode": "CALL_OTC_SSMI_10_1_2"},
+                    {"contract_id": 202, "sell_price": 40.37, "buy_price": 29.41, "shortcode": "PUT_R_10_10_1_2"},
                 ]
             }
         }
     )
-    with (
-        patch(
-            "src.application.services.orchestrator.settlement_backfill.settlement_payload_from_profit_row",
-            side_effect=[{"proposal_open_contract": {"contract_id": 101, "contract_type": "CALL"}}],
-        ),
-        patch("src.application.services.orchestrator.settlement_audit.record_settlement_audit", AsyncMock()) as rec,
-    ):
-        assert await backfill_inferred_rest_contracts(orch) == 1
-        assert rec.await_count == 1
+    with patch("src.application.services.orchestrator.settlement_audit.record_settlement_audit", AsyncMock()) as rec:
+        assert await backfill_unconfirmed_contract_audits(orch) == 2
+        assert rec.await_count == 2
+        _, payload, contract, symbol = rec.await_args.args
+        assert payload["profit"] == pytest.approx(10.96)
+        assert payload["audit_source"] == "profit_table"
+        assert (contract.direction, symbol) == ("PUT", "R_10")
+        mw.fetch_unconfirmed_contract_profits.assert_awaited_with(mode="demo", limit=60)

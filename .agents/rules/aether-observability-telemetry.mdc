@@ -3,13 +3,20 @@ description: "Prometheus :9100, tracing OpenTelemetry/Tempo por trace_id, dashbo
 alwaysApply: true
 ---
 
-# Observabilidade Senior e Telemetria Senior
+# Regra: Observabilidade Senior e Telemetria Senior
 
-- **Metricas Prometheus (`:9100/metrics`):** Preservar precisao integral interna nas metricas de negocio, sessao, inferencia Laya, drift (`brier`, `ece`, `wr_zscore`, `drift_alert`) e GPU CUDA.
-- **Tracing OpenTelemetry (`:4318` -> Tempo):** Garantir correlacao completa por `trace_id` entre logs (`[cN|R_10|t=...]`), spans `aether.trading_cycle`, exemplars Prometheus e `contract_executions.trace_id`.
-- **Grafana Provisionado:** Manter dashboards JSON versionados sob `infra/docker/grafana/provisioning/dashboards/` com design de grid limpo, legibilidade e zero paineis quebrados ou legados.
-- **Logs Estruturados:** Exibir indicadores, probabilidades, latencia e dinheiro com **duas casas decimais** e rotulos sincronizados com `resolve_indicator_config`.
+Regra inviolavel de metricas, tracing distribuido, dashboards provisionados e auditoria de logs do **Aether Quantum Engine**.
 
-Correlacionar a assinatura `sig` do estado e o identificador `rubric` no evento `LAYA_CONTEXT` para distinguir entradas e versões das perguntas.
+## 1. Metricas Prometheus (`:9100/metrics`)
+- **Precisao Integral:** Preservar precisao numerica integral nas metricas de negocio, sessao, inferencia Laya, drift (`brier`, `ece`, `wr_zscore`, `drift_alert`) e GPU CUDA. Zero truncamento ou series orfas.
 
-Nos vetos econômicos após a cotação, auditar `sem_edge_kelly` e `stake_kelly_inviavel` separadamente e consultar payout e equilíbrio registrados no mesmo evento.
+## 2. Tracing Distribuido (OpenTelemetry `:4318` -> Tempo)
+- **Correlacao Ponta a Ponta:** Garantir propagacao integral por `trace_id` conectando logs Python (`[cN|R_10|t=...]`), spans `aether.trading_cycle`, exemplars Prometheus e a coluna `contract_executions.trace_id`.
+
+## 3. Logs Estruturados e Auditoria de Eventos
+- **Formatacao e SSOT:** Exibir indicadores, probabilidades, latencia e valores monetarios com **2 casas decimais** nos logs Python, com rotulos estritamente sincronizados com `resolve_indicator_config`.
+- **Auditoria de `LAYA_CONTEXT`:** Correlacionar a assinatura `sig` do estado e o identificador `rubric` no evento `LAYA_CONTEXT` para distinguir entradas e versoes das perguntas.
+- **Vetos Economicos Pos-Cotacao:** Auditar `sem_edge_kelly` e `stake_kelly_inviavel` separadamente, consultando `payout` e `equilibrio` registrados no mesmo evento.
+
+## 4. Dashboards Grafana Provisionados
+- **Provisionamento e Qualidade:** Manter dashboards JSON versionados sob `infra/docker/grafana/provisioning/dashboards/` com design de grid limpo, alta legibilidade tipografica e zero paineis quebrados ou metricas legadas.

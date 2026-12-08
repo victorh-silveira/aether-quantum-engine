@@ -44,7 +44,7 @@ flowchart LR
     IND --> NAR["laya_narrative (contexto causal em 3 estados)"]
     NAR --> CTX["LayaContext (tokenizer real, dropped=0)"]
     CTX --> LAYA["LayaDecisionAdapter (passadas simetricas CALL/PUT + PUT/CALL)"]
-    LAYA --> SKIP{"laya.skip_policy (min_probability >= 55.80%)"}
+    LAYA --> SKIP{"laya.skip_policy (filtros estruturais e teto de score)"}
     SKIP -- "SKIP" --> LOG["Log SKIP | ... (sem chamar proposal)"]
     SKIP -- "EXECUTAR" --> QUOTE["quote_laya_sizing + resize_laya_proposal"]
     QUOTE --> SLIP{"SPOT_SLIP_VETO (<= 0.18 ATR)"}
@@ -59,8 +59,8 @@ flowchart LR
 ### Garantias de Execucao e Resiliencia
 
 1. **Inferencia Simetrica e Sem Truncamento:** o `LayaDecisionAdapter` executa duas passadas (`CALL/PUT` e `PUT/CALL`) via `average_symmetric_probs`, eliminando vies posicional, enquanto `encode_laya_context` e `validate_laya_usage` rejeitam qualquer truncamento de tokens (`dropped > 0`).
-2. **Dimensionamento `kelly_selective`:** calcula a fracao Kelly liquida sobre o payout real cotado na Deriv (`f = (b * p - (1 - p)) / b`, `fraction = 0.05`, `max_base_pct = 1.25%`, teto absoluto `5.00%`). Com `floor_enabled: false`, `min_probability: 0.558` e `max_probability: 0.695`, ciclos sem vantagem matematica positiva (`edge <= 0`) ou em climax extremo sao vetados.
-3. **Guarda Pre-Compra contra Derrapagem (`SPOT_SLIP_VETO`):** `validate_adverse_spot_slippage` compara o `spot` em tempo real da proposta contra o `close` da vela fechada em unidades de `ATR(10)`, vetando entradas que ja se deslocaram contra a direcao acima de `0.08 ATR`.
+2. **Dimensionamento `kelly_selective`:** calcula a fracao Kelly liquida sobre o payout real cotado na Deriv (`f = (b * p - (1 - p)) / b`, `fraction = 0.05`, `max_base_pct = 1.25%`, teto absoluto `5.00%`). Com `floor_enabled: false`, `min_probability: 0.50` e `max_probability: 0.695`, ciclos sem vantagem matematica positiva (`edge <= 0`) ou em climax extremo sao vetados.
+3. **Guarda Pre-Compra contra Derrapagem (`SPOT_SLIP_VETO`):** `validate_adverse_spot_slippage` compara o `spot` em tempo real da proposta contra o `close` da vela fechada em unidades de `ATR(14)`, com limite de `0.18 ATR`.
 4. **Reconciliacao Ativa e Estado:** `PurchaseIntent` protege o ciclo contra quedas de WebSocket entre `proposal` e `buy`, reconciliando contratos pendentes diretamente contra `portfolio` e `profit_table` da Deriv, com fila de liquidacao em **Redis ZSET** e auditoria historica em **TimescaleDB**.
 5. **Stop-Win Realizado:** `stop_win_pct` (`2.00%`) e avaliado exclusivamente sobre `realized_session_pnl`, imune a movimentacoes externas de saldo.
 
@@ -72,9 +72,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | `anchor` / `symbols` | `R_10` | `["R_10"]` | Ativo sintetico unico em velas M5 (`300s`) |
 | `laya` | `model_id` | `convaiinnovations/laya` | Modelo base `vegaml=False` com inferencia GPU CUDA |
-| `laya.skip_policy` | `min_probability` / `max_probability` | `0.558` / `0.695` | Faixa util acima do break-even sem climax extremo |
+| `laya.skip_policy` | `min_probability` / `max_probability` | `0.50` / `0.695` | Piso direcional desativado e teto de score ativo |
 | `laya.skip_policy` | `max_entry_delay_seconds` | `15` | Janela maxima apos fechamento da vela M5 |
-| `orchestrator.execution` | `max_adverse_spot_slippage_atr` | `0.08` | Limite maximo de derrapagem adversa na proposta |
+| `orchestrator.execution` | `max_adverse_spot_slippage_atr` | `0.18` | Limite maximo de derrapagem adversa na proposta |
 | `risk_management.kelly` | `mode` / `floor_enabled` | `kelly_selective` / `false` | Opera somente com edge positivo |
 | `risk_management.kelly` | `fraction` / `max_base_pct` | `0.05` / `0.0125` | Fracao Kelly e teto base de `1.25%` por entrada |
 | `risk_management.params` | `stop_win_pct` | `0.02` | Encerramento gracioso aos `+2.00%` realizados |
@@ -130,3 +130,5 @@ A coleta prospectiva em sombra consulta propostas demo e mede também os sinais 
 A pergunta direcional do Laya compara o próximo fechamento M5 com o último fechamento já encerrado. O contexto separa tendência, variação entre fechamentos e extensão da faixa.
 
 O modo `tools.laya_shadow --keltner` compara a mesma proposta demo e o mesmo resultado por ticks com e sem o veto isolado. [Protocolo](docs/validacao-rubrica-laya.md#keltner-isolado-em-sombra)
+
+No Kelly seletivo com edge positivo, `risk_management.kelly.base_pct: 0.005` determina a primeira ordem da sessão sobre o saldo disponível, arredondado para cima ao centavo. Após a primeira liquidação, a stake é o maior valor entre essa base e o Kelly fracionado, limitada pelo teto de 1,25% da banca e pelo teto absoluto de 5%.

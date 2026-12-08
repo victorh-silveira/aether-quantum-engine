@@ -133,3 +133,22 @@ def test_kelly_selective_skips_when_base_cap_below_stake_min():
     assert sized.base_stake == 0.0
     assert sized.stake == 0.0
     assert sized.source == "SKIP"
+
+
+def test_selective_session_starts_at_configured_base_then_scales_with_kelly():
+    """Confere base exata na primeira ordem e escala posterior com edge positivo."""
+    config = {
+        "kelly": {"mode": "kelly_selective", "base_pct": 0.005, "fraction": 0.05, "max_base_pct": 0.0125},
+        "recovery": {"enabled": False},
+    }
+    first = sizing_from_config(9877.28, 0.68, 0.78, 0, config, initial=True)
+    assert first.stake == 49.39 and first.source == "BASE" and first.fixed_initial
+    small = sizing_from_config(10000, 0.563, 0.78, 0, config)
+    assert small.stake == 50 and small.source == "BASE" and not small.fixed_initial
+    large = sizing_from_config(10000, 0.65, 0.78, 0, config)
+    assert large.stake > 50 and large.source == "KELLY"
+    assert sizing_from_config(10000, 0.90, 0.78, 0, config).stake == 125
+    assert sizing_from_config(10000, 0.55, 0.78, 0, config, initial=True).stake == 0
+    assert sizing_from_config(100, 0.68, 0.78, 0, config, initial=True).stake == 0
+    with pytest.raises(ValueError, match="limites"):
+        sizing_from_config(10000, 0.60, 0.78, 0, {"kelly": {"base_pct": 0.005}})

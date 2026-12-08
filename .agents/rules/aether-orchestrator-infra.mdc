@@ -3,13 +3,27 @@ description: "Orquestrador M5, conexao Deriv WSS/PAT, settlement Redis ZSET, sta
 alwaysApply: true
 ---
 
-# Orquestrador, Deriv API, Settlement e Infraestrutura
+# Regra: Orquestrador, Deriv API, Settlement e Infraestrutura
 
-- **Ciclo M5 e Buffer:** `StreamHandler.get_closed_candles(symbol, 300)` exige velas M5 fechadas contiguas (janela de `250` barras, warmup minimo `51`, `history_bars: 250`, sem fallback diario). Toda decisao registra `LAYA_CONTEXT` (`sig`, `rubric` e `dropped=0`), `INDICATORS | ...` e `LAYA_DECISION | ...`.
-- **Deriv WSS e Reconciliacao:** Autenticacao via PAT/OTP em ambiente seguro (`config/settings.json` sem segredos). `PurchaseIntent` protege o ciclo entre `proposal` e `buy`, reconciliando contratos via `portfolio`/`profit_table` em caso de queda/timeout.
-- **Persistencia e Telemetria:** Liquidacao idempotente via fila Redis ZSET (`hiredis`), auditoria historica em TimescaleDB (`asyncpg`), artefatos em MinIO e observabilidade via Prometheus (`:9100/metrics`), Grafana (`:3000`) e Tempo (OTLP).
-- **Formatacao de Logs:** Exibir indicadores, probabilidades, confianca, latencia, duracoes e dinheiro com **duas casas decimais** nos logs Python, preservando precisao integral interna e nas metricas Prometheus.
+Regra inviolavel de orquestracao do ciclo M5, execucao segura na Deriv API, liquidacao idempotente e observabilidade do **Aether Quantum Engine**.
 
-A política técnica registra stake zero nos ciclos vetados antes da cotação. O dimensionamento separa edge não positivo de stake inviável após consultar payout.
+## 1. Ciclo M5 e Integridade do Buffer
+- **Velas Fechadas Contiguas:** `StreamHandler.get_closed_candles(symbol, 300)` exige exclusivamente velas M5 fechadas e contiguas (janela de `250` barras, warmup minimo de `51`, `history_bars: 250`, **sem fallback diario**).
+- **Auditoria de Decisao:** Todo ciclo M5 deve registrar obrigatoriamente `LAYA_CONTEXT` (`sig`, `rubric` e `dropped=0`), `INDICATORS | ...` e `LAYA_DECISION | ...`.
 
-Após três propostas sem convergência, a recotação conservadora do Kelly seletivo valida a fronteira antes de consultar saldo, antes de cotar e ao receber a proposta. O fluxo também valida a fronteira no envio da compra.
+## 2. Deriv WSS, Cotacao e Reconciliacao
+- **Seguranca de Credenciais:** Autenticacao via PAT/OTP em ambiente seguro; `config/settings.json` nunca pode conter segredos.
+- **Protecao de Execucao (`PurchaseIntent`):** Proteger a janela critica entre `proposal` e `buy`, reconciliando contratos via `portfolio` e `profit_table` em caso de queda de conexao ou timeout.
+- **Vetos e Separacao de Stake:**
+  - Ciclos vetados pela politica tecnica antes da cotacao devem registrar **stake zero**.
+  - Apos consultar o payout, o dimensionamento deve separar explicitamente **edge nao positivo** de **stake inviavel**.
+- **Recotacao Conservadora e Fronteira Temporal:** Apos tres propostas sem convergencia, a recotacao conservadora do Kelly seletivo deve validar a fronteira temporal antes de consultar saldo, antes de cotar e ao receber a proposta. O fluxo tambem deve validar a fronteira no envio da compra.
+
+## 3. Settlement, Persistencia e Telemetria
+- **Liquidacao Idempotente:** Processar liquidacoes exclusivamente via fila Redis ZSET (`hiredis`).
+- **Armazenamento e Observabilidade:** Manter auditoria historica em TimescaleDB (`asyncpg`), artefatos em MinIO e telemetria ativa via Prometheus (`:9100/metrics`), Grafana (`:3000`) e Tempo (OTLP).
+
+## 4. Formatacao de Logs
+- **Precisao em Exibicao vs. Interna:** Exibir indicadores, probabilidades, confianca, latencia, duracoes e valores monetarios com **2 casas decimais** nos logs Python, preservando precisao numerica integral nos calculos internos e nas metricas Prometheus.
+
+Na inicializacao e apos reconexao, conferir tambem compras `pending` no TimescaleDB contra o `profit_table` do modo de conta ativo. Corrigir o historico por `contract_id` preservando o resultado `broker` e a contabilizacao da sessao.

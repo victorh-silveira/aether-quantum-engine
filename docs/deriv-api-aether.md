@@ -30,3 +30,5 @@ O módulo `deriv_protocol` centraliza a validação de envelopes WSS e o orçame
 3. Bulk-purchase: App-ID no header + PAT no body — nunca Bearer.
 4. OTP one-shot: renovar antes de cada reconnect / failover de IP.
 5. Connect WSS: `max_size=4 MiB`, `ping_interval=20`, `ping_timeout=10` (defaults em `websocket_connect`; evita PayloadTooBig e half-open WSL/NAT). Ver [`engineering-python-deps.md`](engineering-python-deps.md).
+
+O `profit_table` fornece o resultado oficial para corrigir auditorias `pending` e `inferred_rest` no TimescaleDB. O lucro pode ser obtido de `sell_price - buy_price` quando a resposta oferece ambos os precos.

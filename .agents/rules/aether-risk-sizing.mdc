@@ -1,26 +1,28 @@
 ---
-description: Kelly fracionado seletivo (kelly_selective), bloqueio de edge negativo e teto absoluto de 5%
+description: "Kelly fracionado seletivo (kelly_selective), bloqueio de edge negativo e teto absoluto de 5%."
 alwaysApply: true
 ---
 
-# Gestao de Risco e Dimensionamento de Lote
+# Regra: Gestao de Risco e Dimensionamento de Lote
 
-## 1. Contexto e Escopo
-A preservacao de capital e o imperativo supremo do motor. O dimensionamento e governado pelo modulo puro `src/domain/risk/kelly_recovery.py` e configurado exclusivamente via `config/settings.json` (`SSOT`).
+Regra inviolavel de preservacao de capital, dimensionamento `kelly_selective` e travas de seguranca financeira do **Aether Quantum Engine**. Toda logica de calculo reside no modulo puro `src/domain/risk/kelly_recovery.py`, parametrizado exclusivamente via `config/settings.json` (SSOT).
+
+## 1. Dimensionamento (`kelly_selective`) e Progressao de Stake
+- **Formula Base:** `f = (b * p - (1 - p)) / b`, com multiplicador `fraction = 0.05`, teto base `max_base_pct = 0.0125` (`1.25%`), probabilidade real sem inflacao e payout liquido cotado na Deriv (`min_payout_rate = 0.75`).
+- **Primeira Ordem da Sessao (`edge > 0`):** Determinada por `risk_management.kelly.base_pct: 0.005` sobre o saldo disponivel, arredondado para cima ao centavo.
+- **Apos a Primeira Liquidacao (`edge > 0`):** A stake passa a ser o maior valor entre a base (`0.005`) e o Kelly fracionado, estritamente limitada pelo teto base de `1.25%` (`max_base_pct`) e pelo teto absoluto de `5.00%` da banca.
 
 ## 2. Hard Gates Inegociaveis
-- **Kelly Fracionado (`kelly_selective`):** `f = (b * p - (1 - p)) / b` com multiplicador `fraction = 0.05`, teto base `max_base_pct = 0.0125` (`1.25%`), probabilidade sem inflacao e payout liquido cotado na Deriv (`min_payout_rate = 0.75`).
-- **Bloqueio de Edge Negativo:** Com `floor_enabled = false`, `recovery.enabled = false`, `skip_policy.min_probability = 0.558` e `skip_policy.max_probability = 0.695`, ciclos com `edge <= 0` ou em climax/exaustao tardia retornam `SKIP` sem envio de ordem.
-- **Teto Absoluto e Sem Martingale:** Limite maximo de `5.00%` da banca por ordem; proibida qualquer progressao geometrica ou Martingale 2x.
-- **Stop-Win Realizado:** `stop_win_pct = 0.02` (`2.00%`), avaliado exclusivamente sobre `realized_session_pnl` (imune a movimentacoes externas de saldo).
-- **Idempotencia:** Persistir IDs liquidados para nao reaplicar resultados apos reconexao ou reinicio.
+- **Bloqueio de Edge Nao Positivo:** Com `floor_enabled = false`, `recovery.enabled = false`, `skip_policy.min_probability = 0.50` e `skip_policy.max_probability = 0.695`, qualquer ciclo com `edge <= 0` ou em climax/exaustao tardia retorna obrigatoriamente `SKIP`, sem envio de ordem.
+- **Teto Absoluto e Sem Martingale:** Limite maximo intransponivel de **5.00% da banca** por ordem. Proibida qualquer progressao geometrica ou Martingale 2x.
+- **Stop-Win Realizado:** `stop_win_pct = 0.02` (`2.00%`), avaliado exclusivamente sobre `realized_session_pnl` (imune a depositos, saques ou movimentacoes externas de saldo).
+- **Idempotencia:** Persistir IDs de contratos liquidados para impedir reaplicacao de resultados apos reconexao ou reinicio.
 
-## 3. Padroes de Implementacao
-- **Revalidacao de Saldo e Payout:** `resize_laya_proposal` valida saldo atual (`{"balance": 1}`), payout real e teto antes do envio de `buy`.
-- **Isolamento de Payout:** Payout cotado nulo, zero ou abaixo de `min_payout_rate` aborta a operacao imediatamente.
+## 3. Revalidacao e Quarta Tentativa Conservadora
+- **Pre-Check de Compra:** `resize_laya_proposal` deve validar saldo atual (`{"balance": 1}`), payout real e tetos de risco antes do envio de `buy`.
+- **Isolamento de Payout:** Payout cotado nulo, zero ou inferior a `min_payout_rate` (`0.75`) aborta a operacao imediatamente.
+- **Quarta Tentativa Conservadora:** O preco cotado deve corresponder exatamente a stake solicitada e caber no Kelly recalculado, **sem tolerancia acima dele**. Exige obrigatoriamente: modo `kelly_selective`, piso desligado (`floor_enabled = false`), recuperacao desligada (`recovery.enabled = false`) e janela M5 valida.
 
 ## 4. Proibicoes Estritas
 - Proibido fabricar edge minimo ou aumentar stake discricionariamente fora da formula Kelly configurada.
 - Proibido remover tetos de protecao financeira ou travas de saldo minimo.
-
-Na quarta tentativa conservadora, o preço deve corresponder à stake solicitada e caber no Kelly recalculado, sem tolerância acima dele. A tentativa requer Kelly seletivo, piso e recuperação desligados e janela M5 válida.

@@ -33,7 +33,7 @@ A inferencia executa duas passadas simetricas completas (`CALL/PUT` e `PUT/CALL`
 Implementado em `src/domain/risk/kelly_recovery.py` e `src/infrastructure/handlers/trade_handler_proposal_quote.py`:
 
 - Kelly bruto `f=(b*p-(1-p))/b`; aplicar `risk_management.kelly.fraction` (`0.05`) somente a parte positiva, limitado pelo teto base `risk_management.kelly.max_base_pct` (`0.0125` = `1.25%`) e teto absoluto `5.00%`.
-- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.558`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true`, `max_counter_streak: 3`, `max_same_streak: 6`, `max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`): ciclos com `edge <= 0`, exaustao em Keltner, impulso esticado em range ou climax extremo retornam `SKIP`.
+- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.50`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true`, `max_counter_streak: 3`, `max_same_streak: 6`, `max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`): ciclos com `edge <= 0`, exaustao em Keltner, impulso esticado em range ou climax extremo retornam `SKIP`.
 - Guarda pre-compra (`SPOT_SLIP_VETO`): `max_adverse_spot_slippage_atr = 0.18` bloqueia ordens cujo `spot` da cotacao ja se deslocou contra a direcao alem de `0.18 ATR` em relacao a `close_t`.
 - Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.02`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
 
@@ -44,3 +44,5 @@ O adaptador compara os tokens completos da instrução e de cada opção com a p
 A validação prospectiva em sombra mede a calibração com cotações demo e ticks. [Coleta e relatório](validacao-rubrica-laya.md#validação-prospectiva-em-sombra)
 
 Na rubrica direcional `5b425d1a1da12296`, CALL significa próximo fechamento acima do último fechamento M5 e PUT abaixo. A narrativa prioriza spread e ADX/DI e informa mudanças entre fechamentos e extensão da faixa separadamente. [Validação direcional](validacao-rubrica-laya.md#comparação-direcional)
+
+No Kelly seletivo com edge positivo, `risk_management.kelly.base_pct: 0.005` determina a primeira ordem da sessão sobre o saldo disponível, arredondado para cima ao centavo. Após a primeira liquidação, a stake é o maior valor entre essa base e o Kelly fracionado, limitada pelo teto de 1,25% da banca e pelo teto absoluto de 5%.

@@ -1,22 +1,22 @@
 ---
-description: Configuracoes em config/settings.json como SSOT inegociavel do sistema
+description: "Configuracoes em config/settings.json como SSOT inegociavel do sistema."
 alwaysApply: true
 ---
 
-# SSOT de Configurações do Sistema
+# Regra: SSOT de Configuracoes do Sistema
 
-## 1. Contexto e Escopo
-O arquivo config/settings.json e a unica fonte da verdade soberana para todos os parametros operacionais, limites de risco, ativos e credenciais do motor e do indicador.
+Regra inviolavel de governanca de configuracoes do **Aether Quantum Engine**. O arquivo `config/settings.json` e a unica fonte da verdade soberana (SSOT) para todos os parametros operacionais, limites de risco, ativos e referencias de ambiente do motor.
 
-## 2. Hard Gates Inegociáveis
-- **Leitura Centralizada:** O acesso a settings.json ocorre exclusivamente atraves das funcoes padronizadas em src/shared/settings_io.py e dos parsers tipados em src/domain/config_knobs.py.
-- **Imutabilidade em Runtime:** Configuracoes carregadas nao devem ser modificadas em memoria dinamicamente para driblar gates ou regras de seguranca.
-- **Validação de Doutrina:** Modificacoes em settings.json sao validadas pelo teste test_doctrine_settings_ssot.py para garantir que nenhum limite critico de risco seja afrouxado.
+## 1. Leitura, Tipagem e Imutabilidade
+- **Acesso Centralizado:** Toda leitura de `config/settings.json` deve ocorrer exclusivamente via `src/shared/settings_io.py` e parsers tipados em `src/domain/config_knobs.py`.
+- **Tipagem Estrita:** Carregar parametros exclusivamente atraves de `dataclasses` fortemente tipadas, nunca como dicionarios soltos.
+- **Imutabilidade em Runtime:** Configuracoes carregadas nao podem ser mutadas em memoria para contornar gates ou regras de seguranca.
 
-## 3. Padrões de Implementação
-- **Valores Default Defensivos:** Todo knob deve possuir fallback defensivo e fail-closed caso a chave esteja ausente ou corrompida.
-- **Tipagem Estrita:** Carregar parametros atraves de dataclasses fortemente tipadas em vez de dicionarios soltos.
+## 2. Hard Gates e Validacao de Doutrina
+- **Fail-Closed Defensivo:** Todo knob deve possuir fallback defensivo e fail-closed caso a chave esteja ausente ou corrompida.
+- **Retrocompatibilidade Controlada (`kelly.base_pct`):** A stake inicial seletiva utiliza `risk_management.kelly.base_pct` e a escala posterior utiliza o Kelly fracionado; na ausencia dessa chave, preservar a politica legada.
+- **Guarda de Doutrina:** Qualquer modificacao em `config/settings.json` deve ser validada por `test_doctrine_settings_ssot.py`, impedindo o afrouxamento de limites criticos de risco.
 
-## 4. Proibições Estritas
-- Nunca ler config/settings.json com open() direto nos servicos de aplicacao; use src/shared/settings_io.py.
-- Nunca comitar chaves privadas, senhas ou tokens dentro de settings.json (usar referencias a variaveis de ambiente).
+## 3. Proibicoes Estritas
+- Proibido ler `config/settings.json` com `open()` direto em servicos de aplicacao ou infraestrutura; utilizar sempre `src/shared/settings_io.py`.
+- Proibido comitar chaves privadas, senhas ou tokens em `config/settings.json` (utilizar exclusivamente referencias a variaveis de ambiente).

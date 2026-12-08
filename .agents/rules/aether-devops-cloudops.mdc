@@ -3,8 +3,19 @@ description: "Hardening Docker Compose (6 containers), TimescaleDB SQL, Redis AO
 alwaysApply: true
 ---
 
-# DevOps Senior e CloudOps Senior
+# Regra: DevOps Senior e CloudOps Senior
 
-- **Stack Docker (`core,telemetry`):** Operar exclusivamente os 6 containers ativos (`redis`, `timescaledb`, `minio`, `prometheus`, `tempo`, `grafana`) via `infra/docker/docker-compose.yml`, sem perfis ou containers legados (`indicator`, `minio-init`).
-- **Hardening CloudOps:** Manter binds restritos a `127.0.0.1`, `no-new-privileges:true`, `cap_drop: [ALL]`, limites de memoria/ulimits, `restart: unless-stopped`, rotacao de logs (`max-size: 10m`) e healthchecks reais.
-- **Ciclo de Vida e Automacao:** Manter migrations SQL (`infra/docker/sql/002..011`) via `timescale-lifecycle.sh`, menu `Makefile` compacto (App, CI/CD, Docker) e execucao de scripts via WSL Bash.
+Regra inviolavel de infraestrutura, hardening de containers, persistencia e automacao do **Aether Quantum Engine**.
+
+## 1. Topologia Docker (`core,telemetry`)
+- **Containers Ativos:** Operar exclusivamente os 6 servicos oficiais em `infra/docker/docker-compose.yml`: `redis`, `timescaledb`, `minio`, `prometheus`, `tempo` e `grafana`.
+- **Proibicao de Legado:** Estritamente proibido reintroduzir perfis ou containers legados (`indicator`, `minio-init`).
+
+## 2. Hardening CloudOps (Inviolavel)
+- **Isolamento de Rede:** Todos os binds de porta devem estar estritamente restritos a `127.0.0.1` (nunca `0.0.0.0`).
+- **Privilegios Minimos:** `no-new-privileges:true` e `cap_drop: [ALL]` obrigatorios nos containers.
+- **Recursos, Resiliencia e Logs:** Limites explicitos de memoria/ulimits, `restart: unless-stopped`, rotacao de logs (`max-size: 10m`) e `healthcheck` real em cada servico.
+
+## 3. Ciclo de Vida de Dados e Automacao
+- **Persistencia:** Manter migrations SQL ordenadas (`infra/docker/sql/002..011`) gerenciadas via `timescale-lifecycle.sh`, persistencia AOF no Redis e buckets MinIO sem containers auxiliares legados.
+- **Makefile e WSL:** Manter `Makefile` compacto (App, CI/CD, Docker) com descricoes objetivas em uma frase e executar todos os scripts e automacoes exclusivamente via **WSL Bash**.

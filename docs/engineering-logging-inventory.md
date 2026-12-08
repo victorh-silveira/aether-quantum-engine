@@ -29,3 +29,5 @@ Mapa SSOT das fontes de log do motor continuo Laya System 1. Contrato normativo:
 - Dashboards Grafana provisionados (`:3000`) e traces no Tempo (`:4318`).
 
 O evento `KELLY_RECOTACAO` identifica a aceitação de uma proposta conservadora na quarta tentativa, com stake efetiva e alvo recalculado.
+
+O evento `KELLY` identifica `source=BASE` quando o valor final vem da base percentual, inclusive na primeira ordem elegível da sessão.

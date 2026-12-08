@@ -314,6 +314,7 @@ async def test_tail_settlement_queue_orders_and_post_cycle():
     orch_rl = SimpleNamespace(
         config={"orchestrator": {}},
         metrics_server=None,
+        trade_handler=MagicMock(),
         logger=MagicMock(),
         running=True,
         ws=SimpleNamespace(is_running=True),

@@ -57,4 +57,6 @@ Settings app: `infra.redis.url`, `infra.timescale.dsn`, `infra.minio` — sempre
 
 ## Relacao com o motor
 
-Com `infra.enabled: true`, startup valida Redis/Timescale/MinIO (fail-fast). Mensagem operacional: `make docker-up`. Detalhe de software: [`arquitetura.md`](arquitetura.md). Skill: `aether-infra-stack`.
+Com `infra.enabled: true`, startup valida Redis/Timescale/MinIO (fail-fast). Mensagem operacional: `make docker-up`. Detalhe de software: [`arquitetura.md`](arquitetura.md). Skill: `aether-devops-cloudops`.
+
+O script infra/docker/sh/docker-smoke.sh aplica os mesmos perfis do Compose quando executado diretamente.

@@ -20,6 +20,13 @@ class StakeSizing:
     recovery_steps: int
     capped: bool
     source: str
+    minimum_stake: float = 0.0
+    fixed_initial: bool = False
+
+
+def bankroll_base_stake(balance: float, base_pct: float) -> float:
+    """Arredonda a base da banca para cima ao centavo."""
+    return math.ceil(balance * base_pct * 100 - 1e-9) / 100
 
 
 def size_kelly_recovery(
@@ -35,10 +42,23 @@ def size_kelly_recovery(
     max_base_pct: float | None = None,
     recovery_enabled: bool = True,
     floor_enabled: bool = True,
+    base_pct: float = 0.0,
+    initial: bool = False,
 ) -> StakeSizing:
     """Aplica Kelly seletivo ou piso continuo e amortiza perdas sem multiplicacao geometrica."""
     eff_base_pct = max_pct if max_base_pct is None else max_base_pct
-    values = (balance, probability, payout_rate, pending_loss, stake_min, min_pct, max_pct, fraction, eff_base_pct)
+    values = (
+        balance,
+        probability,
+        payout_rate,
+        pending_loss,
+        stake_min,
+        min_pct,
+        max_pct,
+        fraction,
+        eff_base_pct,
+        base_pct,
+    )
     if not all(math.isfinite(x) for x in values):
         raise ValueError("Dimensionamento exige valores finitos")
     if balance <= 0 or payout_rate <= 0 or pending_loss < 0 or not 0 <= probability <= 1:
@@ -48,6 +68,8 @@ def size_kelly_recovery(
         stake_min < 1
         or not low_pct <= min_pct <= max_pct <= 0.05
         or not min_pct <= eff_base_pct <= max_pct
+        or not 0 <= base_pct <= eff_base_pct
+        or (base_pct > 0 and (floor_enabled or recovery_enabled))
         or not 0 < fraction <= 1
     ):
         raise ValueError("Configuracao viola limites de dimensionamento")
@@ -59,7 +81,12 @@ def size_kelly_recovery(
     edge = probability * (1 + payout_rate) - 1
     raw = edge / payout_rate
     kelly = max(0.0, raw) * fraction * balance
-    if floor_enabled:
+    configured_base = bankroll_base_stake(balance, base_pct)
+    if base_pct > 0.0:
+        target_base = configured_base if initial else max(configured_base, math.floor(kelly * 100 + 1e-9) / 100)
+        candidate = min(base_cap, target_base)
+        base = candidate if edge > 0 and candidate >= max(stake_min, configured_base) else 0.0
+    elif floor_enabled:
         base = min(base_cap, max(floor, math.floor(kelly * 100 + 1e-9) / 100))
     elif edge <= 0 or kelly < stake_min:
         base = 0.0
@@ -75,6 +102,8 @@ def size_kelly_recovery(
         source = "SKIP"
     elif stake > base:
         source = "RECOVERY"
+    elif base_pct > 0 and base == configured_base:
+        source = "BASE"
     elif floor_enabled and kelly <= floor:
         source = "FLOOR"
     else:
@@ -90,10 +119,14 @@ def size_kelly_recovery(
         steps,
         kelly > base_cap or (recovery_enabled and pending_loss > cap * payout_rate),
         source,
+        configured_base,
+        initial and base_pct > 0,
     )
 
 
-def sizing_from_config(balance: float, probability: float, rate: float, pending: float, config: dict) -> StakeSizing:
+def sizing_from_config(
+    balance: float, probability: float, rate: float, pending: float, config: dict, *, initial: bool = False
+) -> StakeSizing:
     """Resolve exclusivamente parametros de risco do SSOT."""
     params = config.get("params", {})
     kelly_cfg = config.get("kelly", {})
@@ -111,4 +144,6 @@ def sizing_from_config(balance: float, probability: float, rate: float, pending:
         max_base_pct=None if raw_base_cap is None else float(raw_base_cap),
         recovery_enabled=bool(config.get("recovery", {}).get("enabled", True)),
         floor_enabled=floor_enabled,
+        base_pct=float(kelly_cfg.get("base_pct", 0.0)),
+        initial=initial,
     )

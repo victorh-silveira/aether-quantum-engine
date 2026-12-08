@@ -3,27 +3,35 @@ description: "Regra obrigatoria: qualquer alteracao em qualquer arquivo exige re
 alwaysApply: true
 ---
 
-# Sincronizacao Obrigatoria de Documentos (.md) e Regras (.mdc)
+# Regra: Sincronizacao Obrigatoria de Documentos (.md) e Regras (.mdc)
 
-## 1. Regra Soberana
-**Toda e qualquer alteracao em qualquer linha de codigo ou arquivo do repositorio** (`src/`, `config/`, `tests/`, `scripts/`, `tools/`, `infra/`, `Makefile`, `.github/` ou `.agents/`) **exige obrigatoriamente** seguir este fluxo completo antes de encerrar:
-1. Revisar e atualizar **todas as documentacoes (`.md`) e o harness de agentes (`.agents/rules/*.mdc`, `.agents/skills/*/SKILL.md`, `.agents/agents/*.md`, `AGENTS.md`)** relacionados.
-2. **Higienizacao:** validar se ha **codigo morto ou logica morta** (funcoes, classes, imports, variaveis, configuracoes, flags ou ramos inalcancaveis/obsoletos via Vulture, Ruff e revisao do diff).
-3. Executar `pytest tests/unit/repo/test_agent_coverage_matrix.py -v`, `make app-lint` e `make app-test` (`100%` de cobertura).
-4. Prosseguir com **commit** (com hooks `pre-commit` ativos via `scripts/wsl/commit.sh` ou `make app-commit`), **rebase** (`git pull --rebase`) e **run** (`make app-run`, quando aplicavel a execucao operacional).
+Regra inviolavel de governanca de superficie do **Aether Quantum Engine**. Toda e qualquer alteracao em qualquer arquivo do repositorio (`src/`, `config/`, `tests/`, `scripts/`, `tools/`, `infra/`, `Makefile`, `.github/` ou `.agents/`) exige a execucao integral do mapa de impacto e do protocolo de fechamento abaixo antes de qualquer commit ou encerramento.
 
-## 2. Mapa de Impacto Obrigatorio
-- **Alteracao em `config/settings.json` ou knobs:** atualizar `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-settings-ssot.mdc` e `.agents/agents/quant-analyst.md`.
-- **Alteracao em `src/domain/indicators/` ou `src/infrastructure/inference/`:** atualizar `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `.agents/rules/aether-laya-decision.mdc`, `.agents/skills/aether-laya-engine/SKILL.md` e `.agents/agents/quant-analyst.md`.
-- **Alteracao em `src/domain/risk/` ou `skip_policy`:** atualizar `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-risk-sizing.mdc` e `.agents/agents/quant-analyst.md`.
-- **Alteracao em `src/application/services/orchestrator/`, Deriv WS ou settlement:** atualizar `docs/engineering-orchestrator.md`, `docs/engineering-settlement.md`, `docs/deriv-api-aether.md`, `.agents/rules/aether-orchestrator-infra.mdc` e `.agents/skills/aether-orchestrator-ops/SKILL.md`.
-- **Alteracao em `infra/`, `Makefile`, dependencias ou CI/CD:** atualizar `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `.agents/rules/aether-architecture-senior.mdc`, `.agents/rules/aether-devops-cloudops.mdc`, `.agents/skills/aether-devops-cloudops/SKILL.md`, `.agents/agents/architect.md` e `.agents/agents/devops-cloudops.md`.
-- **Alteracao em telemetria, Prometheus, Grafana, Tempo ou logs:** atualizar `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `.agents/rules/aether-observability-telemetry.mdc`, `.agents/skills/aether-observability-telemetry/SKILL.md` e `.agents/agents/observability-telemetry.md`.
-- **Alteracao em `.agents/` (rules, skills, agents):** atualizar `docs/agent-coverage.md`, `docs/engineering-surface-sync.md` e `AGENTS.md`.
+## 1. Mapa de Impacto Obrigatorio
 
-## 3. Validacao e Ciclo de Fechamento
-1. Verificar via busca (`grep`) se valores, caminhos, comandos ou parametros antigos permaneceram em qualquer `.md` ou `.mdc`.
-2. Validar higienizacao: confirmar zero codigo morto (`vulture`), zero imports/variaveis obsoletas (`ruff`) e nenhuma logica morta ou caminho morto no diff.
-3. Executar `pytest tests/unit/repo/test_agent_coverage_matrix.py -v` e `make app-lint && make app-test` com `100%` de cobertura.
-4. Nenhuma alteracao pode ser entregue ou commitada com `.md` ou `.mdc` divergente do codigo e de `config/settings.json`.
-5. Ao concluir com sucesso: commitar via `scripts/wsl/commit.sh` (validando `pre-commit`), executar `git pull --rebase` e subir/validar o runtime (`make app-run`) quando solicitado.
+| Origem da Alteracao | Artefatos de Atualizacao Obrigatoria |
+| :--- | :--- |
+| **`config/settings.json` ou knobs** | `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-settings-ssot.mdc`, `.agents/agents/quant-analyst.md` |
+| **`src/domain/indicators/` ou `src/infrastructure/inference/`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `.agents/rules/aether-laya-decision.mdc`, `.agents/skills/aether-laya-engine/SKILL.md`, `.agents/agents/quant-analyst.md` |
+| **`src/domain/risk/` ou `skip_policy`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-risk-sizing.mdc`, `.agents/agents/quant-analyst.md` |
+| **`src/application/services/orchestrator/`, Deriv WS ou settlement** | `docs/engineering-orchestrator.md`, `docs/engineering-settlement.md`, `docs/deriv-api-aether.md`, `.agents/rules/aether-orchestrator-infra.mdc`, `.agents/skills/aether-orchestrator-ops/SKILL.md` |
+| **`infra/`, `Makefile`, dependencias ou CI/CD** | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `.agents/rules/aether-architecture-senior.mdc`, `.agents/rules/aether-devops-cloudops.mdc`, `.agents/skills/aether-devops-cloudops/SKILL.md`, `.agents/agents/architect.md`, `.agents/agents/devops-cloudops.md` |
+| **Telemetria, Prometheus, Grafana, Tempo ou logs** | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `.agents/rules/aether-observability-telemetry.mdc`, `.agents/skills/aether-observability-telemetry/SKILL.md`, `.agents/agents/observability-telemetry.md` |
+| **`.agents/` (rules, skills, agents)** | `docs/agent-coverage.md`, `docs/engineering-surface-sync.md`, `AGENTS.md` |
+
+## 2. Protocolo de Validacao e Fechamento
+
+Executar obrigatoriamente na ordem abaixo antes de concluir a tarefa:
+
+1. **Sincronizacao de Superficie:** Revisar e atualizar todos os `.md`, `.agents/rules/*.mdc`, `.agents/skills/*/SKILL.md`, `.agents/agents/*.md` e `AGENTS.md` impactados. Executar busca (`grep`) para garantir que nenhum valor, caminho, comando ou parametro obsoleto permaneceu na documentacao ou nas regras.
+2. **Higienizacao de Codigo:** Eliminar qualquer codigo morto ou logica morta (funcoes, classes, imports, variaveis, configuracoes, flags ou ramos inalcancaveis/obsoletos) via `vulture`, `ruff` e revisao manual do diff.
+3. **Suite de Validacao:** Executar:
+   - `pytest tests/unit/repo/test_agent_coverage_matrix.py -v`
+   - `make app-lint && make app-test` (exigindo **100%** de cobertura em `src/`).
+4. **Commit, Rebase e Runtime:**
+   - Commitar com hooks `pre-commit` ativos via `scripts/wsl/commit.sh` ou `make app-commit`.
+   - Executar `git pull --rebase`.
+   - Subir ou validar o runtime via `make app-run` quando aplicavel ou solicitado.
+
+## 3. Hard Gate
+- Nenhuma alteracao pode ser entregue ou commitada com qualquer `.md` ou `.mdc` divergente do codigo-fonte ou de `config/settings.json`.
