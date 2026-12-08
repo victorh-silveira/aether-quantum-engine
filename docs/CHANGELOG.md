@@ -1,3 +1,10 @@
+## [6.8.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.8.0...v6.8.1) (2026-12-08)
+
+### Correcoes de Bug
+
+* **infra:** preservar falha ao resolver perfis do Compose ([f7aab9e](https://github.com/victorh-silveira/aether-quantum-engine/commit/f7aab9e2a7b24f41dfe44d7906837763db94c08e))
+* **orchestrator:** conciliar contratos pendentes e alinhar o harness ([b3aab31](https://github.com/victorh-silveira/aether-quantum-engine/commit/b3aab31348f8a161b4389010d209fd81211a55db))
+
 ## [6.8.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.3...v6.8.0) (2026-12-08)
 
 ### Funcionalidades
