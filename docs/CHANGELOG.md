@@ -1,3 +1,9 @@
+## [6.7.3](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.2...v6.7.3) (2026-12-08)
+
+### Correcoes de Bug
+
+* **engine:** recotar Kelly seletivo com uma ultima stake conservadora ([b584043](https://github.com/victorh-silveira/aether-quantum-engine/commit/b5840439349f2c3613c56aca87fb83042e34230e))
+
 ## [6.7.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.7.1...v6.7.2) (2026-12-08)
 
 ### Correcoes de Bug
