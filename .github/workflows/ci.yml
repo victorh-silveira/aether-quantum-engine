@@ -149,7 +149,7 @@ jobs:
         uses: ./.github/actions/ci/workflows
 
   release:
-    name: CI - Publicação
+    name: CI - Release
     needs: [commitlint, python, docker, shell, rust, workflows]
     if: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/'))) && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
