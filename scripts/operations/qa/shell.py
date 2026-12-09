@@ -2,14 +2,14 @@
 
 from pathlib import Path
 
-from scripts.operations.qa.common import posix_for_tool, require_tool, run_cmd, skip, which
+from scripts.operations.qa.common import posix_for_tool, require_tool, run_cmd, skip
 
 
 def _shell_files(root: Path) -> list[Path]:
     globs = (
         root / "infra" / "docker",
         root / "linters" / "git-hooks",
-        root / "app" / "scripts" / "wsl",
+        root / "scripts" / "wsl",
     )
     found: list[Path] = []
     for folder in globs:
@@ -26,23 +26,10 @@ def run_shell(stage: str, root: Path) -> None:
         skip("shell", "nenhum script .sh")
         return
     if stage == "lint":
-        shellcheck = which("shellcheck")
-        if shellcheck:
-            for path in files:
-                run_cmd(
-                    [shellcheck, "-S", "warning", "-e", "SC1091", posix_for_tool(path)],
-                    cwd=root,
-                    description=f"shellcheck {path.relative_to(root)}",
-                )
-            return
-        bash = require_tool("bash", area="shell")
-        if bash is None:
-            return
+        shellcheck = require_tool("shellcheck", area="shell")
         for path in files:
             run_cmd(
-                [bash, "-n", posix_for_tool(path)],
-                cwd=root,
-                description=f"bash -n {path.relative_to(root)}",
+                [shellcheck, "-S", "warning", "-e", "SC1091", posix_for_tool(path)], cwd=root, description="ShellCheck"
             )
         return
     if stage == "validate":

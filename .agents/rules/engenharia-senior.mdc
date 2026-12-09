@@ -1,0 +1,12 @@
+---
+description: Direção das dependências e evidências para mudanças de contrato.
+alwaysApply: true
+---
+
+# Engenharia por camada
+
+- Mudanças em CI/CD devem manter o mesmo alvo Make nos ambientes local e remoto. Todos os gates obrigatórios precisam passar antes da publicação.
+
+- Preserve a direção das dependências definida em AGENTS.md. Faça a composição de adaptadores na fronteira indicada pelo projeto.
+- Relacione cada mudança de contrato a um consumidor e a um critério de aceite verificável.
+- Mantenha diagnóstico operacional nas fronteiras previstas e selecione o perfil de DevOps da stack ao alterar infraestrutura.

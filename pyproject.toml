@@ -7,7 +7,7 @@ name = "aether-quantum-engine"
 version = "6.0.0"
 description = "Motor quantitativo assincrono (CPython 3.13 + PyTorch CUDA) com decisao continua Laya System 1 (convaiinnovations/laya) no R_10 M5, inferencia simetrica sem truncamento, dimensionamento kelly_selective, protecao de derrapagem em ATR, DDD/Hexagonal, Polars, nucleo nativo Rust e telemetria OpenTelemetry/Prometheus."
 readme = "README.md"
-requires-python = ">=3.13.18,<3.13.19"
+requires-python = "==3.13.18"
 dynamic = ["dependencies", "optional-dependencies"]
 
 [tool.setuptools.dynamic]

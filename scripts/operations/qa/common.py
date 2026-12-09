@@ -36,16 +36,12 @@ def which(name: str) -> str | None:
     return found if found else None
 
 
-def require_tool(name: str, *, area: str) -> str | None:
-    """Exige ferramenta no CI; localmente faz skip se ausente."""
+def require_tool(name: str, *, area: str) -> str:
+    """Resolve uma ferramenta obrigatória para execução local ou CI."""
     path = which(name)
-    if path:
-        return path
-    if is_ci():
-        print(f"[ERRO] {name} obrigatorio no CI para area {area}")
-        sys.exit(1)
-    skip(area, f"{name} ausente")
-    return None
+    if not path:
+        sys.exit(f"[ERRO] {name} obrigatório para {area}")
+    return path
 
 
 def run_cmd(

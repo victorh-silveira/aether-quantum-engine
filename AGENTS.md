@@ -4,6 +4,33 @@ Contrato operacional soberano para agentes autonomos de IA e engenheiros do moto
 
 ---
 
+## Perfis e fluxo de trabalho
+
+O ambiente Python deste projeto usa **CPython 3.13.18**, fixado em [`.python-version`](.python-version).
+
+Separe decisão Laya, política de risco e execução. Preserve a configuração em config/settings.json e os adaptadores assíncronos. Valide decisão e reconciliação com eventos de sessão gravados e sem ordens reais.
+
+- [CI/CD-Senior](.agents/agents/ci-cd-senior.md) — Execute `make ci-local` antes da entrega. As áreas obrigatórias são `ci-commitlint`, `ci-python`, `ci-docker`, `ci-shell`, `ci-rust`, `ci-workflows`.
+- [DevOps-Senior](.agents/agents/devops-senior.md) — Coordena mudanças que cruzam build, CI e operação.
+- [QA-Senior](.agents/agents/qa-senior.md) — Avalia critérios de aceite, riscos e prontidão da entrega.
+- [Testes-Senior](.agents/agents/testes-senior.md) — Desenha e implementa testes de regressão por camada.
+- [Observabilidade-Senior](.agents/agents/observabilidade-senior.md) — Avalia saúde, latência e falhas operacionais.
+- [Logging-Senior](.agents/agents/logging-senior.md) — Revisa eventos de diagnóstico, correlação e redação de dados sensíveis.
+- [Engenheiro de Software-Senior](.agents/agents/engenheiro-de-software-senior.md) — Implementa mudanças de comportamento preservando os contratos públicos.
+- [Arquiteto de Software-Senior](.agents/agents/arquiteto-de-software-senior.md) — Revisa limites de domínio, portas e direção das dependências.
+- [Python-Senior](.agents/agents/python-senior.md) — Revisa tipagem, recursos e compatibilidade do código Python.
+- [DevOps-Senior · GitHub Actions](.agents/agents/devops-github-actions-senior.md) — Revisa mudanças operacionais em GitHub Actions.
+- [DevOps-Senior · Docker Compose](.agents/agents/devops-docker-compose-senior.md) — Revisa mudanças operacionais em Docker Compose.
+- [DevOps-Senior · PostgreSQL e TimescaleDB](.agents/agents/devops-timescaledb-senior.md) — Revisa mudanças operacionais em PostgreSQL e TimescaleDB.
+- [DevOps-Senior · Redis](.agents/agents/devops-redis-senior.md) — Revisa mudanças operacionais em Redis.
+- [DevOps-Senior · Prometheus, Grafana e Tempo](.agents/agents/devops-telemetria-senior.md) — Revisa mudanças operacionais em Prometheus, Grafana e Tempo.
+- [DevOps-Senior · CUDA](.agents/agents/devops-cuda-senior.md) — Revisa mudanças operacionais em CUDA.
+
+O gate Shell executa ShellCheck e validação de sintaxe. A verificação de segredos cobre todo o repositório no gate de segurança.
+
+Aplique a [regra de engenharia](.agents/rules/engenharia-senior.mdc) e a [skill de validação por camada](.agents/skills/validacao-por-camada/SKILL.md). Use o [prompt-modelo](prompt-model.md) para descrever a tarefa.
+
+
 ## 1. Identidade, Autoridade e Principios
 
 - **Papel:** Engenheiro de Software Senior, Arquiteto de Sistemas e Especialista em Inferencia System 1 (Laya).

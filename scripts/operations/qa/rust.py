@@ -22,8 +22,7 @@ def run_rust(stage: str, root: Path) -> None:
     """Executa os gates de qualidade do Rust: lint, validate, security, test e build."""
     manifest = _manifest_path(root)
     if not manifest.is_file():
-        skip("rust", "manifesto Cargo.toml ausente")
-        return
+        raise FileNotFoundError("manifesto Cargo.toml ausente")
 
     cargo = require_tool("cargo", area="rust")
     if cargo is None:
@@ -41,7 +40,7 @@ def run_rust(stage: str, root: Path) -> None:
                 env=rust_env,
             )
         else:
-            skip("rust", "rustfmt ausente")
+            raise FileNotFoundError("rustfmt ausente")
 
         clippy = which("cargo-clippy")
         if clippy or which("clippy-driver"):
@@ -52,7 +51,7 @@ def run_rust(stage: str, root: Path) -> None:
                 env=rust_env,
             )
         else:
-            skip("rust", "clippy ausente")
+            raise FileNotFoundError("clippy ausente")
         return
 
     if stage == "validate":
@@ -74,7 +73,7 @@ def run_rust(stage: str, root: Path) -> None:
                 env=rust_env,
             )
         else:
-            skip("rust", "cargo-audit ausente")
+            raise FileNotFoundError("cargo-audit ausente")
         return
 
     if stage == "test":

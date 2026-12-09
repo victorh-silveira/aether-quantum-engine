@@ -30,13 +30,11 @@ def test_qa_rust_env():
     assert env.get("PYO3_USE_ABI3_FORWARD_COMPATIBILITY") == "1"
 
 
-def test_qa_rust_missing_manifest_skips(tmp_path: Path):
-    """Garante skip gracioso quando manifesto nao existe."""
-    run_rust("lint", tmp_path)
-    run_rust("validate", tmp_path)
-    run_rust("security", tmp_path)
-    run_rust("test", tmp_path)
-    run_rust("build", tmp_path)
+@pytest.mark.parametrize("stage", ["lint", "validate", "security", "test", "build"])
+def test_qa_rust_missing_manifest_fails(tmp_path: Path, stage: str):
+    """Todo gate Rust exige o manifesto da stack."""
+    with pytest.raises(FileNotFoundError, match="Cargo.toml"):
+        run_rust(stage, tmp_path)
 
 
 def test_qa_rust_cargo_none_returns(tmp_path: Path):
@@ -60,6 +58,7 @@ def test_qa_rust_lint_branches(tmp_path: Path):
         patch("scripts.operations.qa.rust.require_tool", return_value="cargo"),
         patch("scripts.operations.qa.rust.run_cmd", mock_run_cmd),
         patch("scripts.operations.qa.rust.which", return_value=None),
+        pytest.raises(FileNotFoundError, match="rustfmt"),
     ):
         run_rust("lint", tmp_path)
     assert mock_run_cmd.call_count == 0
@@ -84,6 +83,7 @@ def test_qa_rust_security_branches(tmp_path: Path):
         patch("scripts.operations.qa.rust.require_tool", return_value="cargo"),
         patch("scripts.operations.qa.rust.run_cmd", mock_run_cmd),
         patch("scripts.operations.qa.rust.which", return_value=None),
+        pytest.raises(FileNotFoundError, match="cargo-audit"),
     ):
         run_rust("security", tmp_path)
     assert mock_run_cmd.call_count == 0

@@ -119,7 +119,7 @@ pub fn compute_realized_volatility_rust(prices: Vec<f64>) -> f64 {
 }
 
 #[pymodule]
-fn aether_core_rs(_py: Python, m: &PyModule) -> PyResult<()> {
+fn aether_core_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RustRingBuffer>()?;
     m.add_function(wrap_pyfunction!(compute_realized_volatility_rust, m)?)?;
     Ok(())

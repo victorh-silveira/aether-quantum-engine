@@ -4,42 +4,8 @@ env:
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/**"
-      - ".pre-commit-config.yaml"
-      - "linters/**"
-      - "Makefile"
-      - "README.md"
-      - "docs/**"
-      - "config/**"
-      - "infra/**"
-      - "native/**"
-      - "src/**"
-      - "tests/**"
-      - "scripts/**"
-      - "tools/**"
-      - "requirements*.txt"
-      - "pyproject.toml"
-      - "run.py"
   pull_request:
     branches: [main]
-    paths:
-      - ".github/**"
-      - ".pre-commit-config.yaml"
-      - "linters/**"
-      - "Makefile"
-      - "README.md"
-      - "docs/**"
-      - "config/**"
-      - "infra/**"
-      - "native/**"
-      - "src/**"
-      - "tests/**"
-      - "scripts/**"
-      - "tools/**"
-      - "requirements*.txt"
-      - "pyproject.toml"
-      - "run.py"
   workflow_dispatch:
 
 concurrency:
@@ -52,7 +18,6 @@ permissions:
 jobs:
   commitlint:
     name: CI - Commitlint
-    if: ${{ github.event_name != 'push' || (github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -66,16 +31,12 @@ jobs:
           node-version: 20
       - name: Commitlint | Conventional Commits
         shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --config linters/commitlint.config.mjs --from "origin/${{ github.base_ref }}" --to "HEAD" --verbose
-          else
-            git log -1 --pretty=format:"%B" | npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --config linters/commitlint.config.mjs --verbose
-          fi
+        env:
+          COMMIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: make ci-commitlint
 
   python:
     name: CI - Python
-    if: ${{ github.event_name != 'push' || (github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -93,46 +54,15 @@ jobs:
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
-      - name: Python | Lint
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage lint
-      - name: Python | JSON Lint
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage lint --config-text json
-      - name: Python | YAML Lint
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage lint --config-text yaml
-      - name: Python | Validate
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage validate
-      - name: Python | JSON Validate
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage validate --config-text json
-      - name: Python | YAML Validate
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage validate --config-text yaml
-      - name: Python | Seguranca
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage security
-      - name: Python | Testes
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage test --coverage-fail-under 100
-      - name: Python | JSON Testes
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage test --config-text json
-      - name: Python | YAML Testes
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage test --config-text yaml
-      - name: Python | Build
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage build
+      - name: Gates locais de python
+        run: make ci-python CI_PYTHON=python
+
       - name: Limpeza (caches e artefatos locais)
         shell: bash
         run: python scripts/operations/clean_workspace.py --area python --stage clean --light-clean
 
   docker:
     name: CI - Docker
-    if: ${{ github.event_name != 'push' || (github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -152,25 +82,11 @@ jobs:
         uses: aquasecurity/setup-trivy@v0.2.6
         with:
           version: v0.74.0
-      - name: Docker | Lint
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area docker --stage lint
-      - name: Docker | Validate
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area docker --stage validate
-      - name: Docker | Seguranca
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area docker --stage security
-      - name: Docker | Testes
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area docker --stage test
-      - name: Docker | Build
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area docker --stage build
+      - name: Gates locais de docker
+        run: make ci-docker CI_PYTHON=python
 
   shell:
     name: CI - Shell
-    if: ${{ github.event_name != 'push' || (github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -186,25 +102,11 @@ jobs:
           if ! command -v shellcheck >/dev/null 2>&1; then
             sudo apt-get update -y && sudo apt-get install -y shellcheck
           fi
-      - name: Shell | Lint
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area shell --stage lint
-      - name: Shell | Validate
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area shell --stage validate
-      - name: Shell | Seguranca
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area shell --stage security
-      - name: Shell | Testes
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area shell --stage test
-      - name: Shell | Build
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area shell --stage build
+      - name: Gates locais de shell
+        run: make ci-shell CI_PYTHON=python
 
   rust:
     name: CI - Rust
-    if: ${{ github.event_name != 'push' || (github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -224,25 +126,13 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: native/aether_core
-      - name: Rust | Lint
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area rust --stage lint
-      - name: Rust | Validate
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area rust --stage validate
-      - name: Rust | Seguranca
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area rust --stage security
-      - name: Rust | Testes
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area rust --stage test
-      - name: Rust | Build
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area rust --stage build
+      - name: Instalar cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Gates locais de rust
+        run: make ci-rust CI_PYTHON=python
 
   workflows:
     name: CI - Workflows
-    if: ${{ github.event_name != 'push' || (github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

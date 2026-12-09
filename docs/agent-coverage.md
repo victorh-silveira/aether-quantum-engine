@@ -2,7 +2,7 @@
 
 Cada superficie tecnica do Aether Quantum Engine possui cobertura enxuta e estrita formada por **documentacao tecnica + regra (.mdc) + habilidade (skill)**. O ponto de entrada soberano e o [`AGENTS.md`](../AGENTS.md).
 
-O harness de agentes reside na pasta [`.agents/`](../.agents/) (9 rules `alwaysApply: true`, 8 skills essenciais e 5 agentes senior cobrindo Arquitetura, Engenharia de Sistemas, DevOps, CloudOps, Trader Quant, QA, Tester, Observabilidade e Telemetria).
+O harness de agentes reside na pasta [`.agents/`](../.agents/).
 
 A sincronizacao e testada automaticamente em `tests/unit/repo/test_agent_coverage_matrix.py`.
 
@@ -10,6 +10,7 @@ A sincronizacao e testada automaticamente em `tests/unit/repo/test_agent_coverag
 
 | Superficie | Doc | Rule (`.agents/rules/`) | Skill (`.agents/skills/`) |
 |------------|-----|-------------------------|---------------------------|
+| Engenharia por camada | [Contrato do projeto](../AGENTS.md) | `engenharia-senior.mdc` | `validacao-por-camada` |
 | Arquitetura senior, DDD puro, CPython 3.13, Polars e Rust | [engineering-architecture-senior.md](engineering-architecture-senior.md) + [arquitetura.md](arquitetura.md) | `aether-architecture-senior.mdc` | `aether-orchestrator-ops` |
 | Motor continuo Laya System 1 (`R_10` M5, GPU CUDA) | [strategy-laya.md](strategy-laya.md) + [arquitetura.md](arquitetura.md) | `aether-laya-decision.mdc` | `aether-laya-engine` |
 | Indicadores multiescala M5 (`laya.indicators`) | [strategy-laya.md](strategy-laya.md) | `aether-laya-decision.mdc` + `aether-architecture-senior.mdc` | `aether-laya-engine` |
@@ -26,7 +27,7 @@ A sincronizacao e testada automaticamente em `tests/unit/repo/test_agent_coverag
 
 ## Rules alwaysApply
 
-Todas as 9 rules em `.agents/rules/*.mdc` estao com `alwaysApply: true`.
+Todas as rules em `.agents/rules/*.mdc` estao com `alwaysApply: true`.
 
 A revisão de frequência usa o [replay pareado de política](validacao-rubrica-laya.md) e os motivos econômicos no log do orquestrador.
 
@@ -39,3 +40,27 @@ A validação de filtros inclui o [Keltner isolado em sombra](validacao-rubrica-
 A regra de stake inicial e sua revalidação estão cobertas nos testes de Kelly e de proposta final.
 
 A suite `tests/unit/application/test_doctrine_settings_ssot.py` valida diretamente ativo, horizonte M5 e invariantes de risco do JSON versionado.
+
+## Perfis de engenharia
+
+O [catálogo em AGENTS.md](../AGENTS.md#perfis-e-fluxo-de-trabalho) relaciona responsabilidades e stacks locais. A [regra comum](../.agents/rules/engenharia-senior.mdc) e a [skill de validação](../.agents/skills/validacao-por-camada/SKILL.md) orientam a verificação por camada.
+
+O [CI/CD-Senior](../.agents/agents/ci-cd-senior.md) verifica a paridade entre `make ci-local` e os jobs obrigatórios do GitHub Actions.
+
+## Execução do CI local
+
+A triagem do Gitleaks registrou em [`.gitleaksignore`](../.gitleaksignore) o fingerprint de um marcador de autenticação de documentação histórica e os dois fingerprints de uma credencial antiga usada em scripts de smoke test. O responsável confirmou a rotação da credencial. As exceções se aplicam somente a essas ocorrências históricas.
+
+O teste de integração Python inicia Redis, TimescaleDB e MinIO com a configuração do perfil `core`. Ele usa um projeto Compose temporário, sem portas publicadas, aguarda os três healthchecks e remove os recursos de teste. O teste do tokenizer usa a mesma revisão no ambiente local e no CI e pode baixar os dois arquivos necessários na primeira execução.
+
+Para executar uma única etapa do runner, use `make clean-workspace AREA=python STAGE=test`. O Makefile resolve o caminho do script no projeto.
+
+Na raiz do projeto, execute `make ci-local` em WSL/Linux. Cada job remoto chama o mesmo alvo de área disponível no Makefile. Para reproduzir apenas o job Python, execute `make ci-python`. A variável `CI_PYTHON` permite indicar o executável do ambiente. O verificador de paridade bloqueia divergências entre o conjunto local e as dependências da publicação.
+
+Use o ambiente Python declarado em `config/python.json`, Docker Compose, Hadolint, Trivy, ShellCheck, Rust com rustfmt e Clippy, cargo-audit e actionlint. Os perfis `core` e `telemetry` participam do build local do Compose. Para verificar o intervalo de commits de um PR contra a referência local da branch principal, use `COMMIT_BASE=origin/main make ci-commitlint`.
+
+Os alvos `app-lint`, `app-validate`, `app-security`, `app-test` e `app-build` chamam a mesma matriz de gates que os jobs do GitHub Actions. A matriz fica no `Makefile` e o contrato comum em `linters/quality.mk`. Uma etapa isolada pode ser executada com `make clean-workspace AREA=python STAGE=test`.
+
+O hook de pre-commit executa `make ci-quality` em todo commit. O hook de commit-msg valida a mensagem. Use `make app-clean` para limpar o workspace explicitamente.
+
+O gate Python exige 100% de cobertura de linhas. A medição adicional de branches em 9 de dezembro de 2026 encontrou 157 caminhos sem cobertura de 2.566 e resultado combinado de 98,57%.

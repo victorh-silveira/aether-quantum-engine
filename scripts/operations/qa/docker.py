@@ -2,9 +2,10 @@
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
-from scripts.operations.qa.common import is_ci, require_tool, run_cmd, skip
+from scripts.operations.qa.common import require_tool, run_cmd, skip
 
 
 def _dockerfiles(root: Path) -> list[Path]:
@@ -49,6 +50,16 @@ def run_docker(stage: str, root: Path) -> None:
         hadolint = require_tool("hadolint", area="docker")
         if hadolint is None:
             return
+        docker = require_tool("docker", area="docker")
+        config = subprocess.check_output(
+            [docker, "compose", "-f", str(compose), "--profile", "*", "config", "--format", "json"], cwd=root
+        )
+        for service in json.loads(config)["services"].values():
+            build = service.get("build", {})
+            if inline := build.get("dockerfile_inline"):
+                subprocess.run(
+                    [hadolint, "--ignore", "DL3008", "--ignore", "DL3022", "-"], input=inline, text=True, check=True
+                )
         for path in files:
             run_cmd(
                 [hadolint, "--ignore", "DL3008", "--ignore", "DL3022", str(path)],
@@ -101,24 +112,13 @@ def run_docker(stage: str, root: Path) -> None:
         print("[docker] smoke: compose e Dockerfiles presentes")
         return
     if stage == "build":
-        if not is_ci():
-            skip("docker", "build reservado ao CI")
-            return
         docker = require_tool("docker", area="docker")
         if docker is None:
             return
-        docker_root = root / "infra" / "docker"
-        ml_common = docker_root / "ml_common"
-        for path in files:
-            tag = f"aether-ci-{path.parent.name}:local".lower()
-            cmd = [docker, "build", "-f", str(path), "-t", tag]
-            if path.parent.name in {"meta-classifier", "loss-classifier"} and ml_common.is_dir():
-                cmd.extend(["--build-context", f"ml_common={ml_common}"])
-            cmd.append(str(path.parent))
-            run_cmd(
-                cmd,
-                cwd=root,
-                description=f"Docker build {path.relative_to(root)}",
-            )
+        run_cmd(
+            [docker, "compose", "-f", str(compose), "--profile", "*", "build"],
+            cwd=root,
+            description="Build das imagens declaradas no Compose",
+        )
         return
     skip("docker", f"estagio {stage} nao aplicavel")

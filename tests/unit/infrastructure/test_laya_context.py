@@ -1,7 +1,6 @@
 """Regressoes do orcamento de contexto e da resposta de inferencia Laya."""
 
 import json
-import os
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -79,26 +78,16 @@ def test_incomplete_rubric_rejected_before_inference_in_both_orders(part):
 
 
 def test_checkpoint_tokenizer_preserves_both_rubric_orders():
-    """Usa o tokenizer fixado pelo experimento e em CI baixa somente seus dois arquivos."""
+    """Confere o tokenizer da mesma revisão no CI e no ambiente local."""
     from huggingface_hub import hf_hub_download
-    from huggingface_hub.errors import LocalEntryNotFoundError
     from transformers import AutoTokenizer
 
-    local_only = os.environ.get("GITHUB_ACTIONS") != "true"
-    try:
-        files = [
-            hf_hub_download(
-                "convaiinnovations/laya",
-                filename="tokenizer/" + name,
-                revision="ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
-                local_files_only=local_only,
-            )
-            for name in ("tokenizer.json", "tokenizer_config.json")
-        ]
-    except LocalEntryNotFoundError:
-        if not local_only:
-            raise
-        pytest.skip("Tokenizer do checkpoint ausente do cache local")
+    files = [
+        hf_hub_download(
+            "convaiinnovations/laya", "tokenizer/" + nome, revision="ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5"
+        )
+        for nome in ("tokenizer.json", "tokenizer_config.json")
+    ]
     agent = context_agent()
     agent.tok = AutoTokenizer.from_pretrained(Path(files[0]).parent, local_files_only=True)
     for order in (_LAYA_QUESTIONS, _LAYA_QUESTIONS_REVERSED):

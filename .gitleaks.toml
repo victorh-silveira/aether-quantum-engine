@@ -1,9 +1,12 @@
-# Gitleaks configuration file
-# For more information: https://github.com/gitleaks/gitleaks
+title = "aether-quantum-engine - Gitleaks"
+
+[extend]
+useDefault = true
 
 [allowlist]
-    paths = [
-        "docs/deriv-api.md",
-        "docs/arquitetura.md",
-        "README.md"
-    ]
+description = "Exceções locais mantidas para exemplos, fixtures ou artefatos"
+paths = [
+    '''docs/deriv-api.md''',
+    '''docs/arquitetura.md''',
+    '''README.md''',
+]

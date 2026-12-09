@@ -1,0 +1,6 @@
+# Exemplo histórico de Authorization na documentação da API com marcador literal.
+a8b59bc78d1ccf8d582e933fe4b6721b3b7a01f7:agents/deriv-api.md:curl-auth-header:258
+
+# Credencial histórica dos smoke tests, com rotação confirmada pelo responsável.
+5c3ef8f28180ab4e09cbca97411ce3033d36d43a:infra/docker/sh/docker-smoke.sh:curl-auth-user:17
+f55663993a59bfea10973f9e19a6d03f40f5c364:indicator/infra/docker/sh/docker-smoke.sh:curl-auth-user:17

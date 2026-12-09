@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import yaml
+
 from scripts.operations.qa.common import skip
 
 
@@ -24,6 +26,11 @@ def _assert_yaml_text(path: Path) -> None:
     for line in text.splitlines():
         if line.startswith("\t"):
             raise ValueError(f"{path} usa tab na indentacao")
+    try:
+        for _ in yaml.safe_load_all(text):
+            pass
+    except yaml.YAMLError as exc:
+        raise ValueError(f"YAML inválido em {path}: {exc}") from exc
 
 
 def run_yaml(stage: str, root: Path) -> None:
