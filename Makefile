@@ -3,16 +3,36 @@
 # ==============================================================================
 
 SHELL := /bin/bash
-APP_DIR=.
+PROJECT_TITLE := AETHER QUANTUM ENGINE
+APP_DIR := .
 CONDA_ENV ?= deriv-api
-DOCKER_DIR=infra/docker
+LAYA_SETTINGS ?= config/settings.json
+
+RESOLVE_PY := $(shell bash linters/git-hooks/bin/resolve_conda_python.sh 2>/dev/null || echo python)
+PYTHON := $(RESOLVE_PY)
+INDICATOR_PYTHON ?= $(PYTHON)
+QA_PYTHON ?= $(INDICATOR_PYTHON)
+CI_PYTHON ?= $(PYTHON)
+CI_WORKSPACE = $(CI_PYTHON) scripts/operations/clean_workspace.py
+
+QUALITY_PYPROJECT := pyproject.toml
+QUALITY_PYTHON_PIN := .python-version
+QUALITY_CLEAN_OPTIONS := --light-clean
+QUALITY_GATE_TARGETS := \
+	gate-python-lint gate-python-validate gate-python-security gate-python-test gate-python-build \
+	gate-docker-lint gate-docker-validate gate-docker-security gate-docker-test gate-docker-build \
+	gate-shell-lint gate-shell-validate \
+	gate-rust-lint gate-rust-validate gate-rust-security gate-rust-test gate-rust-build \
+	gate-workflows-lint
+
+DOCKER_DIR := infra/docker
 DOCKER_PROFILES ?= core,telemetry
 export DOCKER_OFFLINE ?= 0
 export COMPOSE_PROFILES := $(DOCKER_PROFILES)
 export AETHER_METRICS_HOST_IP ?= $(shell ip -4 route show default 2>/dev/null | awk 'NR==1 {print $$3}')
 export OTEL_EXPORTER_OTLP_ENDPOINT ?= http://127.0.0.1:4318
 export WSLENV := $(if $(WSLENV),$(WSLENV):,)OTEL_EXPORTER_OTLP_ENDPOINT
-DOCKER_COMPOSE=docker compose -f $(DOCKER_DIR)/docker-compose.yml --project-directory $(DOCKER_DIR) --env-file .env
+DOCKER_COMPOSE := docker compose -f $(DOCKER_DIR)/docker-compose.yml --project-directory $(DOCKER_DIR) --env-file .env
 DOCKER_LOGS_TAIL ?= 200
 DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb aether-core-storage-minio aether-observe-metrics-prometheus aether-observe-dashboards-grafana aether-observe-traces-tempo
 
@@ -27,12 +47,6 @@ $(strip $(or \
 	$(1)))
 endef
 
-RESOLVE_PY := $(shell bash linters/git-hooks/bin/resolve_conda_python.sh 2>/dev/null || echo python)
-PYTHON := $(RESOLVE_PY)
-INDICATOR_PYTHON ?= $(PYTHON)
-QA_PYTHON ?= $(INDICATOR_PYTHON)
-LAYA_SETTINGS ?= config/settings.json
-
 GREEN  := \033[1;32m
 YELLOW := \033[1;33m
 BLUE   := \033[1;34m
@@ -42,73 +56,84 @@ RESET  := \033[0m
 
 .DEFAULT_GOAL := help
 
-.PHONY: app-run app-test app-lint app-workflows-lint app-validate app-security app-build app-clean app-install \
-	app-rust-lint app-rust-validate app-rust-security app-rust-test app-rust-build \
-	app-cuda-install app-cuda-check app-cuda-runtime-check \
-	app-pre-commit app-pre-commit-run app-commit app-setup-wsl help docker-up docker-down \
-	docker-restart docker-reset docker-clean docker-ps docker-logs \
-	docker-smoke docker-bash docker-hydrate docker-timescale-lifecycle docker-sanitize-run lint test
-
-
-define help_command
-@printf '    $(GREEN)%-28s$(RESET) %s\n' '$(1)' '$(2)'
-endef
-
-define help_subcategory
-@printf '\n  $(CYAN)%s$(RESET)\n' '$(1)'
-endef
+.PHONY: help app-install app-run app-lint app-validate app-security app-test app-build app-clean \
+        app-setup app-setup-wsl app-pre-commit app-pre-commit-run app-commit \
+        app-workflows-lint app-rust-lint app-rust-validate app-rust-security app-rust-test app-rust-build \
+        app-cuda-install app-cuda-check app-cuda-runtime-check \
+        install run lint validate security test build clean pre-commit timescale-lifecycle \
+        docker-up docker-down docker-restart docker-reset docker-clean docker-ps docker-logs \
+        docker-smoke docker-shell docker-bash docker-hydrate docker-timescale-lifecycle docker-sanitize-run \
+        ci-local ci-quality ci-commitlint ci-python ci-docker ci-shell ci-rust ci-workflows $(QUALITY_GATE_TARGETS)
 
 help:
-	@echo "  ci-quality               - Executa os gates técnicos do pre-commit e do CI"
-	@echo "  ci-local                 - Executa todos os gates exigidos pelo CI"
-	@echo "  clean-workspace          - Executa uma etapa, por exemplo AREA=python STAGE=test"
 	@printf '$(BLUE)========================================================================$(RESET)\n'
-	@printf '$(GREEN)AETHER QUANTUM ENGINE - MENU DE AJUDA$(RESET)\n'
+	@printf '$(GREEN)  $(PROJECT_TITLE) - MENU DE AJUDA$(RESET)\n'
 	@printf '$(BLUE)========================================================================$(RESET)\n'
-	@printf '\n$(YELLOW)APP$(RESET)\n'
-	$(call help_command,app-install,Instala dependencias do projeto no ambiente Conda)
-	$(call help_command,app-cuda-install,Instala PyTorch com CUDA e verifica o acesso a GPU)
-	$(call help_command,app-cuda-check,Executa inferencia real do Laya na GPU sem enviar ordens)
-	$(call help_command,app-run,Verifica CUDA e inicia o motor com o modelo base Laya)
-	@printf '\n$(YELLOW)CI/CD$(RESET)\n'
-	$(call help_subcategory,Local)
-	$(call help_command,app-lint,Verifica estilo e qualidade de codigo e configuracoes)
-	$(call help_command,app-test,Executa a suite de testes com cobertura obrigatoria de 100%)
-	$(call help_command,app-security,Audita dependencias e verifica vulnerabilidades e segredos)
-	$(call help_subcategory,Pre-commit)
-	$(call help_command,app-pre-commit,Instala os hooks Git de validacao e padrao de commit)
-	$(call help_command,app-pre-commit-run,Executa todos os hooks de qualidade e seguranca do projeto)
-	$(call help_command,app-commit,Cria commit Conventional Commits em PT-BR com os hooks ativos)
-	$(call help_subcategory,Workflows)
-	$(call help_command,app-workflows-lint,Valida a sintaxe e a estrutura dos workflows do GitHub Actions)
-	@printf '\n$(YELLOW)DOCKER$(RESET)\n'
-	$(call help_command,docker-up,Sobe a stack e verifica a saude dos servicos)
-	$(call help_command,docker-down,Para os containers preservando os dados e volumes)
-	$(call help_command,docker-restart,Reinicia os servicos e aguarda os healthchecks)
-	$(call help_command,docker-ps,Exibe o estado atual dos containers da stack)
-	$(call help_command,docker-logs,Exibe logs continuos dos servicos com filtro por DOCKER_SERVICE)
-	$(call help_command,docker-reset,DESTRUTIVO - apaga dados e artefatos e recria a stack)
-	$(call help_command,docker-clean,DESTRUTIVO - remove containers e volumes persistidos)
+	@printf 'Uso: $(CYAN)make <comando>$(RESET)\n'
+	@printf '\n$(YELLOW)App:$(RESET)\n'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-install' 'Instala dependencias no ambiente Conda'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-run' 'Verifica CUDA e inicia o motor com o modelo Laya'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-setup' 'Instala dependencias e configura hooks Git'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-setup-wsl' 'Configura ambiente WSL do projeto'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-clean' 'Limpa caches e artefatos locais'
+	@printf '\n$(YELLOW)Qualidade & CI/CD:$(RESET)\n'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-lint' 'Verifica estilo, lint e configuracoes'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-validate' 'Executa validacoes estruturais e de tipagem'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-security' 'Audita dependencias, vulnerabilidades e segredos'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-test' 'Executa testes com cobertura obrigatoria de 100%'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-build' 'Valida empacotamento e build da aplicacao'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-pre-commit' 'Instala hooks Git de validacao e commit-msg'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-pre-commit-run' 'Executa todos os hooks de qualidade e seguranca'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-commit' 'Cria commit Conventional Commits com hooks ativos'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'ci-quality' 'Executa os gates tecnicos do pre-commit e do CI'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'ci-local' 'Executa todos os gates exigidos pelo CI'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'clean-workspace' 'Executa uma etapa (ex: AREA=python STAGE=test)'
+	@printf '\n$(YELLOW)GPU / Rust:$(RESET)\n'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-cuda-install' 'Instala PyTorch com CUDA e valida runtime'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-cuda-check' 'Executa inferencia real do Laya na GPU'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'ci-rust' 'Executa todos os gates da camada Rust'
+	@printf '\n$(YELLOW)Docker:$(RESET)\n'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-up' 'Sobe a stack e verifica healthchecks'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-down' 'Para os containers preservando volumes'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-restart' 'Reinicia servicos e aguarda healthchecks'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-ps' 'Exibe estado atual dos containers'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-logs' 'Exibe logs continuos (DOCKER_SERVICE=...)'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-smoke' 'Executa smoke checks da stack'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-shell' 'Abre shell no container (padrao: timescaledb)'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-reset' 'DESTRUTIVO - limpa dados/volumes e recria stack'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'docker-clean' 'DESTRUTIVO - remove containers e volumes'
 	@printf '$(BLUE)========================================================================$(RESET)\n'
 
 # ------------------------------------------------------------------------------
-# App Targets
+# App & Hooks
 # ------------------------------------------------------------------------------
-
 app-install:
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
 
+app-run: app-cuda-runtime-check
+	$(PYTHON) run.py
+
+app-setup: app-install app-pre-commit
+
+app-setup-wsl:
+	bash scripts/wsl/setup.sh
+
+app-pre-commit:
+	bash linters/git-hooks/install.sh
+	chmod +x linters/git-hooks/bin/resolve_conda_python.sh linters/git-hooks/bin/python
+
+app-pre-commit-run:
+	$(QA_PYTHON) -m pre_commit run --all-files -c .pre-commit-config.yaml
+
+app-commit:
+	@bash scripts/wsl/commit.sh $(ARGS)
+
 app-workflows-lint: gate-workflows-lint
-
 app-rust-lint: gate-rust-lint
-
 app-rust-validate: gate-rust-validate
-
 app-rust-security: gate-rust-security
-
 app-rust-test: gate-rust-test
-
 app-rust-build: gate-rust-build
 
 app-cuda-install:
@@ -122,26 +147,21 @@ app-cuda-runtime-check:
 app-cuda-check:
 	$(PYTHON) -m tools.laya_cuda_check --mode laya --settings "$(LAYA_SETTINGS)"
 
-app-run: app-cuda-runtime-check
-	$(PYTHON) run.py
-
-app-pre-commit:
-	bash linters/git-hooks/install.sh
-	chmod +x linters/git-hooks/bin/resolve_conda_python.sh linters/git-hooks/bin/python
-
-app-pre-commit-run:
-	$(QA_PYTHON) -m pre_commit run --all-files -c .pre-commit-config.yaml
-
-app-commit:
-	@bash scripts/wsl/commit.sh $(ARGS)
-
-app-setup-wsl:
-	bash scripts/wsl/setup.sh
+# Aliases de Compatibilidade
+install: app-install
+run: app-run
+lint: app-lint
+validate: app-validate
+security: app-security
+test: app-test
+build: app-build
+clean: app-clean
+pre-commit: app-pre-commit
+timescale-lifecycle: docker-timescale-lifecycle
 
 # ------------------------------------------------------------------------------
-# Docker Targets
+# Docker
 # ------------------------------------------------------------------------------
-
 docker-sanitize-run:
 	@bash -c 'source infra/docker/sh/docker-ui.sh; docker_ui_banner "docker-sanitize-run · limpa checkpoints e artefatos da run anterior"'
 	$(PYTHON) scripts/operations/sanitize_fresh_run.py
@@ -207,23 +227,14 @@ docker-ps:
 docker-logs:
 	$(DOCKER_COMPOSE) logs -f --tail=$(DOCKER_LOGS_TAIL) $(if $(DOCKER_SERVICE),$(call docker_service_name,$(DOCKER_SERVICE)),$(DOCKER_LOGS_SERVICES))
 
-docker-bash:
+docker-shell:
 	$(DOCKER_COMPOSE) exec -it $(call docker_service_name,$(or $(DOCKER_SERVICE),aether-core-data-timescaledb)) sh -c 'if [ -x /bin/bash ]; then exec /bin/bash; else exec /bin/sh; fi'
 
-# ------------------------------------------------------------------------------
-# Aliases de Compatibilidade
-# ------------------------------------------------------------------------------
-pre-commit: app-pre-commit
-timescale-lifecycle: docker-timescale-lifecycle
-lint: app-lint
-test: app-test
+docker-bash: docker-shell
 
-CI_PYTHON ?= $(PYTHON)
-CI_WORKSPACE = $(CI_PYTHON) scripts/operations/clean_workspace.py
-QUALITY_PYPROJECT := pyproject.toml
-QUALITY_PYTHON_PIN := .python-version
-QUALITY_GATE_TARGETS := gate-python-lint gate-python-validate gate-python-security gate-python-test gate-python-build gate-docker-lint gate-docker-validate gate-docker-security gate-docker-test gate-docker-build gate-shell-lint gate-shell-validate gate-rust-lint gate-rust-validate gate-rust-security gate-rust-test gate-rust-build gate-workflows-lint
-QUALITY_CLEAN_OPTIONS := --light-clean
+# ------------------------------------------------------------------------------
+# Quality Matrix & CI Gates
+# ------------------------------------------------------------------------------
 include linters/quality.mk
 
 $(filter gate-shell-% gate-rust-% gate-docker-%,$(QUALITY_GATE_TARGETS)): CI_PYTHON = python3
@@ -237,6 +248,8 @@ ci-commitlint:
 		trap 'rm -f -- "$$message"' EXIT; \
 		printf '%s\n\n%s\n' "$$title" "Validação do assunto do pull request." > "$$message"; \
 		$(COMMITLINT) --edit "$$message"; \
+	elif [[ "$$COMMITLINT_STDIN" == 1 ]]; then \
+		$(COMMITLINT) --verbose; \
 	elif [[ -n "$$COMMIT_BASE" ]]; then \
 		$(COMMITLINT) --from "$$COMMIT_BASE" --to HEAD --verbose; \
 	else \
@@ -328,6 +341,5 @@ gate-rust-build:
 gate-workflows-lint:
 	actionlint .github/workflows/ci.yml
 
-.PHONY: ci-local ci-quality ci-commitlint ci-python ci-docker ci-shell ci-rust ci-workflows $(QUALITY_GATE_TARGETS)
 ci-local: ci-commitlint ci-python ci-docker ci-shell ci-rust ci-workflows
 ci-quality: ci-python ci-docker ci-shell ci-rust ci-workflows
