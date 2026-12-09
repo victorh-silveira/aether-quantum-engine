@@ -70,6 +70,14 @@ def meta_models_root(repo_root: Path) -> Path:
     return repo_root / DOCKER_BIND_MOUNTS_RELATIVE[0]
 
 
+def is_git_internal_path(path: Path, repo_root: Path) -> bool:
+    try:
+        relative = path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return False
+    return relative == ".git" or relative.startswith(".git/")
+
+
 def is_docker_bind_mount(path: Path, repo_root: Path) -> bool:
     try:
         relative = path.resolve().relative_to(repo_root.resolve()).as_posix()
@@ -86,6 +94,9 @@ def build_safe_remove(repo_root: Path):
     preserved = docker_bind_mount_roots(repo_root)
 
     def safe_remove(path: Path) -> None:
+        if is_git_internal_path(path, repo_root):
+            print(f"Preservado diretorio interno Git: {path}")
+            return
         if is_docker_bind_mount(path, repo_root):
             print(f"Preservado bind mount Docker: {path}")
             return

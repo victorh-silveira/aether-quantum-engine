@@ -69,3 +69,15 @@ def test_stage_clean_light_preserves_app_data(tmp_path: Path, monkeypatch):
 
     assert data_file.exists()
     assert not logs_dir.exists()
+
+
+def test_build_safe_remove_skips_git_internal_paths(tmp_path: Path):
+    git_obj = tmp_path / ".git" / "objects" / "ab" / "cdef1234"
+    git_obj.parent.mkdir(parents=True)
+    git_obj.write_bytes(b"blob")
+
+    safe_remove, _ = build_safe_remove(tmp_path)
+    safe_remove(git_obj)
+    safe_remove(tmp_path / ".git")
+
+    assert git_obj.exists()
