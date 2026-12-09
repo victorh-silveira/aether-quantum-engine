@@ -1,10 +1,11 @@
-"""Contrato da stack Docker hibrida e smoke opt-in em localhost."""
+"""Contrato da stack Docker hibrida e smoke isolado do perfil core."""
 
 from __future__ import annotations
 
-import socket
-import urllib.error
-import urllib.request
+import json
+import os
+import subprocess
+import uuid
 from pathlib import Path
 
 import pytest
@@ -150,30 +151,40 @@ def test_compose_lib_and_env_example_document_profiles():
     assert "indicator" not in env
 
 
-def _tcp_open(host: str, port: int, timeout: float = 0.4) -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=timeout):
-            return True
-    except OSError:
-        return False
-
-
-def _http_ok(url: str, timeout: float = 1.0) -> bool:
-    try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
-            return int(response.getcode()) == 200
-    except (urllib.error.URLError, TimeoutError, OSError):
-        return False
-
-
 @pytest.mark.docker
-def test_live_core_stack_localhost():
-    if not _tcp_open("127.0.0.1", 6379):
-        pytest.skip("Redis localhost:6379 indisponivel")
-    if not _tcp_open("127.0.0.1", 5432):
-        pytest.skip("Timescale localhost:5432 indisponivel")
-    if not _http_ok("http://127.0.0.1:9000/minio/health/live"):
-        pytest.skip("MinIO localhost:9000 indisponivel")
+@pytest.mark.timeout(420)
+def test_live_core_stack():
+    """Inicializa os três serviços reais com volumes exclusivos e exige os healthchecks."""
+    docker = ["wsl.exe", "-e", "docker"] if os.name == "nt" else ["docker"]
+    projeto = f"aether-ci-{uuid.uuid4().hex}"
+    compose = [*docker, "compose", "--project-name", projeto, "--profile", "core"]
+    root = repo_path("infra", "docker").parents[1]
+    render = subprocess.check_output(
+        [*compose, "--env-file", ".env.example", "-f", "infra/docker/docker-compose.yml", "config", "--format", "json"],
+        cwd=root,
+    )
+    config = json.loads(render)
+    services = config["services"]
+    assert {"aether-core-cache-redis", "aether-core-data-timescaledb", "aether-core-storage-minio"} <= services.keys()
+    for service in services.values():
+        assert service.get("healthcheck", {}).get("test")
+        assert all(m.get("read_only") for m in service.get("volumes", []) if m["type"] == "bind")
+        service.pop("container_name", None)
+        service.pop("image", None)
+        service.pop("ports", None)
+        service["restart"] = "no"
+    for resources in (config["volumes"], config["networks"]):
+        for definition in resources.values():
+            assert not definition.get("external")
+            definition.pop("name", None)
+    spec = json.dumps(config)
+    command = [*compose, "-f", "-"]
+    try:
+        subprocess.run(
+            [*command, "up", "--build", "--wait", "--wait-timeout", "150"], input=spec, text=True, cwd=root, check=True
+        )
+    finally:
+        subprocess.run([*command, "down", "--volumes", "--rmi", "local"], input=spec, text=True, cwd=root, check=True)
 
 
 def test_infra_docker_files_organized_by_extension_family():

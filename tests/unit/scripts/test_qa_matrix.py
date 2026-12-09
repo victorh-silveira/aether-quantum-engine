@@ -94,23 +94,31 @@ def test_yaml_lint_ok(tmp_path: Path):
     run_yaml("validate", tmp_path)
 
 
+def test_yaml_validate_rejects_invalid_syntax(tmp_path: Path):
+    workflow = tmp_path / ".github" / "workflows"
+    workflow.mkdir(parents=True)
+    (workflow / "ci.yml").write_text("jobs: [\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="YAML inválido"):
+        run_yaml("validate", tmp_path)
+
+
 def test_docker_skip_without_artifacts(tmp_path: Path):
     run_docker("lint", tmp_path)
     run_docker("clean", tmp_path)
     run_area_stage("docker", "lint", tmp_path)
 
 
-def test_docker_build_skips_locally(tmp_path: Path, monkeypatch):
+def test_docker_build_runs_locally(tmp_path: Path, monkeypatch):
     monkeypatch.delenv("CI", raising=False)
     docker_root = tmp_path / "infra" / "docker"
     docker_root.mkdir(parents=True)
     (docker_root / "Dockerfile").write_text("FROM python:3.13-slim\n", encoding="utf-8")
     (docker_root / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr("scripts.operations.qa.docker.require_tool", lambda name, **kwargs: name)
+    monkeypatch.setattr("scripts.operations.qa.docker.run_cmd", lambda command, **kwargs: calls.append(command))
     run_docker("build", tmp_path)
-    run_docker("lint", tmp_path)
-    run_docker("validate", tmp_path)
-    run_docker("security", tmp_path)
-    run_docker("test", tmp_path)
+    assert calls == [["docker", "compose", "-f", str(docker_root / "docker-compose.yml"), "--profile", "*", "build"]]
 
 
 def test_dispatch_unknown_stage(tmp_path: Path):
@@ -161,10 +169,11 @@ def test_require_tool_ci_exits(monkeypatch):
         require_tool("hadolint", area="docker")
 
 
-def test_require_tool_local_skips(monkeypatch):
+def test_require_tool_local_exits(monkeypatch):
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setattr("scripts.operations.qa.common.which", lambda name: None)
-    assert require_tool("hadolint", area="docker") is None
+    with pytest.raises(SystemExit):
+        require_tool("hadolint", area="docker")
 
 
 def test_run_cmd_failure(tmp_path: Path):
@@ -211,9 +220,7 @@ def test_shell_with_script(tmp_path: Path, monkeypatch):
     script = folder / "ok.sh"
     script.write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
     calls: list[list[str]] = []
-    monkeypatch.setattr(
-        "scripts.operations.qa.shell.which", lambda name: "/usr/bin/shellcheck" if name == "shellcheck" else None
-    )
+    monkeypatch.setattr("scripts.operations.qa.shell.require_tool", lambda name, **kwargs: "/usr/bin/shellcheck")
     monkeypatch.setattr(
         "scripts.operations.qa.shell.run_cmd",
         lambda command, cwd, description: calls.append(list(command)),
@@ -223,7 +230,6 @@ def test_shell_with_script(tmp_path: Path, monkeypatch):
     assert "-S" in calls[0] and "warning" in calls[0]
     assert "-e" in calls[0] and "SC1091" in calls[0]
     calls.clear()
-    monkeypatch.setattr("scripts.operations.qa.shell.which", lambda name: None)
 
     def _bash(name: str, *, area: str) -> str:
         assert name == "bash"
@@ -231,7 +237,6 @@ def test_shell_with_script(tmp_path: Path, monkeypatch):
         return "/bin/bash"
 
     monkeypatch.setattr("scripts.operations.qa.shell.require_tool", _bash)
-    run_shell("lint", tmp_path)
     run_shell("validate", tmp_path)
     run_shell("build", tmp_path)
     assert any(item[0] == "/bin/bash" for item in calls)

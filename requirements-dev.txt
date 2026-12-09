@@ -3,6 +3,7 @@
 # CI seguranca (binario, fora do pip): gitleaks
 
 # ---- PRE-COMMIT ----
+PyYAML==6.0.4                  # Leitura do workflow pelo verificador de paridade
 pre-commit==4.7.0              # Gerenciador de ganchos (hooks) do Git para rodar validações antes de cada commit
 
 # ---- LINT & QUALIDADE (hook lint + make app-lint) ----

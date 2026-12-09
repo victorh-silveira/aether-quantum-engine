@@ -23,11 +23,9 @@ def test_vulture_whitelist_file_exists():
     assert (_app_root() / ".vulture_whitelist.py").is_file()
 
 
-def test_clean_workspace_invokes_vulture_whitelist_and_confidence():
+def test_clean_workspace_delegates_vulture_configuration_to_pyproject():
     src = (_app_root() / "scripts" / "operations" / "clean_workspace.py").read_text(encoding="utf-8")
-    assert ".vulture_whitelist.py" in src
-    assert '"--min-confidence"' in src or "'--min-confidence'" in src
-    assert '"100"' in src or "'100'" in src
+    assert 'run_tool("vulture", []' in src
 
 
 def test_clean_workspace_locks_coverage_at_100_percent():

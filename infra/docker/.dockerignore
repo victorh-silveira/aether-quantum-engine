@@ -1,0 +1,51 @@
+# Metadados e ferramentas locais
+.git
+.gitattributes
+.gitignore
+.github
+.agents
+.agent
+.antigravity
+.cursor
+.gemini
+.idea
+.vscode
+**/.DS_Store
+**/Thumbs.db
+
+# Segredos e ambientes
+**/.env
+**/.env.*
+**/.venv
+**/.venv-*
+**/venv
+**/env
+
+# Caches, logs e artefatos
+**/__pycache__
+**/*.py[cod]
+**/*$py.class
+**/*.egg-info
+**/.cache
+**/.pre-commit
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.hypothesis
+**/.coverage
+**/.coverage.*
+**/htmlcov
+**/node_modules
+**/build
+**/dist
+**/*.log
+
+# Contexto do projeto
+**/*.joblib
+**/*.parquet
+**/*.pkl
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.safetensors
+**/target

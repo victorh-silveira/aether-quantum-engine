@@ -4,9 +4,11 @@ import ctypes
 import gc
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -350,23 +352,10 @@ def stage_structure(max_lines: int = 300) -> None:
 
 
 def stage_lint() -> None:
-    print("\n>>> Executando: Ruff Check (auto-fix)")
-    subprocess.run([sys.executable, "-m", "ruff", "check", "--fix", "."], check=True, text=True, shell=False)
-    run_tool("ruff", ["format", "."], "Ruff Format")
+    run_tool("ruff", ["format", "--check", "."], "Ruff Format")
     run_tool("ruff", ["check", "."], "Ruff Check")
     run_tool("interrogate", ["-vv", "src"], "Interrogate Docstrings")
-    run_tool(
-        "vulture",
-        [
-            "src",
-            "run.py",
-            "scripts",
-            ".vulture_whitelist.py",
-            "--min-confidence",
-            "100",
-        ],
-        "Vulture Dead Code Detection",
-    )
+    run_tool("vulture", [], "Vulture Dead Code Detection")
     stage_structure()
     _run_indicator_lint()
 
@@ -385,7 +374,6 @@ def _run_indicator_lint() -> None:
                 "-m",
                 "ruff",
                 "check",
-                "--fix",
                 "src",
                 "tests",
                 "run.py",
@@ -497,7 +485,9 @@ def stage_test(fail_under: int = 100) -> None:
     ]
     print(f">>> pytest + pytest-cov ({workers} workers xdist)")
     try:
-        subprocess.run(command, check=True, text=True, shell=False, cwd=APP_ROOT, env=env, timeout=600)
+        with tempfile.TemporaryDirectory(prefix="aether-pytest-") as temp_root:
+            env["PYTEST_DEBUG_TEMPROOT"] = temp_root
+            subprocess.run(command, check=True, text=True, shell=False, cwd=APP_ROOT, env=env, timeout=600)
         _run_indicator_test()
     finally:
         _release_parent_memory()
@@ -528,18 +518,20 @@ def _repo_root_for_bash(path: Path) -> str:
 def _run_gitleaks() -> None:
     print("\n>>> Executando: Gitleaks Secret Scan")
     source = _repo_root_for_bash(REPO_ROOT)
-    args = ["detect", "--source", source, "--verbose", "--redact"]
+    flags = ["--verbose", "--redact"]
+    args = ["detect", "--source", source, "--config", f"{source}/.gitleaks.toml", *flags]
     commands: list[list[str]] = []
     binary = _resolve_gitleaks_bin()
     if binary is not None:
-        commands.append([binary, *args])
+        config = REPO_ROOT / ".gitleaks.toml"
+        commands.append([binary, "detect", "--source", str(REPO_ROOT), "--config", str(config), *flags])
     bash = shutil.which("bash")
     if bash is not None:
         commands.append(
             [
                 bash,
                 "-lc",
-                f'gitleaks detect --source "{source}" --verbose --redact',
+                shlex.join(["gitleaks", *args]),
             ]
         )
     wsl = shutil.which("wsl.exe") or shutil.which("wsl")
@@ -632,7 +624,9 @@ def main() -> None:
         choices=["lint", "pytest", "security", "test", "clean", "validate", "build"],
         help="Stage to execute",
     )
-    parser.add_argument("--coverage-fail-under", type=int, default=100, help="Minimum coverage percentage")
+    parser.add_argument(
+        "--coverage-fail-under", type=int, choices=(100,), default=100, help="Minimum coverage percentage"
+    )
     parser.add_argument(
         "--light-clean", action="store_true", help="Limpa apenas caches sem remover dados de run/treino"
     )

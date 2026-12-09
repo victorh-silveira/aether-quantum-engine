@@ -59,6 +59,9 @@ define help_subcategory
 endef
 
 help:
+	@echo "  ci-quality               - Executa os gates técnicos do pre-commit e do CI"
+	@echo "  ci-local                 - Executa todos os gates exigidos pelo CI"
+	@echo "  clean-workspace          - Executa uma etapa, por exemplo AREA=python STAGE=test"
 	@printf '$(BLUE)========================================================================$(RESET)\n'
 	@printf '$(GREEN)AETHER QUANTUM ENGINE - MENU DE AJUDA$(RESET)\n'
 	@printf '$(BLUE)========================================================================$(RESET)\n'
@@ -96,63 +99,17 @@ app-install:
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
 
-app-lint:
-	$(PYTHON) scripts/operations/clean_workspace.py --area python --stage lint
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage lint --config-text json
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage lint --config-text yaml
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area docker --stage lint
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area shell --stage lint
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage lint
-	@$(MAKE) --no-print-directory app-workflows-lint
+app-workflows-lint: gate-workflows-lint
 
-app-workflows-lint:
-	@bash linters/git-hooks/bin/workflows-lint.sh
+app-rust-lint: gate-rust-lint
 
-app-validate:
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage validate
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage validate --config-text json
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage validate --config-text yaml
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area docker --stage validate
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area shell --stage validate
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage validate
+app-rust-validate: gate-rust-validate
 
-app-test:
-	$(PYTHON) scripts/operations/clean_workspace.py --area python --stage test --coverage-fail-under 100
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage test --config-text json
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage test --config-text yaml
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area docker --stage test
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area shell --stage test
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage test
+app-rust-security: gate-rust-security
 
-app-security:
-	$(PYTHON) scripts/operations/clean_workspace.py --area python --stage security
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area docker --stage security
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area shell --stage security
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage security
+app-rust-test: gate-rust-test
 
-app-build:
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area python --stage build
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area docker --stage build
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area shell --stage build
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage build
-
-app-rust-lint:
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage lint
-
-app-rust-validate:
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage validate
-
-app-rust-security:
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage security
-
-app-rust-test:
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage test
-
-app-rust-build:
-	$(QA_PYTHON) scripts/operations/clean_workspace.py --area rust --stage build
-
-app-clean:
-	$(PYTHON) scripts/operations/clean_workspace.py --stage clean
+app-rust-build: gate-rust-build
 
 app-cuda-install:
 	$(PYTHON) -m pip install --upgrade -r requirements-cuda.txt
@@ -260,3 +217,109 @@ pre-commit: app-pre-commit
 timescale-lifecycle: docker-timescale-lifecycle
 lint: app-lint
 test: app-test
+
+CI_PYTHON ?= $(PYTHON)
+CI_WORKSPACE = $(CI_PYTHON) scripts/operations/clean_workspace.py
+QUALITY_PYPROJECT := pyproject.toml
+QUALITY_PYTHON_PIN := .python-version
+QUALITY_GATE_TARGETS := gate-python-lint gate-python-validate gate-python-security gate-python-test gate-python-build gate-docker-lint gate-docker-validate gate-docker-security gate-docker-test gate-docker-build gate-shell-lint gate-shell-validate gate-rust-lint gate-rust-validate gate-rust-security gate-rust-test gate-rust-build gate-workflows-lint
+QUALITY_CLEAN_OPTIONS := --light-clean
+include linters/quality.mk
+
+$(filter gate-shell-% gate-rust-% gate-docker-%,$(QUALITY_GATE_TARGETS)): CI_PYTHON = python3
+
+ci-commitlint:
+	@set -o pipefail; if [[ -n "$$COMMIT_BASE" ]]; then \
+		npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --config linters/commitlint.config.mjs --from "$$COMMIT_BASE" --to HEAD --verbose; \
+	else \
+		npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --config linters/commitlint.config.mjs --last --verbose; \
+	fi
+
+ci-python: quality-parity
+	+@set -e; for gate in gate-python-lint gate-python-validate gate-python-security gate-python-test gate-python-build; do \
+		$(MAKE) --no-print-directory "$$gate"; \
+	done
+
+ci-docker:
+	+@set -e; for gate in gate-docker-lint gate-docker-validate gate-docker-security gate-docker-test gate-docker-build; do \
+		$(MAKE) --no-print-directory "$$gate"; \
+	done
+
+ci-shell:
+	+@set -e; for gate in gate-shell-lint gate-shell-validate; do \
+		$(MAKE) --no-print-directory "$$gate"; \
+	done
+
+ci-rust:
+	+@set -e; for gate in gate-rust-lint gate-rust-validate gate-rust-security gate-rust-test gate-rust-build; do \
+		$(MAKE) --no-print-directory "$$gate"; \
+	done
+
+ci-workflows:
+	+@set -e; for gate in gate-workflows-lint; do \
+		$(MAKE) --no-print-directory "$$gate"; \
+	done
+
+gate-python-lint: quality-python-version
+	$(CI_WORKSPACE) --area python --stage lint
+	$(CI_WORKSPACE) --area python --stage lint --config-text json
+	$(CI_WORKSPACE) --area python --stage lint --config-text yaml
+
+gate-python-validate: quality-python-version
+	$(CI_WORKSPACE) --area python --stage validate
+	$(CI_WORKSPACE) --area python --stage validate --config-text json
+	$(CI_WORKSPACE) --area python --stage validate --config-text yaml
+
+gate-python-security: quality-python-version
+	$(CI_WORKSPACE) --area python --stage security
+
+gate-python-test: quality-python-version
+	$(CI_WORKSPACE) --area python --stage test --coverage-fail-under 100
+	$(CI_WORKSPACE) --area python --stage test --config-text json
+	$(CI_WORKSPACE) --area python --stage test --config-text yaml
+
+gate-python-build: quality-python-version
+	$(CI_WORKSPACE) --area python --stage build
+
+gate-docker-lint:
+	$(CI_WORKSPACE) --area docker --stage lint
+
+gate-docker-validate:
+	$(CI_WORKSPACE) --area docker --stage validate
+
+gate-docker-security:
+	$(CI_WORKSPACE) --area docker --stage security
+
+gate-docker-test:
+	$(CI_WORKSPACE) --area docker --stage test
+
+gate-docker-build:
+	$(CI_WORKSPACE) --area docker --stage build
+
+gate-shell-lint:
+	$(CI_WORKSPACE) --area shell --stage lint
+
+gate-shell-validate:
+	$(CI_WORKSPACE) --area shell --stage validate
+
+gate-rust-lint:
+	$(CI_WORKSPACE) --area rust --stage lint
+
+gate-rust-validate:
+	$(CI_WORKSPACE) --area rust --stage validate
+
+gate-rust-security:
+	$(CI_WORKSPACE) --area rust --stage security
+
+gate-rust-test:
+	$(CI_WORKSPACE) --area rust --stage test
+
+gate-rust-build:
+	$(CI_WORKSPACE) --area rust --stage build
+
+gate-workflows-lint:
+	actionlint .github/workflows/ci.yml
+
+.PHONY: ci-local ci-quality ci-commitlint ci-python ci-docker ci-shell ci-rust ci-workflows $(QUALITY_GATE_TARGETS)
+ci-local: ci-commitlint ci-python ci-docker ci-shell ci-rust ci-workflows
+ci-quality: ci-python ci-docker ci-shell ci-rust ci-workflows

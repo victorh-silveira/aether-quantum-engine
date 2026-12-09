@@ -11,4 +11,4 @@ runs:
         sudo mv actionlint /usr/local/bin/actionlint
     - name: Workflows | Lint
       shell: bash
-      run: actionlint .github/workflows/ci.yml
+      run: make ci-workflows

@@ -1,43 +1,59 @@
-# ---- TEXTO: LF por padrao (auto detecta binario) ----
+# Texto e quebra de linha
 * text=auto eol=lf
-
-# ---- SCRIPTS WINDOWS: CRLF ----
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 *.psm1 text eol=crlf
 
-# ---- FONTES E CONFIG (LF explicito) ----
+# Código, configuração e documentação
+*.css text eol=lf
 *.json text eol=lf
 *.md text eol=lf
+*.mdc text eol=lf
+*.mk text eol=lf
 *.mjs text eol=lf
+*.properties text eol=lf
 *.py text eol=lf
+*.rs text eol=lf
 *.sh text eol=lf
 *.sql text eol=lf
 *.toml text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
 *.txt text eol=lf
 *.yaml text eol=lf
 *.yml text eol=lf
-.pre-commit-config.yaml text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
 .python-version text eol=lf
+Makefile text eol=lf
 
-# ---- BINARIOS (depois do * text=auto para nao serem tratados como texto) ----
-*.ico binary
-*.jpg binary
-*.jpeg binary
-*.png binary
+# Binários e assets
+*.arrow binary
+*.bin binary
+*.db binary
+*.dll binary
+*.feather binary
 *.gif binary
-*.webp binary
+*.gz binary
+*.ico binary
+*.jar binary
+*.jpeg binary
+*.jpg binary
+*.onnx binary
+*.parquet binary
 *.pdf binary
-*.pkl binary
 *.pickle binary
+*.pkl binary
+*.png binary
 *.pt binary
 *.pth binary
-*.onnx binary
-*.bin binary
-*.gz binary
-*.zip binary
-*.whl binary
-*.so binary
-*.dll binary
 *.pyd binary
+*.safetensors binary
+*.so binary
+*.sqlite binary
+*.sqlite3 binary
+*.webp binary
+*.whl binary
+*.zip binary
+.ruff_cache/** binary

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+
 from scripts.operations.qa.common import skip
 
 
@@ -18,12 +19,19 @@ def _yaml_files(root: Path) -> list[Path]:
 
 
 def _assert_yaml_text(path: Path) -> None:
+    import yaml  # noqa: PLC0415 - apenas os gates de YAML precisam de PyYAML
+
     text = path.read_text(encoding="utf-8")
     if not text.strip():
         raise ValueError(f"{path} vazio")
     for line in text.splitlines():
         if line.startswith("\t"):
             raise ValueError(f"{path} usa tab na indentacao")
+    try:
+        for _ in yaml.safe_load_all(text):
+            pass
+    except yaml.YAMLError as exc:
+        raise ValueError(f"YAML inválido em {path}: {exc}") from exc
 
 
 def run_yaml(stage: str, root: Path) -> None:

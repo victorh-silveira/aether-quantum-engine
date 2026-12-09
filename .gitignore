@@ -1,25 +1,57 @@
-# ---- AMBIENTES VIRTUAIS E SEGREDOS ----
+# Ambientes, segredos e dependências locais
 .env
-.env.local
-.env.development
-.env.production
-.env.staging
-.env.test
+.env.*
+!.env.example
+!.env.*.example
+!.env.example.*
 .venv/
-env/
+.venv-*/
 venv/
+env/
+node_modules/
 
-# ---- FERRAMENTAS DE DESENVOLVIMENTO ----
+# Caches, cobertura e artefatos de build
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg
+*.egg-info/
+.eggs/
 .cache/
 .pre-commit/
+.pytest_cache/
+.ruff_cache/
 .mypy_cache/
 .tox/
 .hypothesis/
-.ipynb_checkpoints/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+build/
+dist/
 
-# ---- IA E FERRAMENTAS DE AGENTES (AGENTS / LLM / MCP) ----
+# Logs locais
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editores e sistema operacional
+.idea/
+.vscode/*
+!.vscode/settings.json
+*.swp
+*.swo
+.DS_Store
+desktop.ini
+Thumbs.db
+ehthumbs.db
+
+# Harness local e arquivos compartilhados
 .agent/
 .antigravity/
+.cursor/
 .gemini/
 .agents/*
 !.agents/agents/
@@ -30,65 +62,26 @@ venv/
 !.agents/skills/**
 !.agents/mcp.json
 
-# ---- IDEs E SISTEMA OPERACIONAL ----
-*.swp
-*.swo
-.DS_Store
-.idea/
-.vscode/*
-!.vscode/settings.json
-desktop.ini
-Thumbs.db
-ehthumbs.db
-
-# ---- LOGS E PERSISTENCIA LOCAL ----
-*.log
+# Exceções do projeto
+# Dados, modelos, pesquisa e build Rust do Aether
 data/
 logs/
-
-# ---- MODELOS / ARTEFATOS ML (exceto os versionados em infra/) ----
 *.pkl
 *.pt
 *.pth
 *.onnx
 *.safetensors
-
-# ---- RELATORIOS LOCAIS DE LINT/COVERAGE ----
-**/coverage_report.txt
-**/interrogate_output.txt
-coverage.xml
-.coverage
-.coverage.*
-*.cover
-htmlcov/
-
-# ---- NODE / NPM (CI e commitlint usam npx --no-save) ----
-node_modules/
-npm-debug.log*
-package-lock.json
-package.json
-yarn-debug.log*
-yarn-error.log*
-
-# ---- PYTHON: CACHES E ARTEFATOS DE BUILD ----
-*$py.class
-*.egg
-*.egg-info/
-*.py[cod]
-.eggs/
-.pytest_cache/
-.ruff_cache/
-__pycache__/
-build/
-dist/
-
-# ---- DATAFRAME / NOTEBOOKS / RESEARCH (fora do motor) ----
 *.parquet
 *.arrow
 *.feather
 *.ipynb
+.ipynb_checkpoints/
 research/
-
-# ---- RUST: ARTEFATOS DE COMPILACAO ----
 target/
-**/target/
+coverage_report.txt
+interrogate_output.txt
+*.cover
+
+# Pacotes Node temporários criados por npx
+package-lock.json
+package.json
