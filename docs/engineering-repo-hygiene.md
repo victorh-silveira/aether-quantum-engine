@@ -16,14 +16,14 @@ Eliminar codigo, scripts, containers, docs, skills/rules orfaos, JSON, git/Makef
 
 Falsos positivos tipicos: metodos de `typing.Protocol`, hooks FastAPI lifespan, registro via `__init_subclass__`.
 
-- Allowlist versionada: [`app/.vulture_whitelist.py`](../app/.vulture_whitelist.py)
+- Allowlist versionada: [`app/.vulture_whitelist.py`](../.vulture_whitelist.py)
 - Pipeline: `vulture <paths> .vulture_whitelist.py --min-confidence 100` (via `clean_workspace` / pre-commit)
 - Regenerar apos auditar falsos positivos: `python -m vulture src run.py scripts --min-confidence 100 --make-whitelist >> .vulture_whitelist.py`
 - Item na allowlist que **nao** for porta Protocol / hook registrado → apagar ou refatorar (tolerancia zero a morto novo)
 
 ### Ruff (AST estrito)
 
-Ja selecionado em [`app/pyproject.toml`](../app/pyproject.toml):
+Ja selecionado em [`app/pyproject.toml`](../pyproject.toml):
 
 | Regra | Papel |
 |-------|--------|

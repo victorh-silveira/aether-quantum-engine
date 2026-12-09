@@ -140,5 +140,5 @@ Detalhes de gates: [`engineering-standards.md`](engineering-standards.md). Loggi
 - Rule: `aether-architecture-senior.mdc`
 - Contrato cross-repo: [`../prompt-model.md`](../prompt-model.md)
 - Infra: [`infra-docker.md`](infra-docker.md) + [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md) + skills `aether-infra-stack` / `aether-devops-cloudops`
-- DL: [`engineering-deep-learning.md`](engineering-deep-learning.md) + skill `aether-dl-train`
+- Estrategia Laya e modelos: [`strategy-laya.md`](strategy-laya.md) + [`arquitetura.md`](arquitetura.md) + skill `aether-laya-engine`
 - Deriv: [`deriv-api-aether.md`](deriv-api-aether.md) + skill `aether-deriv-connect`

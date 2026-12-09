@@ -6,7 +6,7 @@ O host usa CPython 3.13 e PyTorch 2.15.0. `make app-cuda-install` instala `torch
 
 Validar com `make app-cuda-check` (tensor e Laya na GPU) e `make app-cuda-runtime-check` (CUDA runtime). `make app-run` verifica CUDA antes de iniciar o motor com o modelo base `convaiinnovations/laya`.
 
-Pins: [`app/requirements.txt`](../app/requirements.txt), [`app/requirements-dev.txt`](../app/requirements-dev.txt), Docker `infra/docker/*/requirements.txt`. Runtime: [`engineering-python-313-runtime.md`](engineering-python-313-runtime.md). CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md).
+Pins: [`app/requirements.txt`](../requirements.txt), [`app/requirements-dev.txt`](../requirements-dev.txt), Docker `infra/docker/*/requirements.txt`. Runtime: [`engineering-python-313-runtime.md`](engineering-python-313-runtime.md). CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md).
 
 O ambiente do indicador declara `httpx==0.28.1` em `indicator/app/requirements.txt` para o modulo residual `real_market_feed` e seus testes; o treino institucional usa apenas OHLC publico da Deriv.
 
