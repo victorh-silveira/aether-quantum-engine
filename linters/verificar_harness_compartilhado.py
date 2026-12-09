@@ -14,6 +14,7 @@ ARQUIVOS = (
     ".gitignore",
     ".gitattributes",
     ".dockerignore",
+    ".yamllint.yaml",
     "prompt-model.md",
     ".pre-commit-config.yaml",
     "linters/quality.mk",
