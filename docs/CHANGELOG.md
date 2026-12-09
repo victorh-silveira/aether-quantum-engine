@@ -1,3 +1,9 @@
+## [6.9.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.8.2...v6.9.0) (2026-12-09)
+
+### Funcionalidades
+
+* **llm:** desambigua continuacao ativa e rejeicao na narrativa ([4de6e34](https://github.com/victorh-silveira/aether-quantum-engine/commit/4de6e34ba4309b8c07a87de52b70ffbdb100627a))
+
 ## [6.8.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.8.1...v6.8.2) (2026-12-09)
 
 ### Correcoes de Bug
