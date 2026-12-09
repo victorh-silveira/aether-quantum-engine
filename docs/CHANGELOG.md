@@ -1,3 +1,12 @@
+## [6.8.2](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.8.1...v6.8.2) (2026-12-09)
+
+### Correcoes de Bug
+
+* **repo:** alinhar harness e gates de qualidade ([c5fe46d](https://github.com/victorh-silveira/aether-quantum-engine/commit/c5fe46d2ff7a8dc75cc5df104f6900e0fdaf2707))
+* **repo:** isolar parser YAML no gate que o utiliza ([1ae0223](https://github.com/victorh-silveira/aether-quantum-engine/commit/1ae0223d85dae5e38de0e9f19a26f2838e3270f2))
+* **repo:** validar o título do PR antes da integração ([0ea0084](https://github.com/victorh-silveira/aether-quantum-engine/commit/0ea00844ab6a796f579d341fea980e6c506ebe28))
+* **repo:** validar o título do PR antes da integração ([420647f](https://github.com/victorh-silveira/aether-quantum-engine/commit/420647fe628312ef925b6ee57488937583a23dd2))
+
 ## [6.8.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.8.0...v6.8.1) (2026-12-08)
 
 ### Correcoes de Bug
