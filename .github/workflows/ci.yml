@@ -6,6 +6,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, edited]
   workflow_dispatch:
 
 concurrency:
@@ -29,11 +30,17 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 20
-      - name: Commitlint | Conventional Commits
+      - name: Commitlint | Commits
         shell: bash
         env:
           COMMIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: make ci-commitlint
+      - name: Commitlint | Título do PR
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | make ci-commitlint COMMITLINT_PR_TITLE=1
 
   python:
     name: CI - Python
