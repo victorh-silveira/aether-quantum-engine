@@ -20,6 +20,8 @@ ARQUIVOS = (
     "linters/verificar_paridade_ci.py",
     "linters/verificar_harness_compartilhado.py",
     "linters/git-hooks/install.sh",
+    ".github/actions/ci/sync-tags/action.yml",
+    ".github/actions/ci/release/action.yml",
     ".agents/agents/ci-cd-senior.md",
     "docs/repository-conventions.md",
 )

@@ -1,9 +1,11 @@
 name: CI - Sincronizar tags
 description: Sincroniza e remove tags Git orfas
+
 inputs:
   github_token:
     description: Token do GitHub
     required: true
+
 runs:
   using: composite
   steps:
