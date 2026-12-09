@@ -142,7 +142,7 @@ Antes de planejar ou executar tarefas, consulte o artefato correspondente:
 
 - **Regras (`.agents/rules/` — 9 essenciais):** `aether-architecture-senior.mdc`, `aether-laya-decision.mdc`, `aether-risk-sizing.mdc`, `aether-orchestrator-infra.mdc`, `aether-devops-cloudops.mdc`, `aether-observability-telemetry.mdc`, `aether-settings-ssot.mdc`, `aether-testing-git.mdc`, `aether-surface-sync.mdc`.
 - **Habilidades (`.agents/skills/` — 8 essenciais):** `aether-laya-engine`, `aether-orchestrator-ops`, `aether-devops-cloudops`, `aether-observability-telemetry`, `aether-settings-change`, `aether-session-review`, `aether-precommit`, `aether-surface-sync`.
-- **Agentes Especialistas (`.agents/agents/` — 5 senior):** `architect.md` (Arquitetura & Sistemas), `devops-cloudops.md` (DevOps & CloudOps), `quant-analyst.md` (Trader Quant), `qa-tester.md` (QA & Testes), `observability-telemetry.md` (Observabilidade & Telemetria).
+- **Agentes Especialistas (`.agents/agents/` — 15 canonicos):** `arquiteto-de-software-senior.md`, `engenheiro-de-software-senior.md`, `python-senior.md`, `devops-senior.md`, `devops-cuda-senior.md`, `devops-docker-compose-senior.md`, `devops-github-actions-senior.md`, `devops-redis-senior.md`, `devops-telemetria-senior.md`, `devops-timescaledb-senior.md`, `ci-cd-senior.md`, `observabilidade-senior.md`, `logging-senior.md`, `qa-senior.md`, `testes-senior.md`.
 - **Documentacao Canonica:**
   - Estrategia Laya: `docs/strategy-laya.md`
   - Arquitetura: `docs/arquitetura.md`

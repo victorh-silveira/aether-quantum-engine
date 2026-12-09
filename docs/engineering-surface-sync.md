@@ -8,13 +8,13 @@ Rule soberana: `aether-surface-sync.mdc`. Skill: `aether-surface-sync`.
 
 | Mudanca | Arquivos `.md` e `.mdc` afetados |
 |---------|----------------------------------|
-| `config/settings.json` ou knobs | `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `aether-settings-ssot.mdc`, `quant-analyst.md` |
+| `config/settings.json` ou knobs | `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `aether-settings-ssot.mdc`, `arquiteto-de-software-senior.md` |
 | Assinaturas do estado e da rubrica no log de inferência | `engineering-logging-inventory.md`, `engineering-observability.md` e [protocolo de comparação](validacao-rubrica-laya.md) |
-| Indicadores M5 ou inferencia Laya | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `aether-laya-decision.mdc`, `aether-laya-engine/SKILL.md`, `quant-analyst.md` |
-| Risco Kelly, slippage ou `skip_policy` | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `aether-risk-sizing.mdc`, `quant-analyst.md` |
+| Indicadores M5 ou inferencia Laya | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `aether-laya-decision.mdc`, `aether-laya-engine/SKILL.md`, `arquiteto-de-software-senior.md` |
+| Risco Kelly, slippage ou `skip_policy` | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `aether-risk-sizing.mdc`, `arquiteto-de-software-senior.md` |
 | Orquestrador M5, Deriv WS ou settlement | `docs/engineering-orchestrator.md`, `docs/engineering-settlement.md`, `docs/deriv-api-aether.md`, `aether-orchestrator-infra.mdc`, `aether-orchestrator-ops/SKILL.md` |
-| Infra Docker, DevOps, CloudOps ou CI/CD | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `aether-architecture-senior.mdc`, `aether-devops-cloudops.mdc`, `aether-devops-cloudops/SKILL.md`, `architect.md`, `devops-cloudops.md` |
-| Telemetria, Prometheus, Grafana, Tempo ou logs | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `aether-observability-telemetry.mdc`, `aether-observability-telemetry/SKILL.md`, `observability-telemetry.md` |
+| Infra Docker, DevOps, CloudOps ou CI/CD | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `aether-architecture-senior.mdc`, `aether-devops-cloudops.mdc`, `aether-devops-cloudops/SKILL.md`, `arquiteto-de-software-senior.md`, `devops-senior.md` |
+| Telemetria, Prometheus, Grafana, Tempo ou logs | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `aether-observability-telemetry.mdc`, `aether-observability-telemetry/SKILL.md`, `observabilidade-senior.md` |
 | Harness `.agents/` (rules, skills, agents) | `docs/agent-coverage.md`, `docs/engineering-surface-sync.md`, `AGENTS.md` |
 
 A coleta em sombra e os recortes diagnósticos acompanham o protocolo em [validacao-rubrica-laya.md](validacao-rubrica-laya.md).

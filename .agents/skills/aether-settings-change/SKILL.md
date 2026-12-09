@@ -55,7 +55,7 @@ Conforme o mapa de impacto para alteracoes em `config/settings.json` ou knobs, r
 - `docs/strategy-laya.md`
 - `docs/binary-senior-playbook.md`
 - `.agents/rules/aether-settings-ssot.mdc`
-- `.agents/agents/quant-analyst.md`
+- `.agents/agents/arquiteto-de-software-senior.md`
 
 ---
 

@@ -25,12 +25,12 @@ Identifique a origem das alteracoes realizadas no diff e revise/atualize todos o
 
 | Origem da Alteracao | Artefatos de Atualizacao Obrigatoria |
 | :--- | :--- |
-| **`config/settings.json` ou knobs** | `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-settings-ssot.mdc`, `.agents/agents/quant-analyst.md` |
-| **`src/domain/indicators/` ou `src/infrastructure/inference/`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `.agents/rules/aether-laya-decision.mdc`, `.agents/skills/aether-laya-engine/SKILL.md`, `.agents/agents/quant-analyst.md` |
-| **`src/domain/risk/` ou `skip_policy`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-risk-sizing.mdc`, `.agents/agents/quant-analyst.md` |
+| **`config/settings.json` ou knobs** | `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-settings-ssot.mdc`, `.agents/agents/arquiteto-de-software-senior.md` |
+| **`src/domain/indicators/` ou `src/infrastructure/inference/`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `.agents/rules/aether-laya-decision.mdc`, `.agents/skills/aether-laya-engine/SKILL.md`, `.agents/agents/arquiteto-de-software-senior.md` |
+| **`src/domain/risk/` ou `skip_policy`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-risk-sizing.mdc`, `.agents/agents/arquiteto-de-software-senior.md` |
 | **`src/application/services/orchestrator/`, Deriv WS ou settlement** | `docs/engineering-orchestrator.md`, `docs/engineering-settlement.md`, `docs/deriv-api-aether.md`, `.agents/rules/aether-orchestrator-infra.mdc`, `.agents/skills/aether-orchestrator-ops/SKILL.md` |
-| **`infra/`, `Makefile`, dependencias ou CI/CD** | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `.agents/rules/aether-architecture-senior.mdc`, `.agents/rules/aether-devops-cloudops.mdc`, `.agents/skills/aether-devops-cloudops/SKILL.md`, `.agents/agents/architect.md`, `.agents/agents/devops-cloudops.md` |
-| **Telemetria, Prometheus, Grafana, Tempo ou logs** | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `.agents/rules/aether-observability-telemetry.mdc`, `.agents/skills/aether-observability-telemetry/SKILL.md`, `.agents/agents/observability-telemetry.md` |
+| **`infra/`, `Makefile`, dependencias ou CI/CD** | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `.agents/rules/aether-architecture-senior.mdc`, `.agents/rules/aether-devops-cloudops.mdc`, `.agents/skills/aether-devops-cloudops/SKILL.md`, `.agents/agents/arquiteto-de-software-senior.md`, `.agents/agents/devops-senior.md` |
+| **Telemetria, Prometheus, Grafana, Tempo ou logs** | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `.agents/rules/aether-observability-telemetry.mdc`, `.agents/skills/aether-observability-telemetry/SKILL.md`, `.agents/agents/observabilidade-senior.md` |
 | **`.agents/` (rules, skills, agents)** | `docs/agent-coverage.md`, `docs/engineering-surface-sync.md`, `AGENTS.md` |
 
 ---
