@@ -1,3 +1,9 @@
+## [6.9.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.9.0...v6.9.1) (2026-12-09)
+
+### Correcoes de Bug
+
+* **scripts:** protege diretorio .git durante limpeza de workspace ([60ad187](https://github.com/victorh-silveira/aether-quantum-engine/commit/60ad187f5642d059b22c5c574f104a4533054722))
+
 ## [6.9.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.8.2...v6.9.0) (2026-12-09)
 
 ### Funcionalidades
