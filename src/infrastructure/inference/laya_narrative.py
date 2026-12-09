@@ -87,21 +87,30 @@ def build_technical_narrative(
     if is_high_reading and is_low_reading:
         rsi_s = "mixed"
     elif is_high_reading:
-        rsi_s = "high readings"
+        rsi_s = "high readings (bullish momentum)" if spread > 0.15 and hist > 0.0 and dhist >= 0.0 else "high readings"
     elif is_low_reading:
-        rsi_s = "low readings"
+        rsi_s = "low readings (bearish momentum)" if spread < -0.15 and hist < 0.0 and dhist <= 0.0 else "low readings"
     else:
         rsi_s = "neutral"
 
-    bb_s = (
-        "overextended above upper band"
-        if bb_pct > 1.0
-        else (
-            "overextended below lower band"
-            if bb_pct < 0.0
-            else ("near upper band" if bb_pct >= 0.8 else ("near lower band" if bb_pct <= 0.2 else "mid-band"))
+    if bb_pct > 1.0:
+        bb_s = "overextended above upper band"
+    elif bb_pct < 0.0:
+        bb_s = "overextended below lower band"
+    elif bb_pct >= 0.8:
+        bb_s = (
+            "near upper band (bullish continuation)"
+            if spread > 0.15 and dhist >= 0.0 and up_wick < 0.25
+            else "near upper band"
         )
-    )
+    elif bb_pct <= 0.2:
+        bb_s = (
+            "near lower band (bearish continuation)"
+            if spread < -0.15 and dhist <= 0.0 and lo_wick < 0.25
+            else "near lower band"
+        )
+    else:
+        bb_s = "mid-band"
     vol_s = "expanding" if atr_ratio >= 1.15 else ("compressed" if atr_ratio <= 0.85 else "normal")
     squeeze_s = "on" if squeeze >= 0.5 else "off"
     macro = "bullish background" if spread > 0.15 else ("bearish background" if spread < -0.15 else "flat background")

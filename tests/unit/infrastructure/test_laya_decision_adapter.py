@@ -341,3 +341,52 @@ def test_build_technical_narrative_neutral_macd_mixed_rsi_doji_and_custom_config
     assert "(mixed)" in text
     assert "FLAT(+0.00)" in text
     assert "EMA8=" in text and "ADX12=" in text and "RSI6=" in text
+
+
+def test_build_technical_narrative_distinguishes_trend_continuation_from_rejection():
+    """Garante desambiguacao simetrica entre continuacao ativa e rejeicao na banda."""
+    candles = _sample_candles()
+    bull_cont = build_technical_narrative(
+        "R_10",
+        {
+            "ema_spread_atr": 0.45,
+            "macd_hist": 0.3,
+            "macd_hist_delta": 0.1,
+            "rsi_7": 70.0,
+            "bollinger_pct_b": 0.88,
+            "upper_wick_atr": 0.05,
+        },
+        candles,
+    )
+    assert "high readings (bullish momentum)" in bull_cont
+    assert "near upper band (bullish continuation)" in bull_cont
+
+    bear_cont = build_technical_narrative(
+        "R_10",
+        {
+            "ema_spread_atr": -0.45,
+            "macd_hist": -0.3,
+            "macd_hist_delta": -0.1,
+            "rsi_7": 30.0,
+            "bollinger_pct_b": 0.12,
+            "lower_wick_atr": 0.05,
+        },
+        candles,
+    )
+    assert "low readings (bearish momentum)" in bear_cont
+    assert "near lower band (bearish continuation)" in bear_cont
+
+    bear_reject = build_technical_narrative(
+        "R_10",
+        {
+            "ema_spread_atr": -0.45,
+            "macd_hist": -0.3,
+            "macd_hist_delta": 0.05,
+            "rsi_7": 30.0,
+            "bollinger_pct_b": 0.12,
+            "lower_wick_atr": 0.40,
+        },
+        candles,
+    )
+    assert "bearish momentum" not in bear_reject
+    assert "bearish continuation" not in bear_reject

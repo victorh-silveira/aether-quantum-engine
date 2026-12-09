@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+
 REPOSITORIOS = (
     "minecraft-core-server",
     "aether-quantum-engine",
@@ -44,9 +45,7 @@ def conteudo_compartilhado(path: Path) -> bytes:
 def main() -> None:
     """Compara cada cópia à referência e lista todas as divergências."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--workspace", type=Path, default=Path(__file__).resolve().parents[2]
-    )
+    parser.add_argument("--workspace", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--referencia", choices=REPOSITORIOS, default=REPOSITORIOS[0])
     args = parser.parse_args()
     referencia = args.workspace / args.referencia
@@ -66,9 +65,7 @@ def main() -> None:
             if relativo == ".pre-commit-config.yaml":
                 legado = args.workspace / repo / "linters/pre-commit-config.yaml"
                 if legado.is_file() and legado.read_bytes() != esperado:
-                    problemas.append(
-                        f"Divergência em {repo}/linters/pre-commit-config.yaml"
-                    )
+                    problemas.append(f"Divergência em {repo}/linters/pre-commit-config.yaml")
     if problemas:
         raise SystemExit("\n".join(problemas))
 

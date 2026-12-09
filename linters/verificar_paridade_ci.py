@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -24,12 +25,8 @@ def comandos(steps: list[dict]) -> list[str]:
 
 def verificar_python(makefile: str) -> None:
     """Confere a configuração comum dos gates Python."""
-    declaracoes = dict(
-        re.findall(r"(?m)^(QUALITY_PYTHON_PIN|QUALITY_PYPROJECT) := (.+)$", makefile)
-    )
-    versao = (
-        (ROOT / declaracoes["QUALITY_PYTHON_PIN"]).read_text(encoding="utf-8").strip()
-    )
+    declaracoes = dict(re.findall(r"(?m)^(QUALITY_PYTHON_PIN|QUALITY_PYPROJECT) := (.+)$", makefile))
+    versao = (ROOT / declaracoes["QUALITY_PYTHON_PIN"]).read_text(encoding="utf-8").strip()
     with (ROOT / declaracoes["QUALITY_PYPROJECT"]).open("rb") as arquivo:
         config = tomllib.load(arquivo)
     ferramentas = config["tool"]
@@ -48,24 +45,14 @@ def main() -> None:
     """Exige correspondência entre os alvos locais e os jobs que liberam a entrega."""
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     verificar_python(makefile)
-    linha = next(
-        linha for linha in makefile.splitlines() if linha.startswith("ci-local:")
-    )
+    linha = next(linha for linha in makefile.splitlines() if linha.startswith("ci-local:"))
     locais = set(linha.split()[1:])
-    workflow = yaml.safe_load(
-        (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    )
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
     jobs = workflow["jobs"]
-    obrigatorios = {
-        f"ci-{job}" for job in jobs["release"]["needs"] if not job.startswith("deploy-")
-    }
+    obrigatorios = {f"ci-{job}" for job in jobs["release"]["needs"] if not job.startswith("deploy-")}
     if locais != obrigatorios:
-        raise SystemExit(
-            f"Gates divergentes entre ci-local e release: {sorted(locais ^ obrigatorios)}"
-        )
-    qualidade = next(
-        linha for linha in makefile.splitlines() if linha.startswith("ci-quality:")
-    )
+        raise SystemExit(f"Gates divergentes entre ci-local e release: {sorted(locais ^ obrigatorios)}")
+    qualidade = next(linha for linha in makefile.splitlines() if linha.startswith("ci-quality:"))
     esperados = locais - {"ci-commitlint"}
     if set(qualidade.split()[1:]) != esperados:
         raise SystemExit("ci-quality deve cobrir os mesmos gates técnicos de ci-local")
