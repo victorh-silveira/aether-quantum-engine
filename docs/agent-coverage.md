@@ -64,3 +64,5 @@ Os alvos `app-lint`, `app-validate`, `app-security`, `app-test` e `app-build` ch
 O hook de pre-commit executa `make ci-quality` em todo commit. O hook de commit-msg valida a mensagem. Use `make app-clean` para limpar o workspace explicitamente.
 
 O gate Python exige 100% de cobertura de linhas. A medição adicional de branches em 9 de dezembro de 2026 encontrou 157 caminhos sem cobertura de 2.566 e resultado combinado de 98,57%.
+
+O CI valida os commits e o título do PR com a configuração de Commitlint do repositório. Editar o título dispara uma nova verificação. O título precisa atender às regras de assunto, tipo e escopo. O corpo continua sujeito às regras próprias dos commits.
