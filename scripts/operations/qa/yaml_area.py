@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-import yaml
 
 from scripts.operations.qa.common import skip
 
@@ -20,6 +19,8 @@ def _yaml_files(root: Path) -> list[Path]:
 
 
 def _assert_yaml_text(path: Path) -> None:
+    import yaml  # noqa: PLC0415 - apenas os gates de YAML precisam de PyYAML
+
     text = path.read_text(encoding="utf-8")
     if not text.strip():
         raise ValueError(f"{path} vazio")
