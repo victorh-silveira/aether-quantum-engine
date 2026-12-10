@@ -51,28 +51,28 @@
     "bollinger_consensus_demo_x": null,
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
-      "enabled": true,
-      "min_probability": 0.50,
+      "enabled": false,
+      "min_probability": 0.0,
       "max_probability": 1.0,
-      "min_body_atr": 0.06,
-      "max_abs_zscore": 3.5,
-      "bb_extreme_margin": 0.08,
-      "bb_extreme_requires_counter_candle": true,
-      "max_counter_body_atr": 1.0,
-      "max_counter_wick_atr": 0.8,
-      "counter_wick_bb_margin": 0.25,
+      "min_body_atr": 0.0,
+      "max_abs_zscore": 0.0,
+      "bb_extreme_margin": 0.0,
+      "bb_extreme_requires_counter_candle": false,
+      "max_counter_body_atr": 0.0,
+      "max_counter_wick_atr": 0.0,
+      "counter_wick_bb_margin": 0.0,
       "min_atr_ratio": 0.0,
       "max_atr_ratio": 0.0,
-      "max_entry_delay_seconds": 10,
+      "max_entry_delay_seconds": 300,
       "block_counter_momentum": false,
       "block_strong_counter_trend": false,
-      "max_counter_streak": 6,
-      "max_same_streak": 10,
-      "max_keltner_pct_b": 1.5,
+      "max_counter_streak": 0,
+      "max_same_streak": 0,
+      "max_keltner_pct_b": 0.0,
       "low_hurst_threshold": 0.0,
-      "max_low_hurst_body_atr": 1.5,
-      "max_macro_opposed_streak": 6,
-      "macro_opposed_spread_atr": 0.5
+      "max_low_hurst_body_atr": 0.0,
+      "max_macro_opposed_streak": 0,
+      "macro_opposed_spread_atr": 0.0
     }
   },
   "api_config": {
@@ -166,7 +166,7 @@
     "watchdog_stale_tick_seconds": 300,
     "ws_reconnect_delay_seconds": 8,
     "execution": {
-      "max_adverse_spot_slippage_atr": 0.25,
+      "max_adverse_spot_slippage_atr": 0.0,
       "proposal_retry_scales": [
         0.85,
         0.7,
@@ -194,7 +194,7 @@
       "stake_min": 1.0,
       "min_stake_pct": 0.005,
       "max_stake_pct": 0.05,
-      "min_payout_rate": 0.75,
+      "min_payout_rate": 0.0,
       "stop_win_pct": 0.02
     },
     "kelly": {
@@ -203,7 +203,7 @@
       "fraction": 0.15,
       "base_pct": 0.005,
       "max_base_pct": 0.02,
-      "min_edge": 0.02
+      "min_edge": -1.0
     },
     "recovery": {
       "enabled": false,
