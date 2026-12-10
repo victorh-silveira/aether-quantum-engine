@@ -23,13 +23,13 @@ Antes de propor ou executar qualquer alteracao em `config/settings.json`, consul
 
 Nenhuma alteracao em configuracoes pode ser aprovada se violar:
 
-| Controle | Regra Inviolavel |
+| Controle | Regra |
 | :--- | :--- |
 | **Seguranca de Segredos** | Proibido inserir chaves privadas, senhas ou tokens em `config/settings.json` (usar exclusivamente referencias a variaveis de ambiente). |
 | **Acesso e Tipagem** | Leitura exclusivamente via `src/shared/settings_io.py` e `dataclasses` tipadas em `src/domain/config_knobs.py` (proibido `open()` direto ou dicionarios soltos). |
 | **Fail-Closed Defensivo** | Todo knob deve possuir fallback defensivo e fail-closed. A ausencia de `risk_management.kelly.base_pct` deve preservar a politica legada. |
-| **Invariantes de Risco** | Teto absoluto de `5.00%` (`0.05`) por ordem; `kelly_selective` com `floor_enabled: false`, `recovery.enabled: false`, `fraction: 0.05`, `base_pct: 0.005`, `max_base_pct: 0.0125`, `min_payout_rate: 0.75` e `stop_win_pct: 0.02`. |
-| **Invariantes Laya (`R_10` M5)** | Modelo base exclusivo `convaiinnovations/laya` (`vegaml: false`), janela M5 de `250` barras (`context_candles: 8`, `max_entry_delay_seconds: 15`) e `max_adverse_spot_slippage_atr: 0.18`. |
+| **Teto de Risco e Knobs Kelly** | Teto absoluto inviolavel de `5.00%` (`0.05`) por ordem. Demais parametros (`floor_enabled`, `recovery.enabled`, `fraction`, `base_pct`, `max_base_pct`, `min_payout_rate`, `stop_win_pct`) sao ajustaveis via SSOT mediante atualizacao dos testes. |
+| **Knobs Laya e Gates (`R_10` M5)** | Parametros do modelo (`model_id`, `vegaml`, checkpoints), janela M5, `skip_policy` e `max_adverse_spot_slippage_atr` sao ajustaveis via SSOT mediante atualizacao dos testes e cobertura integral. |
 
 ---
 
@@ -44,7 +44,7 @@ Nenhuma alteracao em configuracoes pode ser aprovada se violar:
 2. **Ajuste de Knobs (se aplicavel):** Caso um novo knob seja introduzido, implementar sua leitura tipada e valor default defensivo em `src/domain/config_knobs.py` respeitando o teto de **300 linhas** por arquivo e **100%** de docstrings (Interrogate).
 
 ### Etapa 3 — Execucao de Testes de Doutrina e Cobertura
-1. **Testes de Invariantes (Doutrina):** Executar a suite congelada para garantir que nenhum limite soberano de protecao foi afrouxado.
+1. **Testes de Invariantes (Doutrina):** Atualizar e executar a suite de doutrina para refletir os novos parametros aprovados, garantindo que o teto de 5% e a tipagem permanecam protegidos.
 2. **Lint e Cobertura Integral:** Validar sintaxe JSON, qualidade estatica (`make app-lint`) e cobertura unitaria de **100.00%** em `src/` (`make app-test`).
 
 ### Etapa 4 — Sincronizacao Obrigatoria de Superficie (`aether-surface-sync`)

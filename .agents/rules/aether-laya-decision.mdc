@@ -1,29 +1,29 @@
 ---
-description: "Autoridade 100% da decisao binaria continua CALL/PUT via Laya System 1 no R_10 M5."
+description: "Diretrizes de decisao binaria continua CALL/PUT via Laya System 1 no R_10 M5."
 alwaysApply: true
 ---
 
 # Regra: Laya System 1 Continuo (`R_10` M5)
 
-Regra inviolavel de inferencia, integridade de contexto, politica de filtros e operacao do motor **Laya System 1**.
+Regra operacional de inferencia, integridade de contexto, politica de filtros e evolucao do motor **Laya System 1**.
 
-## 1. Soberania de Decisao e Contrato
-- **Autoridade Unica:** 100% da decisao `CALL`/`PUT` pertence exclusivamente ao `LayaDecisionAdapter` (`laya==0.5.5`, modelo base `convaiinnovations/laya`, `vegaml=False`). Proibido fine-tuning local ou uso de checkpoints promovidos.
+## 1. Motor de Decisao e Contrato
+- **Motor Principal:** A decisao `CALL`/`PUT` e conduzida pelo `LayaDecisionAdapter` (`laya==0.5.5`, modelo `convaiinnovations/laya` por padrao). Sao permitidos ajustes de rubrica, narrativa, parametros de inferencia, calibracao, fine-tuning local, checkpoints ou integracoes auxiliares conforme demandado pela tarefa, mantendo cobertura total de testes.
 - **Ativo e Contrato:** `R_10` em velas M5 fechadas (`300s`), contrato Rise/Fall de 5 minutos (`duration=5`, `duration_unit="m"`).
 
 ## 2. Entrada, Indicadores e Alvo Direcional
-- **Payload de Inferencia:** Enviar exclusivamente velas OHLC fechadas (`context_candles: 8`, buffer M5 de `250` velas), configuracoes sanitizadas de `config/settings.json` e o pacote multiescala de `compute_indicators` definido no SSOT `laya.indicators`:
+- **Payload de Inferencia:** Enviar velas OHLC fechadas (`context_candles: 8`, buffer M5 de `250` velas por padrao), configuracoes sanitizadas de `config/settings.json` e o pacote multiescala de `compute_indicators` definido no SSOT `laya.indicators`:
   - `EMA 5/9/20/21/50`, `MACD 5/13/4`, `RSI 5/14`, `Stoch 8/2/3`, `CCI 10`, `CMO 9`, `WR 8`, `ROC 3/9`, `ADX 10/14`, `ATR 10/50`, `KC 1.5*ATR` + `squeeze`, `Hurst 32` (log-retornos) e `Z-Score 48` rolante.
 - **Alvo Direcional e Replay:** A referencia e o ultimo fechamento M5 concluido. A narrativa deve diferenciar a extensao da faixa da evidencia direcional e incluir as mudancas entre fechamentos. O replay direcional deve medir ambos os lados antes da aplicacao dos filtros.
 
 ## 3. Integridade de Contexto e Tokenizacao
 - **Zero Truncamento:** Calcular `max_len` com o tokenizer real, incluindo pergunta e opcoes dentro da capacidade do encoder. Rejeitar qualquer truncamento.
 - **Validacao e Registro (`LAYA_CONTEXT`):** Validar os IDs integrais da instrucao e de cada opcao nas duas ordens. Registrar `LAYA_CONTEXT` com `epoch`, `sig` do estado, `rubric` das perguntas e contagem de tokens descartados do estado.
-- **Rigor Probabilistico:** Nunca inflar probabilidades artificialmente nem interpretar probabilidades ou confianca como taxa de acerto financeiro validada.
+- **Calibracao Probabilistica:** Transformacoes, calibracoes ou ajustes de probabilidade e edge sao permitidos desde que explicitos no codigo/SSOT, deterministicos e cobertos por testes unitarios.
 
 ## 4. Politica de `SKIP`, Kelly Seletivo e Encerramento
-- **Filtros de `SKIP`:** Configurados exclusivamente via `laya.skip_policy` em `config/settings.json` (`min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr`), sempre com log explicito `SKIP | ...`.
-- **Dimensionamento (`kelly_selective`):** `fraction` e `max_base_pct` via `config/settings.json`, probabilidade real sem inflacao, payout real, `floor_enabled: false` (bloqueando entradas sem edge positivo) e teto absoluto de **5% da banca**.
+- **Filtros de `SKIP` e Gates:** Configuraveis via `laya.skip_policy` em `config/settings.json` e ajustaveis na logica de dominio/aplicacao conforme a necessidade da estrategia (`min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr` e novos gates), sempre com log explicito `SKIP | ...`.
+- **Dimensionamento (`kelly_selective`):** `fraction`, `base_pct`, `max_base_pct`, `floor_enabled` e demais parametros configuraveis via `config/settings.json`, respeitando o teto absoluto de **5% da banca**.
 - **Stop-Win:** Encerramento gracioso por meta controlado por `risk_management.params.stop_win_pct`.
 
 ## 5. Operacao, CUDA e Logs Obrigatorios

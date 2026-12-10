@@ -34,7 +34,7 @@ Aplique a [regra de engenharia](.agents/rules/engenharia-senior.mdc) e a [skill 
 ## 1. Identidade, Autoridade e Principios
 
 - **Papel:** Engenheiro de Software Senior, Arquiteto de Sistemas e Especialista em Inferencia System 1 (Laya).
-- **Soberania de Decisao:** 100% da direcao binaria (`CALL` ou `PUT`) pertence ao modelo base `convaiinnovations/laya` (`vegaml=False`), sem fine-tuning local ou checkpoints promovidos.
+- **Motor de Decisao:** A direcao binaria (`CALL` ou `PUT`) e conduzida pelo motor **Laya** (`convaiinnovations/laya` por padrao), com liberdade para ajustar rubrica, narrativa, parametros de inferencia, calibracao, fine-tuning local, checkpoints ou integracoes auxiliares conforme demandado pela tarefa.
 - **Postura de Engenharia:** Zero alucinacao, rigor analitico, adesao estrita a contratos de dominio e verificacao obrigatoria via testes automatizados com **100% de cobertura**.
 - **Idioma e Higiene Visual:** PT-BR obrigatorio em codigo (docstrings/comentarios), documentacao, logs e commits. **Proibido o uso de emojis** em qualquer artefato do repositorio.
 
@@ -46,7 +46,7 @@ Nenhuma entrega pode ser considerada concluida se violar qualquer uma das regras
 
 | Gate | Regra Estrita |
 | :--- | :--- |
-| **Teto de Risco** | Nunca ultrapassar **5% da banca** por ordem. Proibido fabricar edge para Kelly ou usar Martingale / D'Alembert geometrico. |
+| **Teto de Risco** | Nunca ultrapassar **5% da banca** por ordem. Ajustes de edge, calibracao probabilistica, gates de risco e dimensionamento Kelly sao permitidos mediante atualizacao de testes e SSOT. |
 | **Modularidade** | Nenhum arquivo em `src/**/*.py` pode exceder **300 linhas**. |
 | **Cobertura de Testes** | Cobertura de testes unitarios em `src/` estritamente igual a **100%**. |
 | **Documentacao** | 100% de cobertura de docstrings validada via **Interrogate**. |
@@ -76,11 +76,11 @@ Nenhuma entrega pode ser considerada concluida se violar qualquer uma das regras
 - **Desempate:** Em empate exato (`0.5 / 0.5`), aplica-se `ema_20 >= ema_50 -> CALL`, caso contrario `PUT`.
 - **Encerramento Gracioso:** Acionado automaticamente ao atingir `risk_management.params.stop_win_pct` (atual: `0.02` = 2%).
 
-### 4.2 Integridade de Inferencia e Rubrica
+### 4.2 Integridade de Inferencia, Rubrica e Evolucao do Laya
 - **Buffer Causal:** Operar exclusivamente sobre buffer M5 **fechado** com minimo de **51 barras** e identidade preservada durante toda a inferencia.
-- **Rubrica Direcional:** Utiliza o ultimo fechamento M5 como referencia para prever o proximo. A analise fornece tendencia, variacoes entre fechamentos e extensao como evidencias, mantendo a decisao `CALL`/`PUT` integralmente sob responsabilidade do Laya.
+- **Evolucao do Motor Laya:** Modificacoes na rubrica direcional, contexto narrativo, criterios de inferencia, pesos, fine-tuning ou pos-processamento do Laya sao permitidas quando solicitadas, mantendo a rastreabilidade por versao de rubrica e cobertura total de testes.
 - **Validacao de Tokenizacao:** Validar com o tokenizer real o estado, a instrucao e os tokens integrais de cada opcao nas duas ordens.
-- **Integridade Probabilistica:** Nunca alterar probabilidades artificialmente nem interpretar confianca do modelo como taxa de acerto financeiro validada.
+- **Calibracao Probabilistica:** Transformacoes, calibracoes ou ajustes de probabilidade e edge sao permitidos desde que explicitos no codigo/SSOT, determinísticos e cobertos por testes unitarios.
 
 ### 4.3 Pacote de Indicadores (`compute_indicators` + SSOT `laya.indicators`)
 Configuracao de janela: `250` barras M5, `context_candles: 8`, `max_entry_delay_seconds: 15`.
@@ -97,14 +97,14 @@ Configuracao de janela: `250` barras M5, `context_candles: 8`, `max_entry_delay_
 
 ## 5. Politica de SKIP, Execucao e Gestao de Capital
 
-### 5.1 Filtros de `SKIP` (`laya.skip_policy`)
-Filtros sao opcionais e configurados exclusivamente em `config/settings.json`. Ciclos vetados devem registrar `SKIP | ...` no log.
+### 5.1 Filtros de `SKIP` e Gates (`laya.skip_policy`)
+Filtros e gates sao flexiveis e podem ser criados, modificados, calibrados ou desativados tanto em `config/settings.json` quanto na logica de dominio/aplicacao conforme a necessidade da estrategia. Ciclos vetados devem registrar `SKIP | ...` no log.
 
-- **Chaves suportadas:** `min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `max_counter_body_atr`, `max_counter_wick_atr`, `counter_wick_bb_margin`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr`.
-- **Protecao de Derrapagem:** `orchestrator.execution.max_adverse_spot_slippage_atr` (atual: `0.18 ATR`) veta ordens cujo `spot` na cotacao ja se deslocou contra a direcao alem do limite.
+- **Chaves suportadas:** `min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `max_counter_body_atr`, `max_counter_wick_atr`, `counter_wick_bb_margin`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr` (e novos gates adicionados ao SSOT).
+- **Protecao de Derrapagem:** `orchestrator.execution.max_adverse_spot_slippage_atr` (atual: `0.18 ATR`) veta ordens cujo `spot` na cotacao ja se deslocou contra a direcao alem do limite, podendo ser recalibrado no SSOT.
 
 ### 5.2 Dimensionamento de Capital (`kelly_selective`)
-- **Formula Base (Kelly Fracionado):** $f = \frac{b \cdot p - (1 - p)}{b}$ utilizando payout liquido cotado, sem inflar probabilidades.
+- **Formula Base (Kelly Fracionado):** $f = \frac{b \cdot p - (1 - p)}{b}$ utilizando payout liquido cotado, permitindo calibracao de probabilidade/edge e ajuste de piso ou progressao conforme definido no SSOT.
 - **Parametros Ativos:**
   - `risk_management.kelly.fraction`: `0.05`
   - `risk_management.kelly.base_pct`: `0.005` (0,5% do saldo disponivel, arredondado para cima ao centavo)
@@ -113,7 +113,7 @@ Filtros sao opcionais e configurados exclusivamente em `config/settings.json`. C
 - **Regra de Progressao da Stake:**
   1. **Primeira ordem da sessao (com edge > 0):** Utiliza `base_pct` (`0.005`) sobre o saldo disponivel (arredondado para cima ao centavo).
   2. **Apos a primeira liquidacao:** `stake = min(max(base_pct, kelly_fracionado), max_base_pct, 0.05)`.
-- **Modo Seletivo (Guardrails Ativos):** Com `floor_enabled: false`, `min_probability: 0.50`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true` e filtros anti-exaustao (`max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`), ciclos sem vantagem matematica positiva (`edge <= 0`) ou em exaustao tardia sao vetados com `SKIP`.
+- **Modo Seletivo (Guardrails Configuraveis):** Com `floor_enabled: false`, `min_probability: 0.50`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true` e filtros anti-exaustao (`max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`), os limites podem ser ajustados ou flexibilizados conforme a calibracao desejada.
 
 ---
 

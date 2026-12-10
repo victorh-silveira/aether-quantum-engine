@@ -2,11 +2,11 @@
 
 ## 1. Visao Geral
 
-Na versao `6.0.0` (`main`), o motor opera exclusivamente com inferencia direta e continua via modelo base **Laya System 1** (`laya==0.5.5`, `convaiinnovations/laya`, `vegaml=False`):
+Na versao `6.0.0` (`main`), o motor opera com inferencia continua via **Laya System 1** (`laya==0.5.5`, modelo `convaiinnovations/laya` por padrao), permitindo ajustes de rubrica, calibracao, fine-tuning ou checkpoints conforme definido no SSOT:
 
 - **Ativo:** `R_10` (Volatility 10 Index — operacao 24/7).
 - **Timeframe e Contrato:** velas fechadas **M5 (`300s`)**, contratos Rise/Fall de **5 minutos** (`duration=5`, `duration_unit="m"`).
-- **Politica de SKIP Configuravel:** Todo ciclo M5 gera uma decisao `CALL` ou `PUT` pelo Laya (em caso de empate exato `P(CALL) == P(PUT)`, aplica-se desempate deterministico `ema_20 >= ema_50 -> CALL`, senao `PUT`). Em seguida, `laya.skip_policy` em `config/settings.json` (`enabled`, `min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr`) decide antes da cotacao na Deriv se o ciclo e executado ou registrado como `SKIP | ...`.
+- **Politica de SKIP Configuravel:** Todo ciclo M5 gera uma decisao `CALL` ou `PUT` pelo Laya (em caso de empate exato `P(CALL) == P(PUT)`, aplica-se desempate deterministico `ema_20 >= ema_50 -> CALL`, senao `PUT`). Em seguida, `laya.skip_policy` em `config/settings.json` (`enabled`, `min_probability`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr` e eventuais novos gates) decide antes da cotacao na Deriv se o ciclo e executado ou registrado como `SKIP | ...`.
 
 ---
 
@@ -32,17 +32,17 @@ A inferencia executa duas passadas simetricas completas (`CALL/PUT` e `PUT/CALL`
 
 Implementado em `src/domain/risk/kelly_recovery.py` e `src/infrastructure/handlers/trade_handler_proposal_quote.py`:
 
-- Kelly bruto `f=(b*p-(1-p))/b`; aplicar `risk_management.kelly.fraction` (`0.05`) somente a parte positiva, limitado pelo teto base `risk_management.kelly.max_base_pct` (`0.0125` = `1.25%`) e teto absoluto `5.00%`.
-- Modo seletivo (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.50`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true`, `max_counter_streak: 3`, `max_same_streak: 6`, `max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`): ciclos com `edge <= 0`, exaustao em Keltner, impulso esticado em range ou climax extremo retornam `SKIP`.
-- Guarda pre-compra (`SPOT_SLIP_VETO`): `max_adverse_spot_slippage_atr = 0.18` bloqueia ordens cujo `spot` da cotacao ja se deslocou contra a direcao alem de `0.18 ATR` em relacao a `close_t`.
+- Kelly bruto `f=(b*p-(1-p))/b`; aplica `risk_management.kelly.fraction` (`0.05` por padrao), limitado pelo teto base `risk_management.kelly.max_base_pct` (`0.0125` = `1.25%`) e pelo teto absoluto `5.00%`.
+- Modo seletivo padrao (`kelly_selective`, `floor_enabled: false`, `recovery.enabled: false`, `min_probability: 0.50`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true`, `max_counter_streak: 3`, `max_same_streak: 6`, `max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`): parametros ajustaveis via SSOT conforme calibracao da estrategia.
+- Guarda pre-compra (`SPOT_SLIP_VETO`): `max_adverse_spot_slippage_atr = 0.18` (configuravel via SSOT) bloqueia ordens cujo `spot` da cotacao ja se deslocou contra a direcao alem do limite em relacao a `close_t`.
 - Revalidacao final na proposta WSS (`resize_laya_proposal`): sincroniza o saldo real `{"balance": 1}` e o `balance_after` da liquidacao sem travas de diferenca, enquanto o **Stop-Win** (`risk_management.params.stop_win_pct = 0.02`) e avaliado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`).
 
-O motor opera exclusivamente com o modelo base `convaiinnovations/laya` (`vegaml=False`). Nao ha promessa de rentabilidade ou eliminacao de losses.
+O motor utiliza `convaiinnovations/laya` como base padrao (configuravel via SSOT). Nao ha promessa de rentabilidade ou eliminacao de losses.
 
-O adaptador compara os tokens completos da instrução e de cada opção com a pergunta montada pelo tokenizer, nas ordens CALL/PUT e PUT/CALL. O log identifica o estado em `sig` e as duas perguntas em `rubric`. A comparação entre versões usa os mesmos ciclos, com 250 velas anteriores por decisão. [Protocolo da validação pareada](validacao-rubrica-laya.md)
+O adaptador compara os tokens completos da instrucao e de cada opcao com a pergunta montada pelo tokenizer, nas ordens CALL/PUT e PUT/CALL. O log identifica o estado em `sig` e as duas perguntas em `rubric`. A comparacao entre versoes usa os mesmos ciclos, com 250 velas anteriores por decisao. [Protocolo da validacao pareada](validacao-rubrica-laya.md)
 
-A validação prospectiva em sombra mede a calibração com cotações demo e ticks. [Coleta e relatório](validacao-rubrica-laya.md#validação-prospectiva-em-sombra)
+A validacao prospectiva em sombra mede a calibracao com cotacoes demo e ticks. [Coleta e relatorio](validacao-rubrica-laya.md#validação-prospectiva-em-sombra)
 
-Na rubrica direcional `5b425d1a1da12296`, CALL significa próximo fechamento acima do último fechamento M5 e PUT abaixo. A narrativa prioriza spread e ADX/DI e informa mudanças entre fechamentos e extensão da faixa separadamente. [Validação direcional](validacao-rubrica-laya.md#comparação-direcional)
+Na rubrica direcional `5b425d1a1da12296`, CALL significa proximo fechamento acima do ultimo fechamento M5 e PUT abaixo. A narrativa prioriza spread e ADX/DI e informa mudancas entre fechamentos e extensao da faixa separadamente. [Validacao direcional](validacao-rubrica-laya.md#comparação-direcional)
 
-No Kelly seletivo com edge positivo, `risk_management.kelly.base_pct: 0.005` determina a primeira ordem da sessão sobre o saldo disponível, arredondado para cima ao centavo. Após a primeira liquidação, a stake é o maior valor entre essa base e o Kelly fracionado, limitada pelo teto de 1,25% da banca e pelo teto absoluto de 5%.
+No Kelly seletivo com edge positivo, `risk_management.kelly.base_pct: 0.005` determina a primeira ordem da sessao sobre o saldo disponivel, arredondado para cima ao centavo. Apos a primeira liquidacao, a stake e o maior valor entre essa base e o Kelly fracionado, limitada pelo teto base configurado e pelo teto absoluto de 5%.
