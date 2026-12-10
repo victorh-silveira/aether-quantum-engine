@@ -202,7 +202,8 @@
       "floor_enabled": false,
       "fraction": 0.15,
       "base_pct": 0.005,
-      "max_base_pct": 0.02
+      "max_base_pct": 0.02,
+      "min_edge": 0.02
     },
     "recovery": {
       "enabled": false,

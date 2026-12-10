@@ -44,6 +44,7 @@ def size_kelly_recovery(
     floor_enabled: bool = True,
     base_pct: float = 0.0,
     initial: bool = False,
+    min_edge: float = 0.0,
 ) -> StakeSizing:
     """Aplica Kelly seletivo ou piso continuo e amortiza perdas sem multiplicacao geometrica."""
     eff_base_pct = max_pct if max_base_pct is None else max_base_pct
@@ -85,10 +86,10 @@ def size_kelly_recovery(
     if base_pct > 0.0:
         target_base = configured_base if initial else max(configured_base, math.floor(kelly * 100 + 1e-9) / 100)
         candidate = min(base_cap, target_base)
-        base = candidate if edge > 0 and candidate >= max(stake_min, configured_base) else 0.0
+        base = candidate if edge > min_edge and candidate >= max(stake_min, configured_base) else 0.0
     elif floor_enabled:
         base = min(base_cap, max(floor, math.floor(kelly * 100 + 1e-9) / 100))
-    elif edge <= 0 or kelly < stake_min:
+    elif edge <= min_edge or kelly < stake_min:
         base = 0.0
     else:
         cand = min(base_cap, math.floor(kelly * 100 + 1e-9) / 100)
@@ -146,4 +147,5 @@ def sizing_from_config(
         floor_enabled=floor_enabled,
         base_pct=float(kelly_cfg.get("base_pct", 0.0)),
         initial=initial,
+        min_edge=float(kelly_cfg.get("min_edge", 0.0)),
     )
