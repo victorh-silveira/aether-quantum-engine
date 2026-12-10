@@ -15,7 +15,7 @@ flowchart TB
 - **Domain (`src/domain/`)**: 100% puro, sem imports de infraestrutura, frameworks ou `pandas` (validado automaticamente por `tests/unit/architecture/test_ddd_gates.py`).
   - `indicators/`: calculo causal de todos os indicadores tecnicos (`compute_indicators`, `IndicatorSnapshot`, Wilder RSI, Hurst 50).
   - `models/`: `Candle`, `TradeDirection`, `Contract`, `LayaDecision` (estritamente `CALL` ou `PUT`).
-  - `risk/`: `RiskManager`, `StakeSizing` e `size_kelly_recovery` (`kelly_selective`, `floor_enabled: false`, teto base `1.25%`, `recovery.enabled: false` e teto absoluto `5%`).
+  - `risk/`: `RiskManager`, `StakeSizing` e `size_kelly_recovery` (`kelly_selective`, `floor_enabled: false`, teto base `2.00%`, `recovery.enabled: true` e teto absoluto `5%`).
   - `services/`: `laya_skip_policy.py` (`evaluate_laya_skip` configuravel via `laya.skip_policy`).
 - **Application (`src/application/`)**:
   - `ports/outbound.py`: contratos `Protocol` (`MarketCandlePort`, `SettlementQueuePort`, `LayaDecisionPort`).

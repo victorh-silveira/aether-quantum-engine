@@ -70,7 +70,7 @@ def size_kelly_recovery(
         or not low_pct <= min_pct <= max_pct <= 0.05
         or not min_pct <= eff_base_pct <= max_pct
         or not 0 <= base_pct <= eff_base_pct
-        or (base_pct > 0 and (floor_enabled or recovery_enabled))
+        or (base_pct > 0 and floor_enabled)
         or not 0 < fraction <= 1
     ):
         raise ValueError("Configuracao viola limites de dimensionamento")
@@ -98,7 +98,7 @@ def size_kelly_recovery(
     portion = pending_loss / steps if recovery_enabled else 0.0
     target = max(base, portion / payout_rate)
     stake = min(cap, math.ceil(target * 100 - 1e-9) / 100)
-    if not floor_enabled and base == 0.0 and (not recovery_enabled or pending_loss == 0):
+    if not floor_enabled and base == 0.0:
         stake = 0.0
         source = "SKIP"
     elif stake > base:

@@ -152,4 +152,37 @@ def evaluate_laya_skip(
             should_skip=True,
             reason=f"exaustao_pullback_macro(streak={snapshot.streak:+.0f},spread={snapshot.ema_spread_atr:+.2f}ATR)",
         )
+    lateral_adx = float(policy.get("lateral_max_adx_slow", 0.0) or 0.0)
+    lateral_er = float(policy.get("lateral_max_er", 0.0) or 0.0)
+    if (
+        lateral_adx > 0.0
+        and lateral_er > 0.0
+        and snapshot.adx_20 < lateral_adx
+        and snapshot.efficiency_ratio < lateral_er
+    ):
+        return SkipVerdict(
+            should_skip=True,
+            reason=(
+                f"regime_lateral(ADX14={snapshot.adx_20:.2f}<{lateral_adx:.2f},"
+                f"ER10={snapshot.efficiency_ratio:.2f}<{lateral_er:.2f})"
+            ),
+        )
+    ct_adx = float(policy.get("counter_trend_min_adx", 0.0) or 0.0)
+    ct_di = float(policy.get("counter_trend_min_di_diff", 0.0) or 0.0)
+    ct_er = float(policy.get("counter_trend_min_er", 0.0) or 0.0)
+    if (
+        ct_adx > 0.0
+        and ct_di > 0.0
+        and ct_er > 0.0
+        and snapshot.adx_14 > ct_adx
+        and (snapshot.di_diff_14 * sign) < -ct_di
+        and snapshot.efficiency_ratio > ct_er
+    ):
+        return SkipVerdict(
+            should_skip=True,
+            reason=(
+                f"contra_tendencia_forte(ADX10={snapshot.adx_14:.2f}>{ct_adx:.2f},"
+                f"dDI={snapshot.di_diff_14:+.2f},ER10={snapshot.efficiency_ratio:.2f}>{ct_er:.2f})"
+            ),
+        )
     return SkipVerdict(should_skip=False, reason="")

@@ -20,7 +20,7 @@
 
 ## 3. Gestao de Capital (`kelly_selective`) e Stop-Win
 
-- **Kelly Fracionado Seletivo:** `fraction: 0.05`, `max_base_pct: 0.0125` (`1.25%` maximo por entrada base), `floor_enabled: false` e `recovery.enabled: false` como padrao no SSOT (ajustaveis conforme estrategia), respeitando o teto absoluto inviolavel de **`5.00%`**.
+- **Kelly Fracionado Seletivo:** `fraction: 0.15`, `max_base_pct: 0.02` (`2.00%` maximo por entrada base), `floor_enabled: false` e `recovery.enabled: true` (`payout_amortization`) como padrao no SSOT (ajustaveis conforme estrategia), respeitando o teto absoluto inviolavel de **`5.00%`**.
 - **Stop-Win Realizado:** `stop_win_pct: 0.02` (`2.00%`), disparado exclusivamente pelo lucro realizado da sessao (`realized_session_pnl`), com saldo sincronizado via `balance_after` real e telemetria `SESSION_STATS | W=... L=... WR=...% | PnL=... | meta=...% | pending=...` a cada liquidacao.
 
 No Kelly seletivo com edge positivo, `risk_management.kelly.base_pct: 0.005` determina a primeira ordem da sessao sobre o saldo disponivel, arredondado para cima ao centavo. Apos a primeira liquidacao, a stake e o maior valor entre essa base e o Kelly fracionado, limitada pelo teto base configurado (`1,25%` por padrao) e pelo teto absoluto de `5%`.

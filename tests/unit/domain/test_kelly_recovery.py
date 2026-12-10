@@ -150,5 +150,9 @@ def test_selective_session_starts_at_configured_base_then_scales_with_kelly():
     assert sizing_from_config(10000, 0.90, 0.78, 0, config).stake == 125
     assert sizing_from_config(10000, 0.55, 0.78, 0, config, initial=True).stake == 0
     assert sizing_from_config(100, 0.68, 0.78, 0, config, initial=True).stake == 0
+    rec_cfg = {**config, "recovery": {"enabled": True}}
+    rec_hit = sizing_from_config(10000, 0.60, 0.78, 50.63, rec_cfg)
+    assert rec_hit.source == "RECOVERY" and rec_hit.stake == 64.92 and rec_hit.recovery_steps == 1
+    assert sizing_from_config(10000, 0.55, 0.78, 50.63, rec_cfg).stake == 0
     with pytest.raises(ValueError, match="limites"):
-        sizing_from_config(10000, 0.60, 0.78, 0, {"kelly": {"base_pct": 0.005}})
+        sizing_from_config(10000, 0.60, 0.78, 0, {"kelly": {"base_pct": 0.005, "floor_enabled": True}})

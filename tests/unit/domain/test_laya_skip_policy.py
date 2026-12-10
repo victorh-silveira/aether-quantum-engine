@@ -285,7 +285,8 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     from src.shared.settings_io import load_settings_json
 
     cfg = load_settings_json()
-    assert cfg["laya"]["skip_policy"]["enabled"] is False
+    assert cfg["laya"]["skip_policy"]["enabled"] is True
+    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.56
     strict_cfg = {
         "laya": {
             "skip_policy": {
@@ -329,7 +330,7 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     )
     assert c3_trend.should_skip is False
 
-    assert cfg["laya"]["skip_policy"]["enabled"] is False
+    assert cfg["laya"]["skip_policy"]["enabled"] is True
     c16_cfg = {
         "laya": {
             "skip_policy": {"enabled": True, "bb_extreme_margin": 0.08, "bb_extreme_requires_counter_candle": True}
@@ -421,3 +422,33 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
         evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), _snapshot(streak=4.0), streak_cfg).reason
         == "exaustao_streak(+4)"
     )
+
+
+def test_skip_policy_lateral_regime_and_strong_directional_counter_trend():
+    from dataclasses import replace
+
+    from src.shared.settings_io import load_settings_json
+
+    cfg = load_settings_json()
+    lateral_snap = replace(_snapshot(), adx_20=18.22, efficiency_ratio=0.20)
+    v_lat = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), lateral_snap, cfg)
+    assert v_lat.should_skip is True and "regime_lateral" in v_lat.reason
+
+    # Apenas um dos criterios abaixo do limiar nao bloqueia
+    not_lat_adx = replace(_snapshot(), adx_20=20.5, efficiency_ratio=0.10)
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), not_lat_adx, cfg).should_skip is False
+    not_lat_er = replace(_snapshot(), adx_20=18.0, efficiency_ratio=0.30)
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), not_lat_er, cfg).should_skip is False
+
+    # Contra-tendencia forte: CALL com ADX10>25, dDI<-10 e ER10>0.50 (ex.: c9/c10/c11)
+    ct_call_snap = replace(_snapshot(), adx_14=30.13, di_diff_14=-16.12, efficiency_ratio=0.57)
+    v_ct_call = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), ct_call_snap, cfg)
+    assert v_ct_call.should_skip is True and "contra_tendencia_forte" in v_ct_call.reason
+    # PUT a favor da mesma tendencia passa
+    assert evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.58), ct_call_snap, cfg).should_skip is False
+
+    # Inverso para PUT: ADX10>25, dDI>10 e ER10>0.50
+    ct_put_snap = replace(_snapshot(), adx_14=28.0, di_diff_14=12.5, efficiency_ratio=0.60)
+    v_ct_put = evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.58), ct_put_snap, cfg)
+    assert v_ct_put.should_skip is True and "contra_tendencia_forte" in v_ct_put.reason
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), ct_put_snap, cfg).should_skip is False

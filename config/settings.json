@@ -51,8 +51,8 @@
     "bollinger_consensus_demo_x": null,
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
-      "enabled": false,
-      "min_probability": 0.0,
+      "enabled": true,
+      "min_probability": 0.56,
       "max_probability": 1.0,
       "min_body_atr": 0.0,
       "max_abs_zscore": 0.0,
@@ -72,7 +72,12 @@
       "low_hurst_threshold": 0.0,
       "max_low_hurst_body_atr": 0.0,
       "max_macro_opposed_streak": 0,
-      "macro_opposed_spread_atr": 0.0
+      "macro_opposed_spread_atr": 0.0,
+      "lateral_max_adx_slow": 20.0,
+      "lateral_max_er": 0.25,
+      "counter_trend_min_adx": 25.0,
+      "counter_trend_min_di_diff": 10.0,
+      "counter_trend_min_er": 0.5
     }
   },
   "api_config": {
@@ -203,10 +208,10 @@
       "fraction": 0.15,
       "base_pct": 0.005,
       "max_base_pct": 0.02,
-      "min_edge": -1.0
+      "min_edge": 0.0
     },
     "recovery": {
-      "enabled": false,
+      "enabled": true,
       "method": "payout_amortization",
       "reference_commit": "460c4f41"
     }
