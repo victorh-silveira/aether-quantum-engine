@@ -180,7 +180,6 @@ def test_skip_policy_counter_streak_blocks_and_aligned_passes():
             "skip_policy": {
                 "enabled": True,
                 "min_probability": 0.5025,
-                "block_counter_momentum": True,
                 "max_counter_streak": 2,
             }
         }
@@ -286,13 +285,16 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     from src.shared.settings_io import load_settings_json
 
     cfg = load_settings_json()
+    assert cfg["laya"]["skip_policy"]["enabled"] is False
     strict_cfg = {
         "laya": {
             "skip_policy": {
                 **cfg["laya"]["skip_policy"],
+                "enabled": True,
                 "max_probability": 0.695,
                 "max_counter_body_atr": 0.55,
                 "max_counter_wick_atr": 0.4,
+                "counter_wick_bb_margin": 0.25,
                 "max_keltner_pct_b": 1.12,
                 "low_hurst_threshold": 0.5,
                 "max_low_hurst_body_atr": 0.8,
@@ -327,8 +329,56 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     )
     assert c3_trend.should_skip is False
 
+    assert cfg["laya"]["skip_policy"]["enabled"] is False
+    c16_cfg = {
+        "laya": {
+            "skip_policy": {"enabled": True, "bb_extreme_margin": 0.08, "bb_extreme_requires_counter_candle": True}
+        }
+    }
     c16_snap = replace(_snapshot(candle_dir=-1.0, macd_hist_delta=0.14, streak=-1.0), bollinger_pct_b=0.92)
-    assert "extremo_banda" in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c16_snap, cfg).reason
+    assert "extremo_banda" in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), c16_snap, c16_cfg).reason
+
+    streak_cfg = {"laya": {"skip_policy": {"enabled": True, "max_same_streak": 3}}}
+    assert (
+        "exaustao_streak"
+        in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.65), _snapshot(streak=3.0), streak_cfg).reason
+    )
+
+    ratio_cfg = {"laya": {"skip_policy": {"enabled": True, "max_atr_ratio": 1.2}}}
+    assert (
+        "volatilidade_anomala"
+        in evaluate_laya_skip(
+            _decision(TradeDirection.CALL, prob=0.65), replace(_snapshot(), atr_ratio=1.5), ratio_cfg
+        ).reason
+    )
+
+    kc_cfg = {"laya": {"skip_policy": {"enabled": True, "max_keltner_pct_b": 1.1}}}
+    assert (
+        "exaustao_keltner"
+        in evaluate_laya_skip(
+            _decision(TradeDirection.CALL, prob=0.65), replace(_snapshot(), keltner_pct_b=1.2), kc_cfg
+        ).reason
+    )
+
+    hurst_cfg = {"laya": {"skip_policy": {"enabled": True, "low_hurst_threshold": 0.5, "max_low_hurst_body_atr": 0.8}}}
+    assert (
+        "impulso_esticado_range"
+        in evaluate_laya_skip(
+            _decision(TradeDirection.CALL, prob=0.65),
+            replace(_snapshot(candle_dir=1.0), hurst_14=0.4, body_atr=0.9),
+            hurst_cfg,
+        ).reason
+    )
+
+    macro_cfg = {
+        "laya": {"skip_policy": {"enabled": True, "max_macro_opposed_streak": 3, "macro_opposed_spread_atr": 0.5}}
+    }
+    assert (
+        "exaustao_pullback_macro"
+        in evaluate_laya_skip(
+            _decision(TradeDirection.CALL, prob=0.65), replace(_snapshot(streak=3.0), ema_spread_atr=-0.6), macro_cfg
+        ).reason
+    )
     c8_trend = replace(_snapshot(candle_dir=-1.0, macd_hist_delta=-0.10, streak=-1.0), bollinger_pct_b=0.09)
     assert evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.6482), c8_trend, cfg).should_skip is False
 
@@ -353,10 +403,13 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
         "impulso_esticado_range"
         in evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.60), lh_snap, strict_cfg).reason
     )
-    macro_snap = replace(_snapshot(candle_dir=-1.0, streak=-4.0), ema_spread_atr=1.09)
+    macro_cfg = {
+        "laya": {"skip_policy": {"enabled": True, "max_macro_opposed_streak": 3, "macro_opposed_spread_atr": 0.5}}
+    }
+    macro_snap = replace(_snapshot(candle_dir=1.0, streak=-4.0), ema_spread_atr=1.09)
     assert (
         "exaustao_pullback_macro"
-        in evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.60), macro_snap, strict_cfg).reason
+        in evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.60), macro_snap, macro_cfg).reason
     )
 
     streak_cfg = {"laya": {"skip_policy": {"enabled": True, "max_counter_streak": 2, "max_same_streak": 4}}}

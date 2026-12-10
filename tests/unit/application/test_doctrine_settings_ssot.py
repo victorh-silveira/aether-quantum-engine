@@ -21,4 +21,7 @@ def test_ssot_preserva_contrato_m5_e_risco_seletivo():
     first = sizing_from_config(10_000, 0.65, 0.78, 0, risk, initial=True)
     assert first.stake == round(10_000 * kelly["base_pct"], 2)
     assert first.source == "BASE"
-    assert sizing_from_config(10_000, 0.55, 0.78, 0, risk, initial=True).stake == 0
+    assert kelly["min_edge"] == -1.0
+    assert sizing_from_config(10_000, 0.55, 0.78, 0, risk, initial=True).stake == round(10_000 * kelly["base_pct"], 2)
+    gated_risk = {**risk, "kelly": {**kelly, "min_edge": 0.0}}
+    assert sizing_from_config(10_000, 0.55, 0.78, 0, gated_risk, initial=True).stake == 0
