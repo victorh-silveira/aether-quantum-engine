@@ -1,3 +1,9 @@
+## [6.12.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.11.0...v6.12.0) (2026-12-10)
+
+### Funcionalidades
+
+* **engine:** ativar filtros de skip, edge positivo e recovery amortizado ([31496aa](https://github.com/victorh-silveira/aether-quantum-engine/commit/31496aa9356a203bc5b8fc206fb66b444adff53d))
+
 ## [6.11.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.10.0...v6.11.0) (2026-12-10)
 
 ### Funcionalidades
