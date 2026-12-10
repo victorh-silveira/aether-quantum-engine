@@ -64,7 +64,7 @@ jobs:
       - name: Gates locais de python
         run: make ci-python CI_PYTHON=python
 
-      - name: Limpeza (caches e artefatos locais)
+      - name: Python | Clean
         shell: bash
         run: python scripts/operations/clean_workspace.py --area python --stage clean --light-clean
 

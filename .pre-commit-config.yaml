@@ -7,9 +7,128 @@ default_language_version:
 repos:
   - repo: local
     hooks:
-      - id: quality
-        name: Gates de qualidade do CI
-        entry: make ci-quality
+      - id: gate-python-lint
+        name: Python | Lint
+        entry: make gate-python-lint
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-python-validate
+        name: Python | Validate
+        entry: make gate-python-validate
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-python-security
+        name: Python | Security
+        entry: make gate-python-security
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-python-test
+        name: Python | Test
+        entry: make gate-python-test
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-python-build
+        name: Python | Build
+        entry: make gate-python-build
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-docker-lint
+        name: Docker | Lint
+        entry: make gate-docker-lint
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-docker-validate
+        name: Docker | Validate
+        entry: make gate-docker-validate
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-docker-security
+        name: Docker | Security
+        entry: make gate-docker-security
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-docker-test
+        name: Docker | Test
+        entry: make gate-docker-test
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-docker-build
+        name: Docker | Build
+        entry: make gate-docker-build
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-shell-lint
+        name: Shell | Lint
+        entry: make gate-shell-lint
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-shell-validate
+        name: Shell | Validate
+        entry: make gate-shell-validate
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-rust-lint
+        name: Rust | Lint
+        entry: make gate-rust-lint
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-rust-validate
+        name: Rust | Validate
+        entry: make gate-rust-validate
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: gate-rust-security
+        name: Rust | Security
+        entry: make gate-rust-security
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-rust-test
+        name: Rust | Test
+        entry: make gate-rust-test
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-rust-build
+        name: Rust | Build
+        entry: make gate-rust-build
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: gate-workflows-lint
+        name: Workflows | Lint
+        entry: make gate-workflows-lint
         language: system
         pass_filenames: false
         always_run: true
