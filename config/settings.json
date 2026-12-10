@@ -52,7 +52,7 @@
     "bollinger_veto_lower_inversion_demo": false,
     "skip_policy": {
       "enabled": true,
-      "min_probability": 0.56,
+      "min_probability": 0.53,
       "max_probability": 1.0,
       "min_body_atr": 0.0,
       "max_abs_zscore": 0.0,
@@ -75,6 +75,7 @@
       "macro_opposed_spread_atr": 0.0,
       "lateral_max_adx_slow": 20.0,
       "lateral_max_er": 0.25,
+      "min_efficiency_ratio": 0.25,
       "counter_trend_min_adx": 25.0,
       "counter_trend_min_di_diff": 10.0,
       "counter_trend_min_er": 0.5
@@ -208,7 +209,7 @@
       "fraction": 0.15,
       "base_pct": 0.005,
       "max_base_pct": 0.02,
-      "min_edge": 0.0
+      "min_edge": -0.08
     },
     "recovery": {
       "enabled": true,

@@ -286,7 +286,7 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
 
     cfg = load_settings_json()
     assert cfg["laya"]["skip_policy"]["enabled"] is True
-    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.56
+    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.53
     strict_cfg = {
         "laya": {
             "skip_policy": {
@@ -326,7 +326,9 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     c3_climax = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.7673), _snapshot(streak=4.0), strict_cfg)
     assert c3_climax.should_skip is True and "climax_probabilidade" in c3_climax.reason
     c3_trend = evaluate_laya_skip(
-        _decision(TradeDirection.PUT, prob=0.5924), _snapshot(candle_dir=-1.0, macd_hist_delta=-0.01, streak=-2.0), cfg
+        _decision(TradeDirection.PUT, prob=0.5924),
+        replace(_snapshot(candle_dir=-1.0, macd_hist_delta=-0.01, streak=-2.0), efficiency_ratio=0.35),
+        cfg,
     )
     assert c3_trend.should_skip is False
 
@@ -380,7 +382,9 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
             _decision(TradeDirection.CALL, prob=0.65), replace(_snapshot(streak=3.0), ema_spread_atr=-0.6), macro_cfg
         ).reason
     )
-    c8_trend = replace(_snapshot(candle_dir=-1.0, macd_hist_delta=-0.10, streak=-1.0), bollinger_pct_b=0.09)
+    c8_trend = replace(
+        _snapshot(candle_dir=-1.0, macd_hist_delta=-0.10, streak=-1.0), bollinger_pct_b=0.09, efficiency_ratio=0.35
+    )
     assert evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.6482), c8_trend, cfg).should_skip is False
 
     c17_snap = replace(
@@ -434,11 +438,19 @@ def test_skip_policy_lateral_regime_and_strong_directional_counter_trend():
     v_lat = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), lateral_snap, cfg)
     assert v_lat.should_skip is True and "regime_lateral" in v_lat.reason
 
-    # Apenas um dos criterios abaixo do limiar nao bloqueia
+    # Apenas um dos criterios abaixo do limiar nao aciona regime_lateral quando min_efficiency_ratio=0
+    cfg_lat_only = {"laya": {"skip_policy": {**cfg["laya"]["skip_policy"], "min_efficiency_ratio": 0.0}}}
     not_lat_adx = replace(_snapshot(), adx_20=20.5, efficiency_ratio=0.10)
-    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), not_lat_adx, cfg).should_skip is False
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), not_lat_adx, cfg_lat_only).should_skip is False
     not_lat_er = replace(_snapshot(), adx_20=18.0, efficiency_ratio=0.30)
     assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), not_lat_er, cfg).should_skip is False
+
+    # Bloqueio de ruido por ER10 < 0.25 e liberacao de sinal limpo em 53.5%
+    noise_snap = replace(_snapshot(), adx_20=25.0, efficiency_ratio=0.22)
+    v_noise = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.54), noise_snap, cfg)
+    assert v_noise.should_skip is True and "ruido_er_baixo" in v_noise.reason
+    clean_snap = replace(_snapshot(), adx_20=25.0, efficiency_ratio=0.35)
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.535), clean_snap, cfg).should_skip is False
 
     # Contra-tendencia forte: CALL com ADX10>25, dDI<-10 e ER10>0.50 (ex.: c9/c10/c11)
     ct_call_snap = replace(_snapshot(), adx_14=30.13, di_diff_14=-16.12, efficiency_ratio=0.57)

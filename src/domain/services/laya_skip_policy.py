@@ -167,6 +167,12 @@ def evaluate_laya_skip(
                 f"ER10={snapshot.efficiency_ratio:.2f}<{lateral_er:.2f})"
             ),
         )
+    min_er = float(policy.get("min_efficiency_ratio", 0.0) or 0.0)
+    if min_er > 0.0 and snapshot.efficiency_ratio < min_er:
+        return SkipVerdict(
+            should_skip=True,
+            reason=f"ruido_er_baixo(ER10={snapshot.efficiency_ratio:.2f}<{min_er:.2f})",
+        )
     ct_adx = float(policy.get("counter_trend_min_adx", 0.0) or 0.0)
     ct_di = float(policy.get("counter_trend_min_di_diff", 0.0) or 0.0)
     ct_er = float(policy.get("counter_trend_min_er", 0.0) or 0.0)
