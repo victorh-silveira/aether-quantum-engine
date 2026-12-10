@@ -1,3 +1,14 @@
+## [6.10.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.9.1...v6.10.0) (2026-12-10)
+
+### Funcionalidades
+
+* **config:** otimizar kelly, filtros de pulo e tolerancia de derrapagem ([de70326](https://github.com/victorh-silveira/aether-quantum-engine/commit/de70326cb5be9dffa05e25799a9f7e70bf705b26))
+
+### Documentacao
+
+* **repo:** corrige links relativos na documentacao ([696debc](https://github.com/victorh-silveira/aether-quantum-engine/commit/696debcf7d191d68d8bdb9b5a89ba4f0fc0faf04))
+* **repo:** flexibilizar diretrizes de decisao, filtros e dimensionamento de risco ([34015cb](https://github.com/victorh-silveira/aether-quantum-engine/commit/34015cb99e78456e016f2d941201e3730bea7ad7))
+
 ## [6.9.1](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.9.0...v6.9.1) (2026-12-09)
 
 ### Correcoes de Bug
