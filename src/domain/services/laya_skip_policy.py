@@ -42,10 +42,22 @@ def evaluate_laya_skip(
         return SkipVerdict(should_skip=True, reason=reason)
     sign = 1.0 if decision.direction == TradeDirection.CALL else -1.0
     min_prob = float(policy.get("min_probability", 0.0) or 0.0)
-    if min_prob > 0.5 and decision.probability < min_prob:
+    trend_min_prob = float(policy.get("trend_min_probability", 0.0) or 0.0)
+    trend_min_er = float(policy.get("trend_min_er", 0.0) or 0.0)
+    has_trend_confluence = (
+        trend_min_prob > 0.5
+        and trend_min_er > 0.0
+        and snapshot.efficiency_ratio >= trend_min_er
+        and ((snapshot.ema_9 - snapshot.ema_20) * sign) > 0.0
+        and (snapshot.di_diff_14 * sign) > 0.0
+    )
+    effective_min_prob = (
+        trend_min_prob if has_trend_confluence and (min_prob <= 0.5 or trend_min_prob < min_prob) else min_prob
+    )
+    if effective_min_prob > 0.5 and decision.probability < effective_min_prob:
         return SkipVerdict(
             should_skip=True,
-            reason=f"prob_abaixo_minimo({decision.probability * 100.0:.2f}%<{min_prob * 100.0:.2f}%)",
+            reason=f"prob_abaixo_minimo({decision.probability * 100.0:.2f}%<{effective_min_prob * 100.0:.2f}%)",
         )
     max_prob = float(policy.get("max_probability", 0.0) or 0.0)
     if max_prob > 0.5 and decision.probability >= max_prob:

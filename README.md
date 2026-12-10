@@ -59,7 +59,7 @@ flowchart LR
 ### Garantias de Execucao e Resiliencia
 
 1. **Inferencia Simetrica e Sem Truncamento:** o `LayaDecisionAdapter` executa duas passadas (`CALL/PUT` e `PUT/CALL`) via `average_symmetric_probs`, eliminando vies posicional, enquanto `encode_laya_context` e `validate_laya_usage` rejeitam qualquer truncamento de tokens (`dropped > 0`).
-2. **Dimensionamento `kelly_selective`:** calcula a fracao Kelly liquida sobre o payout real cotado na Deriv (`f = (b * p - (1 - p)) / b`, `fraction = 0.15`, `max_base_pct = 2.00%`, teto absoluto `5.00%`). Com `floor_enabled: false`, `min_edge: -0.08`, `min_probability: 0.53`, `min_efficiency_ratio: 0.25` e `skip_policy.enabled: true`, ciclos com ruido (`ER10 < 0.25`), regime lateral ou contra-tendencia forte sao vetados.
+2. **Dimensionamento `kelly_selective`:** calcula a fracao Kelly liquida sobre o payout real cotado na Deriv (`f = (b * p - (1 - p)) / b`, `fraction = 0.15`, `max_base_pct = 2.00%`, teto absoluto `5.00%`). Com `floor_enabled: false`, `min_edge: -0.08`, corte dinamico por regime (`min_probability: 0.54`, `trend_min_probability: 0.53` em tendencia com `ER10 >= 0.30`), `min_efficiency_ratio: 0.22`, guardrails anti-exaustao (`max_abs_zscore: 2.5`, `bb_extreme_margin: 0.08`, `max_keltner_pct_b: 1.08`, `max_same_streak: 3`) e `skip_policy.enabled: true`, ciclos com ruido, exaustao extrema, regime lateral ou contra-tendencia forte sao vetados.
 3. **Guarda Pre-Compra contra Derrapagem (`SPOT_SLIP_VETO`):** `validate_adverse_spot_slippage` compara o `spot` em tempo real da proposta contra o `close` da vela fechada em unidades de `ATR(14)`, com limite de `0.18 ATR`.
 4. **Reconciliacao Ativa e Estado:** `PurchaseIntent` protege o ciclo contra quedas de WebSocket entre `proposal` e `buy`, reconciliando contratos pendentes diretamente contra `portfolio` e `profit_table` da Deriv, com fila de liquidacao em **Redis ZSET** e auditoria historica em **TimescaleDB**.
 5. **Stop-Win Realizado:** `stop_win_pct` (`2.00%`) e avaliado exclusivamente sobre `realized_session_pnl`, imune a movimentacoes externas de saldo.
@@ -72,7 +72,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `anchor` / `symbols` | `R_10` | `["R_10"]` | Ativo sintetico unico em velas M5 (`300s`) |
 | `laya` | `model_id` | `convaiinnovations/laya` | Modelo base `vegaml=False` com inferencia GPU CUDA |
-| `laya.skip_policy` | `min_probability` / `enabled` | `0.53` / `true` | Piso calibrado para faixa real com bloqueio de ruido `ER10 < 0.25` |
+| `laya.skip_policy` | `min_probability` / `trend_min_probability` | `0.54` / `0.53` | Corte dinamico por regime com guardrails anti-exaustao (`|Z|<=2.5`, `BB%B`, `KC%B`) |
 | `laya.skip_policy` | `max_entry_delay_seconds` | `15` | Janela maxima apos fechamento da vela M5 |
 | `orchestrator.execution` | `max_adverse_spot_slippage_atr` | `0.18` | Limite maximo de derrapagem adversa na proposta |
 | `risk_management.kelly` | `mode` / `floor_enabled` | `kelly_selective` / `false` | Opera somente com edge positivo |

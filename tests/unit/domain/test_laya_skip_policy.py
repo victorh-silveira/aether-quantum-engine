@@ -286,7 +286,7 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
 
     cfg = load_settings_json()
     assert cfg["laya"]["skip_policy"]["enabled"] is True
-    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.53
+    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.54
     strict_cfg = {
         "laya": {
             "skip_policy": {
@@ -445,12 +445,30 @@ def test_skip_policy_lateral_regime_and_strong_directional_counter_trend():
     not_lat_er = replace(_snapshot(), adx_20=18.0, efficiency_ratio=0.30)
     assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), not_lat_er, cfg).should_skip is False
 
-    # Bloqueio de ruido por ER10 < 0.25 e liberacao de sinal limpo em 53.5%
-    noise_snap = replace(_snapshot(), adx_20=25.0, efficiency_ratio=0.22)
+    # Bloqueio de ruido por ER10 < 0.22 e liberacao de sinal limpo em 54.0%
+    noise_snap = replace(_snapshot(), adx_20=25.0, efficiency_ratio=0.20)
     v_noise = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.54), noise_snap, cfg)
     assert v_noise.should_skip is True and "ruido_er_baixo" in v_noise.reason
     clean_snap = replace(_snapshot(), adx_20=25.0, efficiency_ratio=0.35)
-    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.535), clean_snap, cfg).should_skip is False
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.54), clean_snap, cfg).should_skip is False
+
+    # Corte dinamico por regime: 53.0% com confluencia de tendencia (ER10>=0.30 + EMA9/EMA20 + dDI) vs 54.0% neutro
+    trend_call = replace(_snapshot(), ema_9=4902.0, ema_20=4900.0, di_diff_14=6.0, efficiency_ratio=0.35)
+    assert evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.532), trend_call, cfg).should_skip is False
+    v_low_trend = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.525), trend_call, cfg)
+    assert v_low_trend.should_skip is True and "52.50%<53.00%" in v_low_trend.reason
+
+    trend_put = replace(_snapshot(), ema_9=4898.0, ema_20=4900.0, di_diff_14=-6.0, efficiency_ratio=0.35)
+    assert evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.532), trend_put, cfg).should_skip is False
+    neutral_put = replace(_snapshot(), ema_9=4901.0, ema_20=4900.0, di_diff_14=-6.0, efficiency_ratio=0.35)
+    v_neutral = evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.532), neutral_put, cfg)
+    assert v_neutral.should_skip is True and "53.20%<54.00%" in v_neutral.reason
+
+    # Guardrails anti-exaustao bloqueiam entradas em fundo/topo extremo (ex.: c4/c5/c7/c10)
+    z_snap = replace(_snapshot(), session_zscore=-2.56, efficiency_ratio=0.61)
+    assert "zscore_extremo" in evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.55), z_snap, cfg).reason
+    bb_snap = replace(_snapshot(), bollinger_pct_b=0.02, efficiency_ratio=0.42)
+    assert "extremo_banda" in evaluate_laya_skip(_decision(TradeDirection.PUT, prob=0.55), bb_snap, cfg).reason
 
     # Contra-tendencia forte: CALL com ADX10>25, dDI<-10 e ER10>0.50 (ex.: c9/c10/c11)
     ct_call_snap = replace(_snapshot(), adx_14=30.13, di_diff_14=-16.12, efficiency_ratio=0.57)

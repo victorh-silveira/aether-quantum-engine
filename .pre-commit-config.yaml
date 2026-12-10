@@ -7,6 +7,13 @@ default_language_version:
 repos:
   - repo: local
     hooks:
+      - id: ci-quality
+        name: Quality | Parity
+        entry: make ci-quality
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
       - id: gate-python-lint
         name: Python | Lint
         entry: make gate-python-lint
