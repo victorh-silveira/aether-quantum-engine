@@ -53,25 +53,25 @@
     "skip_policy": {
       "enabled": true,
       "min_probability": 0.50,
-      "max_probability": 0.695,
+      "max_probability": 1.0,
       "min_body_atr": 0.06,
-      "max_abs_zscore": 2.5,
+      "max_abs_zscore": 3.5,
       "bb_extreme_margin": 0.08,
       "bb_extreme_requires_counter_candle": true,
-      "max_counter_body_atr": 0.55,
-      "max_counter_wick_atr": 0.4,
+      "max_counter_body_atr": 1.0,
+      "max_counter_wick_atr": 0.8,
       "counter_wick_bb_margin": 0.25,
       "min_atr_ratio": 0.0,
       "max_atr_ratio": 0.0,
-      "max_entry_delay_seconds": 15,
+      "max_entry_delay_seconds": 10,
       "block_counter_momentum": false,
       "block_strong_counter_trend": false,
-      "max_counter_streak": 3,
-      "max_same_streak": 6,
-      "max_keltner_pct_b": 1.12,
-      "low_hurst_threshold": 0.5,
-      "max_low_hurst_body_atr": 0.8,
-      "max_macro_opposed_streak": 3,
+      "max_counter_streak": 6,
+      "max_same_streak": 10,
+      "max_keltner_pct_b": 1.5,
+      "low_hurst_threshold": 0.0,
+      "max_low_hurst_body_atr": 1.5,
+      "max_macro_opposed_streak": 6,
       "macro_opposed_spread_atr": 0.5
     }
   },
@@ -166,7 +166,7 @@
     "watchdog_stale_tick_seconds": 300,
     "ws_reconnect_delay_seconds": 8,
     "execution": {
-      "max_adverse_spot_slippage_atr": 0.18,
+      "max_adverse_spot_slippage_atr": 0.25,
       "proposal_retry_scales": [
         0.85,
         0.7,
@@ -192,7 +192,7 @@
       "duration": 5,
       "duration_unit": "m",
       "stake_min": 1.0,
-      "min_stake_pct": 0.01,
+      "min_stake_pct": 0.005,
       "max_stake_pct": 0.05,
       "min_payout_rate": 0.75,
       "stop_win_pct": 0.02
@@ -200,9 +200,9 @@
     "kelly": {
       "mode": "kelly_selective",
       "floor_enabled": false,
-      "fraction": 0.05,
+      "fraction": 0.15,
       "base_pct": 0.005,
-      "max_base_pct": 0.0125
+      "max_base_pct": 0.02
     },
     "recovery": {
       "enabled": false,
