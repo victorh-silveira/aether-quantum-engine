@@ -1,3 +1,9 @@
+## [6.11.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.10.0...v6.11.0) (2026-12-10)
+
+### Funcionalidades
+
+* **risk:** parametrizar edge minimo do kelly em settings ([99cd189](https://github.com/victorh-silveira/aether-quantum-engine/commit/99cd18911c350e989334b84010cce23f20e2022e))
+
 ## [6.10.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.9.1...v6.10.0) (2026-12-10)
 
 ### Funcionalidades
