@@ -286,7 +286,7 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
 
     cfg = load_settings_json()
     assert cfg["laya"]["skip_policy"]["enabled"] is True
-    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.54
+    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.52
     strict_cfg = {
         "laya": {
             "skip_policy": {
@@ -433,7 +433,26 @@ def test_skip_policy_lateral_regime_and_strong_directional_counter_trend():
 
     from src.shared.settings_io import load_settings_json
 
-    cfg = load_settings_json()
+    base_cfg = load_settings_json()
+    cfg = {
+        "laya": {
+            "skip_policy": {
+                **base_cfg["laya"]["skip_policy"],
+                "min_probability": 0.54,
+                "trend_min_probability": 0.53,
+                "trend_min_er": 0.3,
+                "max_abs_zscore": 2.5,
+                "bb_extreme_margin": 0.08,
+                "bb_extreme_requires_counter_candle": False,
+                "lateral_max_adx_slow": 19.5,
+                "lateral_max_er": 0.25,
+                "min_efficiency_ratio": 0.22,
+                "counter_trend_min_adx": 25.0,
+                "counter_trend_min_di_diff": 10.0,
+                "counter_trend_min_er": 0.5,
+            }
+        }
+    }
     lateral_snap = replace(_snapshot(), adx_20=18.22, efficiency_ratio=0.20)
     v_lat = evaluate_laya_skip(_decision(TradeDirection.CALL, prob=0.58), lateral_snap, cfg)
     assert v_lat.should_skip is True and "regime_lateral" in v_lat.reason

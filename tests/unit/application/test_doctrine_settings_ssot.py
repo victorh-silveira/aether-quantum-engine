@@ -16,12 +16,15 @@ def test_ssot_preserva_contrato_m5_e_risco_seletivo():
     assert settings["data_handler"]["micro_granularity"] == 300
     assert (params["duration"], params["duration_unit"]) == (5, "m")
     assert kelly["mode"] == "kelly_selective"
-    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is True
+    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is False
     assert 0 < kelly["base_pct"] <= kelly["max_base_pct"] <= params["max_stake_pct"] <= 0.05
     first = sizing_from_config(10_000, 0.65, 0.78, 0, risk, initial=True)
     assert first.stake == round(10_000 * kelly["base_pct"], 2)
     assert first.source == "BASE"
-    rec = sizing_from_config(10_000, 0.532, 0.78, 50.63, risk)
+    base_only = sizing_from_config(10_000, 0.532, 0.78, 50.63, risk)
+    assert base_only.source == "BASE" and base_only.stake == round(10_000 * kelly["base_pct"], 2)
+    recovery_risk = {**risk, "recovery": {**risk["recovery"], "enabled": True}}
+    rec = sizing_from_config(10_000, 0.532, 0.78, 50.63, recovery_risk)
     assert rec.source == "RECOVERY" and rec.stake == 64.92 and rec.stake <= 10_000 * params["max_stake_pct"]
     assert kelly["min_edge"] == -0.08
     assert sizing_from_config(10_000, 0.50, 0.78, 50.63, risk).stake == 0
