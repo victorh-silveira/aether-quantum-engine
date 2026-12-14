@@ -1,3 +1,9 @@
+## [6.13.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.12.0...v6.13.0) (2026-12-10)
+
+### Funcionalidades
+
+* **engine:** calibrar corte dinamico por regime e guardrails anti-exaustao ([bf4f1ae](https://github.com/victorh-silveira/aether-quantum-engine/commit/bf4f1ae494c74e3b0088ba2e5467e838d5c5e158))
+
 ## [6.12.0](https://github.com/victorh-silveira/aether-quantum-engine/compare/v6.11.0...v6.12.0) (2026-12-10)
 
 ### Funcionalidades
