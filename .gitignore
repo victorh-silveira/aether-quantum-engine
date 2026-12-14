@@ -30,6 +30,9 @@ coverage.xml
 htmlcov/
 mutants/
 .mutmut-cache
+reports/
+coverage/
+.stryker-tmp/
 build/
 dist/
 
