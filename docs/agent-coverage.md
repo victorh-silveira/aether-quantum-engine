@@ -4,26 +4,26 @@ Cada superficie tecnica do Aether Quantum Engine possui cobertura enxuta e estri
 
 O harness de agentes reside na pasta [`.agents/`](../.agents/).
 
-A sincronizacao e testada automaticamente em `tests/unit/repo/test_agent_coverage_matrix.py`.
+A matriz valida os nomes da seção **Skills Globais e Economia de Tokens** em [AGENTS.md](../AGENTS.md#skills-globais-e-economia-de-tokens), além de regras e links versionados. Execute `pytest tests/unit/repo/test_agent_coverage_matrix.py -q` em qualquer checkout. Para verificar também a instalação física de todos os `SKILL.md` declarados, defina `AGENT_GLOBAL_SKILLS_DIR` com a raiz do catálogo global acessível ao Python que executa o teste.
 
 ## Matriz
 
-| Superficie | Doc | Rule (`.agents/rules/`) | Skill (`.agents/skills/`) |
+| Superficie | Doc | Rule (`.agents/rules/`) | Skills globais |
 |------------|-----|-------------------------|---------------------------|
-| Engenharia por camada | [Contrato do projeto](../AGENTS.md) | `engenharia-senior.mdc` | `validacao-por-camada` |
-| Arquitetura senior, DDD puro, CPython 3.13, Polars e Rust | [engineering-architecture-senior.md](engineering-architecture-senior.md) + [arquitetura.md](arquitetura.md) | `aether-architecture-senior.mdc` | `aether-orchestrator-ops` |
-| Motor continuo Laya System 1 (`R_10` M5, GPU CUDA) | [strategy-laya.md](strategy-laya.md) + [arquitetura.md](arquitetura.md) | `aether-laya-decision.mdc` | `aether-laya-engine` |
-| Indicadores multiescala M5 (`laya.indicators`) | [strategy-laya.md](strategy-laya.md) | `aether-laya-decision.mdc` + `aether-architecture-senior.mdc` | `aether-laya-engine` |
-| Gestao de risco (`kelly_selective`), `skip_policy` e slippage | [strategy-laya.md](strategy-laya.md) + [binary-senior-playbook.md](binary-senior-playbook.md) | `aether-risk-sizing.mdc` | `aether-session-review` |
-| Orquestrador M5 e Deriv WSS / reconciliacao | [engineering-orchestrator.md](engineering-orchestrator.md) + [deriv-api-aether.md](deriv-api-aether.md) | `aether-orchestrator-infra.mdc` | `aether-orchestrator-ops` |
-| Settlement Redis ZSET e TimescaleDB | [engineering-settlement.md](engineering-settlement.md) | `aether-orchestrator-infra.mdc` | `aether-orchestrator-ops` |
-| Observabilidade e Telemetria (Prometheus, Tempo, Grafana, Logs) | [engineering-observability.md](engineering-observability.md) + [engineering-logging-inventory.md](engineering-logging-inventory.md) | `aether-observability-telemetry.mdc` | `aether-observability-telemetry` |
-| DevOps, CloudOps e Infra Docker (6 containers, SQL, CI/CD) | [infra-docker.md](infra-docker.md) + [engineering-devops-cloudops-senior.md](engineering-devops-cloudops-senior.md) | `aether-devops-cloudops.mdc` | `aether-devops-cloudops` |
-| Settings SSOT (`config/settings.json`) | [engineering-settings-ssot.md](engineering-settings-ssot.md) | `aether-settings-ssot.mdc` | `aether-settings-change` |
-| QA Senior, Tester Senior (100% cov), lint e commits PT-BR | [engineering-standards.md](engineering-standards.md) + [WORKFLOWS.md](../.github/workflows/WORKFLOWS.md) | `aether-testing-git.mdc` | `aether-precommit` |
-| Validação pareada das rubricas do Laya | [Protocolo, reprodução e coleta em sombra](validacao-rubrica-laya.md) | `aether-laya-decision.mdc` | `aether-session-review` |
-| Revisao de sessao e auditoria estatistica | [llm-trading-doctrine.md](llm-trading-doctrine.md) + [sample-size-lln.md](sample-size-lln.md) | `aether-risk-sizing.mdc` | `aether-session-review` |
-| Sincronizacao obrigatoria de `.md` e `.mdc` | [engineering-surface-sync.md](engineering-surface-sync.md) | `aether-surface-sync.mdc` | `aether-surface-sync` |
+| Engenharia por camada | [Contrato do projeto](../AGENTS.md) | `engenharia-senior.mdc` + `aether-testing-git.mdc` | `verification-before-completion`, `test-driven-development`, `systematic-debugging` |
+| Arquitetura senior, DDD puro, CPython 3.13, Polars e Rust | [engineering-architecture-senior.md](engineering-architecture-senior.md) + [arquitetura.md](arquitetura.md) | `aether-architecture-senior.mdc` | `python-pro`, `systematic-debugging` |
+| Motor continuo Laya System 1 (`R_10` M5, GPU CUDA) | [strategy-laya.md](strategy-laya.md) + [arquitetura.md](arquitetura.md) | `aether-laya-decision.mdc` | `ddd-hexagonal-architect`, `python-pro` |
+| Indicadores multiescala M5 (`laya.indicators`) | [strategy-laya.md](strategy-laya.md) | `aether-laya-decision.mdc` + `aether-architecture-senior.mdc` | `ddd-hexagonal-architect`, `python-pro` |
+| Gestao de risco (`kelly_selective`), `skip_policy` e slippage | [strategy-laya.md](strategy-laya.md) + [binary-senior-playbook.md](binary-senior-playbook.md) | `aether-risk-sizing.mdc` + `aether-observability-telemetry.mdc` | `code-review`, `systematic-debugging` |
+| Orquestrador M5 e Deriv WSS / reconciliacao | [engineering-orchestrator.md](engineering-orchestrator.md) + [deriv-api-aether.md](deriv-api-aether.md) | `aether-orchestrator-infra.mdc` | `python-pro`, `systematic-debugging` |
+| Settlement Redis ZSET e TimescaleDB | [engineering-settlement.md](engineering-settlement.md) | `aether-orchestrator-infra.mdc` | `python-pro`, `systematic-debugging` |
+| Observabilidade e Telemetria (Prometheus, Tempo, Grafana, Logs) | [engineering-observability.md](engineering-observability.md) + [engineering-logging-inventory.md](engineering-logging-inventory.md) | `aether-observability-telemetry.mdc` | `prometheus-grafana`, `verification-before-completion` |
+| DevOps, CloudOps e Infra Docker (6 containers, SQL, CI/CD) | [infra-docker.md](infra-docker.md) + [engineering-devops-cloudops-senior.md](engineering-devops-cloudops-senior.md) | `aether-devops-cloudops.mdc` | `docker-management`, `postgresql-optimization` |
+| Settings SSOT (`config/settings.json`) | [engineering-settings-ssot.md](engineering-settings-ssot.md) | `aether-settings-ssot.mdc` | `test-driven-development`, `verification-before-completion` |
+| QA Senior, Tester Senior (100% cov), lint e commits PT-BR | [engineering-standards.md](engineering-standards.md) + [WORKFLOWS.md](../.github/workflows/WORKFLOWS.md) | `aether-testing-git.mdc` | `github-actions-advanced`, `verification-before-completion` |
+| Validação pareada das rubricas do Laya | [Protocolo, reprodução e coleta em sombra](validacao-rubrica-laya.md) | `aether-laya-decision.mdc` | `code-review`, `systematic-debugging` |
+| Revisao de sessao e auditoria estatistica | [llm-trading-doctrine.md](llm-trading-doctrine.md) + [sample-size-lln.md](sample-size-lln.md) | `aether-risk-sizing.mdc` + `aether-observability-telemetry.mdc` | `code-review`, `systematic-debugging` |
+| Sincronizacao obrigatoria de `.md` e `.mdc` | [engineering-surface-sync.md](engineering-surface-sync.md) | `aether-surface-sync.mdc` | `writing-plans`, `verification-before-completion` |
 
 ## Rules alwaysApply
 
@@ -43,7 +43,7 @@ A suite `tests/unit/application/test_doctrine_settings_ssot.py` valida diretamen
 
 ## Perfis de engenharia
 
-O [catálogo em AGENTS.md](../AGENTS.md#perfis-e-fluxo-de-trabalho) relaciona responsabilidades e stacks locais. A [regra comum](../.agents/rules/engenharia-senior.mdc) e a [skill de validação](../.agents/skills/validacao-por-camada/SKILL.md) orientam a verificação por camada.
+O [catálogo em AGENTS.md](../AGENTS.md#perfis-e-fluxo-de-trabalho) relaciona responsabilidades e stacks locais. A [regra comum](../.agents/rules/engenharia-senior.mdc) e a [regra de testes e validação](../.agents/rules/aether-testing-git.mdc) orientam a verificação por camada.
 
 O [CI/CD-Senior](../.agents/agents/ci-cd-senior.md) verifica a paridade entre `make ci-local` e os jobs obrigatórios do GitHub Actions.
 

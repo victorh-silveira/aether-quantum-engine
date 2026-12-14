@@ -20,3 +20,8 @@ Regra inviolavel de governanca de configuracoes do **Aether Quantum Engine**. O 
 ## 3. Proibicoes Estritas
 - Proibido ler `config/settings.json` com `open()` direto em servicos de aplicacao ou infraestrutura; utilizar sempre `src/shared/settings_io.py`.
 - Proibido comitar chaves privadas, senhas ou tokens em `config/settings.json` (utilizar exclusivamente referencias a variaveis de ambiente).
+
+## 4. Mudanças controladas
+- Consulte `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md` e `docs/binary-senior-playbook.md`. Registre a chave exata, a dataclass, a hipótese técnica e, para mudanças em decisão ou risco, o contexto de `LAYA_CONTEXT` e a versão de `rubric`.
+- Preserve o teto absoluto de 5% por ordem. Altere os parâmetros de Kelly, modelo, filtros, janela e slippage pelo SSOT com valores tipados, limites defensivos e testes. Um knob novo exige leitura tipada, padrão defensivo, docstrings completas e respeito ao teto estrutural.
+- Use `test-driven-development` e `verification-before-completion`. Rode `test_doctrine_settings_ssot.py`, a suíte `test_doctrine*.py`, `make app-lint`, `make app-test` e a matriz de agentes. Sincronize os artefatos mapeados em `aether-surface-sync.mdc`.

@@ -91,5 +91,5 @@ WHERE state = 'idle in transaction'
 - `infra/docker/sh/minio-init.sh`
 - `infra/docker/sql/003_init-timescale.sql` / `004_timescale-lifecycle.sql` / `005_timescale_crags.sql`
 - `infra/docker/meta-classifier/Dockerfile` / `loss-classifier/Dockerfile` / `ml_common/`
-- Skills: `aether-devops-cloudops`, `aether-infra-stack`, `aether-redis-hiredis`, `aether-asyncpg-timescale`
+- Skills globais `docker-management`, `postgresql-optimization` e `github-actions-advanced`
 - Rule: `aether-infra.mdc`

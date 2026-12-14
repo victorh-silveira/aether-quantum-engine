@@ -136,9 +136,9 @@ Detalhes de gates: [`engineering-standards.md`](engineering-standards.md). Loggi
 
 ## Referências
 
-- Skill: `aether-architecture-senior`
+- Skills globais `ddd-hexagonal-architect` e `python-pro`
 - Rule: `aether-architecture-senior.mdc`
 - Contrato cross-repo: [`../prompt-model.md`](../prompt-model.md)
-- Infra: [`infra-docker.md`](infra-docker.md) + [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md) + skills `aether-infra-stack` / `aether-devops-cloudops`
-- Estrategia Laya e modelos: [`strategy-laya.md`](strategy-laya.md) + [`arquitetura.md`](arquitetura.md) + skill `aether-laya-engine`
-- Deriv: [`deriv-api-aether.md`](deriv-api-aether.md) + skill `aether-deriv-connect`
+- Infra: [`infra-docker.md`](infra-docker.md) + [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md) + skills globais `docker-management` e `postgresql-optimization`
+- Estrategia Laya e modelos: [`strategy-laya.md`](strategy-laya.md) + [`arquitetura.md`](arquitetura.md) + regra `aether-laya-decision.mdc`
+- Deriv: [`deriv-api-aether.md`](deriv-api-aether.md) + regra `aether-orchestrator-infra.mdc`

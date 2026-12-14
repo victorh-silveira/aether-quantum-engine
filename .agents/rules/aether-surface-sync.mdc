@@ -12,26 +12,25 @@ Regra inviolavel de governanca de superficie do **Aether Quantum Engine**. Toda 
 | Origem da Alteracao | Artefatos de Atualizacao Obrigatoria |
 | :--- | :--- |
 | **`config/settings.json` ou knobs** | `AGENTS.md`, `README.md`, `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-settings-ssot.mdc`, `.agents/agents/arquiteto-de-software-senior.md` |
-| **`src/domain/indicators/` ou `src/infrastructure/inference/`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `.agents/rules/aether-laya-decision.mdc`, `.agents/skills/aether-laya-engine/SKILL.md`, `.agents/agents/arquiteto-de-software-senior.md` |
+| **`src/domain/indicators/` ou `src/infrastructure/inference/`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/engineering-settings-ssot.md`, `.agents/rules/aether-laya-decision.mdc`, `.agents/agents/arquiteto-de-software-senior.md` |
 | **`src/domain/risk/` ou `skip_policy`** | `AGENTS.md`, `README.md`, `docs/strategy-laya.md`, `docs/binary-senior-playbook.md`, `.agents/rules/aether-risk-sizing.mdc`, `.agents/agents/arquiteto-de-software-senior.md` |
-| **`src/application/services/orchestrator/`, Deriv WS ou settlement** | `docs/engineering-orchestrator.md`, `docs/engineering-settlement.md`, `docs/deriv-api-aether.md`, `.agents/rules/aether-orchestrator-infra.mdc`, `.agents/skills/aether-orchestrator-ops/SKILL.md` |
-| **`infra/`, `Makefile`, dependencias ou CI/CD** | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `.agents/rules/aether-architecture-senior.mdc`, `.agents/rules/aether-devops-cloudops.mdc`, `.agents/skills/aether-devops-cloudops/SKILL.md`, `.agents/agents/arquiteto-de-software-senior.md`, `.agents/agents/devops-senior.md` |
-| **Telemetria, Prometheus, Grafana, Tempo ou logs** | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `.agents/rules/aether-observability-telemetry.mdc`, `.agents/skills/aether-observability-telemetry/SKILL.md`, `.agents/agents/observabilidade-senior.md` |
-| **`.agents/` (rules, skills, agents)** | `docs/agent-coverage.md`, `docs/engineering-surface-sync.md`, `AGENTS.md` |
+| **`src/application/services/orchestrator/`, Deriv WS ou settlement** | `docs/engineering-orchestrator.md`, `docs/engineering-settlement.md`, `docs/deriv-api-aether.md`, `.agents/rules/aether-orchestrator-infra.mdc` |
+| **`infra/`, `Makefile`, dependencias ou CI/CD** | `README.md`, `docs/infra-docker.md`, `docs/engineering-devops-cloudops-senior.md`, `docs/structure.md`, `docs/engineering-python-deps.md`, `.agents/rules/aether-architecture-senior.mdc`, `.agents/rules/aether-devops-cloudops.mdc`, `.agents/agents/arquiteto-de-software-senior.md`, `.agents/agents/devops-senior.md` |
+| **Telemetria, Prometheus, Grafana, Tempo ou logs** | `docs/engineering-observability.md`, `docs/engineering-logging-inventory.md`, `.agents/rules/aether-observability-telemetry.mdc`, `.agents/agents/observabilidade-senior.md` |
+| **Harness de regras, perfis e referências a skills globais** | `docs/agent-coverage.md`, `docs/engineering-surface-sync.md`, `AGENTS.md`, `GEMINI.md` |
 
 ## 2. Protocolo de Validacao e Fechamento
 
-Executar obrigatoriamente na ordem abaixo antes de concluir a tarefa:
+Use `writing-plans` para mapear o impacto e `verification-before-completion` para fechar a mudança. Execute na ordem abaixo antes de concluir a tarefa.
 
-1. **Sincronizacao de Superficie:** Revisar e atualizar todos os `.md`, `.agents/rules/*.mdc`, `.agents/skills/*/SKILL.md`, `.agents/agents/*.md` e `AGENTS.md` impactados. Executar busca (`grep`) para garantir que nenhum valor, caminho, comando ou parametro obsoleto permaneceu na documentacao ou nas regras.
+1. **Sincronizacao de Superficie:** Revisar e atualizar todos os `.md`, `.agents/rules/*.mdc`, `.agents/agents/*.md`, `AGENTS.md` e `GEMINI.md` impactados. Confira pelo nome as referências às skills globais. Execute uma busca (`rg`) para garantir que nenhum valor, caminho, comando ou parametro obsoleto permaneceu na documentacao ou nas regras.
 2. **Higienizacao de Codigo:** Eliminar qualquer codigo morto ou logica morta (funcoes, classes, imports, variaveis, configuracoes, flags ou ramos inalcancaveis/obsoletos) via `vulture`, `ruff` e revisao manual do diff.
 3. **Suite de Validacao:** Executar:
    - `pytest tests/unit/repo/test_agent_coverage_matrix.py -v`
    - `make app-lint && make app-test` (exigindo **100%** de cobertura em `src/`).
 4. **Commit, Rebase e Runtime:**
-   - Commitar com hooks `pre-commit` ativos via `scripts/wsl/commit.sh` ou `make app-commit`.
-   - Executar `git pull --rebase`.
-   - Subir ou validar o runtime via `make app-run` quando aplicavel ou solicitado.
+   - Quando o commit fizer parte da entrega, use `scripts/wsl/commit.sh` ou `make app-commit` com hooks `pre-commit` ativos.
+   - Execute `git pull --rebase` ou `make app-run` quando a tarefa incluir sincronização remota ou operação do motor.
 
 ## 3. Hard Gate
-- Nenhuma alteracao pode ser entregue ou commitada com qualquer `.md` ou `.mdc` divergente do codigo-fonte ou de `config/settings.json`.
+- Nenhuma alteracao pode ser entregue ou commitada com qualquer `.md` ou `.mdc` divergente do código-fonte ou de `config/settings.json`. Mantenha as descrições em PT-BR e sem emojis.

@@ -17,5 +17,9 @@ Regra inviolavel de infraestrutura, hardening de containers, persistencia e auto
 - **Recursos, Resiliencia e Logs:** Limites explicitos de memoria/ulimits, `restart: unless-stopped`, rotacao de logs (`max-size: 10m`) e `healthcheck` real em cada servico.
 
 ## 3. Ciclo de Vida de Dados e Automacao
-- **Persistencia:** Manter migrations SQL ordenadas (`infra/docker/sql/002..011`) gerenciadas via `timescale-lifecycle.sh`, persistencia AOF no Redis e buckets MinIO sem containers auxiliares legados.
+- **Persistencia:** Manter migrations SQL ordenadas (`infra/docker/sql/002..011`) com hypertables e agregados contínuos (CRAGs) via `infra/docker/sh/timescale-lifecycle.sh`, persistencia AOF no Redis e buckets MinIO sem containers auxiliares legados.
 - **Makefile e WSL:** Manter `Makefile` compacto (App, CI/CD, Docker) com descricoes objetivas em uma frase e executar todos os scripts e automacoes exclusivamente via **WSL Bash**.
+
+## 4. Validação operacional
+- Use `docker-management` e `postgresql-optimization`. No WSL, use `make docker-up`, `make docker-restart` e `make docker-logs` conforme a operação. Confirme seis serviços saudáveis com `infra/docker/sh/docker-smoke.sh`, o contrato Compose com `scripts/operations/qa/docker.py` e a idempotência das migrações. Valide scripts Bash com `bash -n`.
+- Mantenha paridade do workflow `ci.yml` com lint, testes e verificações locais de Docker e sintaxe. Sincronize os artefatos conforme `aether-surface-sync.mdc`.

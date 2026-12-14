@@ -26,3 +26,7 @@ Regra de preservacao de capital, dimensionamento `kelly_selective` e travas de s
 ## 4. Limites Inegociaveis
 - Proibido ultrapassar o teto absoluto de **5.00% da banca** por ordem.
 - Proibido remover travas de saldo minimo ou validacoes de integridade de payout.
+
+## 5. Regras de stake e cotação
+- A primeira ordem elegível exige edge positivo. Confira no log `KELLY source=BASE`. Reavalie saldo e payout na proposta final antes de comprar, aplicando `SPOT_SLIP_VETO` com `max_adverse_spot_slippage_atr` do SSOT.
+- Use `ddd-hexagonal-architect` e `python-pro` para manter o cálculo no domínio e a consulta de proposta na fronteira de aplicação.

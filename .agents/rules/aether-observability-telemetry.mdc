@@ -8,15 +8,22 @@ alwaysApply: true
 Regra inviolavel de metricas, tracing distribuido, dashboards provisionados e auditoria de logs do **Aether Quantum Engine**.
 
 ## 1. Metricas Prometheus (`:9100/metrics`)
-- **Precisao Integral:** Preservar precisao numerica integral nas metricas de negocio, sessao, inferencia Laya, drift (`brier`, `ece`, `wr_zscore`, `drift_alert`) e GPU CUDA. Zero truncamento ou series orfas.
+- **Precisao Integral:** Preservar precisao numerica integral nas metricas de negocio, sessao, inferencia Laya, drift (`brier`, `ece`, `wr_zscore`, `drift_alert`) e GPU CUDA. Preserve ponto flutuante, IDs, epochs e contagens técnicas sem truncamento. Valide séries e drift com `python -m tools.check_prometheus` no exporter `http://127.0.0.1:9100/metrics`. O servidor Prometheus em `:9090` coleta séries e exemplars.
 
 ## 2. Tracing Distribuido (OpenTelemetry `:4318` -> Tempo)
 - **Correlacao Ponta a Ponta:** Garantir propagacao integral por `trace_id` conectando logs Python (`[cN|R_10|t=...]`), spans `aether.trading_cycle`, exemplars Prometheus e a coluna `contract_executions.trace_id`.
 
 ## 3. Logs Estruturados e Auditoria de Eventos
-- **Formatacao e SSOT:** Exibir indicadores, probabilidades, latencia e valores monetarios com **2 casas decimais** nos logs Python, com rotulos estritamente sincronizados com `resolve_indicator_config`.
+- **Formatacao e SSOT:** Exibir indicadores, probabilidades, confiança, latência e valores monetários com **2 casas decimais** nos logs Python, com rotulos estritamente sincronizados com `resolve_indicator_config`.
 - **Auditoria de `LAYA_CONTEXT`:** Correlacionar a assinatura `sig` do estado e o identificador `rubric` no evento `LAYA_CONTEXT` para distinguir entradas e versoes das perguntas.
 - **Vetos Economicos Pos-Cotacao:** Auditar `sem_edge_kelly` e `stake_kelly_inviavel` separadamente, consultando `payout` e `equilibrio` registrados no mesmo evento.
 
 ## 4. Dashboards Grafana Provisionados
 - **Provisionamento e Qualidade:** Manter dashboards JSON versionados sob `infra/docker/grafana/provisioning/dashboards/` com design de grid limpo, alta legibilidade tipografica e zero paineis quebrados ou metricas legadas.
+- Revise dashboards em `http://127.0.0.1:3000` quando métricas ou períodos mudarem. Elimine queries obsoletas e séries órfãs. Use `prometheus-grafana` e `verification-before-completion` para verificar métricas e rastreabilidade.
+
+## 5. Auditoria de sessões
+1. Consulte `docs/strategy-laya.md`, `docs/validacao-rubrica-laya.md`, `docs/engineering-settlement.md` e `docs/engineering-observability.md`. Correlacione `logs/engine.log`, spans do Tempo, exemplars e `contract_executions` por `trace_id`. Confirme `sig`, `rubric`, `epoch` da última vela M5 fechada e `dropped=0` antes de comparar probabilidades ou decisões.
+2. Compare os valores vigentes do SSOT com stakes, piso, recuperação, payout mínimo, vetos técnicos e econômicos e recotação. Verifique o stop-win sobre `realized_session_pnl`. Inspecione timeouts, reconciliações de `PurchaseIntent` e `SPOT_SLIP_VETO`.
+3. Concilie saldo inicial, stakes, payouts e PnL realizado entre logs, `portfolio`/`profit_table`, fila Redis ZSET e `contract_executions`. Confirme unicidade de `contract_id`, teto de risco e diferença entre diagnóstico M5 e liquidação por ticks. Audite taxa de acerto realizada, Brier, ECE e EV observado com as métricas do exporter.
+4. Consulte `aether-laya-decision.mdc` para ferramentas offline e replay. Use `code-review` e `systematic-debugging` para a auditoria. Registre o resultado em PT-BR e sincronize a documentação conforme `aether-surface-sync.mdc`.

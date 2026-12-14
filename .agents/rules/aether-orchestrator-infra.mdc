@@ -15,15 +15,19 @@ Regra inviolavel de orquestracao do ciclo M5, execucao segura na Deriv API, liqu
 - **Seguranca de Credenciais:** Autenticacao via PAT/OTP em ambiente seguro; `config/settings.json` nunca pode conter segredos.
 - **Protecao de Execucao (`PurchaseIntent`):** Proteger a janela critica entre `proposal` e `buy`, reconciliando contratos via `portfolio` e `profit_table` em caso de queda de conexao ou timeout.
 - **Vetos e Separacao de Stake:**
-  - Ciclos vetados pela politica tecnica antes da cotacao devem registrar **stake zero**.
-  - Apos consultar o payout, o dimensionamento deve separar explicitamente **edge nao positivo** de **stake inviavel**.
+  - Ciclos vetados pela política técnica antes da cotação devem registrar **stake zero** sem acionar a API de propostas.
+  - Após a cotação, registre `sem_edge_kelly` ou `stake_kelly_inviavel` com `payout` líquido, `equilibrio` e `edge` no próprio evento econômico de `SKIP`.
 - **Recotacao Conservadora e Fronteira Temporal:** Apos tres propostas sem convergencia, a recotacao conservadora do Kelly seletivo deve validar a fronteira temporal antes de consultar saldo, antes de cotar e ao receber a proposta. O fluxo tambem deve validar a fronteira no envio da compra.
 
 ## 3. Settlement, Persistencia e Telemetria
-- **Liquidacao Idempotente:** Processar liquidacoes exclusivamente via fila Redis ZSET (`hiredis`).
+- **Liquidação Idempotente:** Processe liquidações via Redis ZSET (`hiredis`) usando `settlement_poll_seconds` e `settlement_post_expiry_slack_seconds` do SSOT. Valide idempotência em `contract_executions` e a persistência de velas em `ohlc_bars`.
 - **Armazenamento e Observabilidade:** Manter auditoria historica em TimescaleDB (`asyncpg`), artefatos em MinIO e telemetria ativa via Prometheus (`:9100/metrics`), Grafana (`:3000`) e Tempo (OTLP).
 
 ## 4. Formatacao de Logs
 - **Precisao em Exibicao vs. Interna:** Exibir indicadores, probabilidades, confianca, latencia, duracoes e valores monetarios com **2 casas decimais** nos logs Python, preservando precisao numerica integral nos calculos internos e nas metricas Prometheus.
 
-Na inicializacao e apos reconexao, conferir tambem compras `pending` no TimescaleDB contra o `profit_table` do modo de conta ativo. Corrigir o historico por `contract_id` preservando o resultado `broker` e a contabilizacao da sessao.
+Na inicialização e após reconexão, confira compras `pending` e resultados `inferred_rest` no TimescaleDB contra o `profit_table` do modo de conta ativo. Corrigir o historico por `contract_id` preservando o resultado `broker` e a contabilizacao da sessao.
+
+## 5. Operação e diagnóstico
+- Consulte `docs/engineering-orchestrator.md` e `docs/engineering-settlement.md`. No runbook WSL, confira seis serviços saudáveis em `make docker-up`, rode `make app-cuda-runtime-check` e acompanhe `make docker-logs`. Execute `make app-run` em rotinas autorizadas de operação. Para verificar mudanças, use `python-pro` e `systematic-debugging` com cenários de sessão gravados.
+- Na convergência conservadora, registre `KELLY_RECOTACAO`, a quarta tentativa, a stake efetiva e o alvo calculado. Verifique `max_entry_delay_seconds` no SSOT e correlacione `SKIP` e `KELLY_RECOTACAO` por `trace_id`.
