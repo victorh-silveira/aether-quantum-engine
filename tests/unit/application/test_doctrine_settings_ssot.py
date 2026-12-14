@@ -17,6 +17,8 @@ def test_ssot_preserva_contrato_m5_e_risco_seletivo():
     assert (params["duration"], params["duration_unit"]) == (5, "m")
     assert kelly["mode"] == "kelly_selective"
     assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is False
+    assert risk["paroli"] == {"enabled": True, "max_steps": 2}
+    assert "stop_loss_pct" not in params
     assert 0 < kelly["base_pct"] <= kelly["max_base_pct"] <= params["max_stake_pct"] <= 0.05
     first = sizing_from_config(10_000, 0.65, 0.78, 0, risk, initial=True)
     assert first.stake == round(10_000 * kelly["base_pct"], 2)

@@ -75,6 +75,9 @@ def test_risk_manager_open_settle_and_restore_branches():
         "peak_session_profit": 9.5,
         "pending_loss": 0.0,
         "recovery_losses": 0,
+        "paroli_step": 1,
+        "paroli_last_stake": 10.0,
+        "paroli_last_profit": 9.5,
         "settled_contract_ids": [101],
     }
     rm.reset_session(600.0)

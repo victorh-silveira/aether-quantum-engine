@@ -217,6 +217,10 @@
       "enabled": false,
       "method": "payout_amortization",
       "reference_commit": "460c4f41"
+    },
+    "paroli": {
+      "enabled": true,
+      "max_steps": 2
     }
   },
   "telemetry": {

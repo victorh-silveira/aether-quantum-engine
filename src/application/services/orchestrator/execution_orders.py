@@ -71,6 +71,9 @@ async def place_order(
             "pending": executor.orch.risk_manager.pending_loss,
             "config": risk_cfg,
             "initial": is_initial_laya_order(executor.orch),
+            "paroli_step": int(getattr(executor.orch.risk_manager, "paroli_step", 0) or 0),
+            "paroli_last_stake": float(getattr(executor.orch.risk_manager, "paroli_last_stake", 0.0) or 0.0),
+            "paroli_last_profit": float(getattr(executor.orch.risk_manager, "paroli_last_profit", 0.0) or 0.0),
             "on_balance": lambda bal: setattr(executor.orch.state, "balance", float(bal)),
         }
         params["_signal_candle_epoch"] = metrics.get("_order_candle_epoch")

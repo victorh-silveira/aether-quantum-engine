@@ -32,4 +32,7 @@ async def quote_laya_sizing(orch: Any, decision: Any) -> Any:
         float(orch.risk_manager.pending_loss),
         config,
         initial=is_initial_laya_order(orch),
+        paroli_step=int(getattr(orch.risk_manager, "paroli_step", 0) or 0),
+        paroli_last_stake=float(getattr(orch.risk_manager, "paroli_last_stake", 0.0) or 0.0),
+        paroli_last_profit=float(getattr(orch.risk_manager, "paroli_last_profit", 0.0) or 0.0),
     )

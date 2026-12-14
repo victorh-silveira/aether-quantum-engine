@@ -46,6 +46,10 @@ def size_kelly_recovery(
     base_pct: float = 0.0,
     initial: bool = False,
     min_edge: float = 0.0,
+    paroli_enabled: bool = False,
+    paroli_step: int = 0,
+    paroli_last_stake: float = 0.0,
+    paroli_last_profit: float = 0.0,
 ) -> StakeSizing:
     """Aplica Kelly seletivo ou piso continuo e amortiza perdas sem multiplicacao geometrica."""
     eff_base_pct = max_pct if max_base_pct is None else max_base_pct
@@ -60,10 +64,20 @@ def size_kelly_recovery(
         fraction,
         eff_base_pct,
         base_pct,
+        paroli_last_stake,
+        paroli_last_profit,
     )
     if not all(math.isfinite(x) for x in values):
         raise ValueError("Dimensionamento exige valores finitos")
-    if balance <= 0 or payout_rate <= 0 or pending_loss < 0 or not 0 <= probability <= 1:
+    if (
+        balance <= 0
+        or payout_rate <= 0
+        or pending_loss < 0
+        or paroli_step < 0
+        or paroli_last_stake < 0
+        or paroli_last_profit < 0
+        or not 0 <= probability <= 1
+    ):
         raise ValueError("Saldo, payout ou probabilidade invalidos")
     low_pct = 0.01 if floor_enabled else 0.0
     if (
@@ -97,13 +111,20 @@ def size_kelly_recovery(
         base = 0.0 if cand < stake_min else cand
     steps = max(1, math.ceil(pending_loss / (payout_rate * cap))) if recovery_enabled else 1
     portion = pending_loss / steps if recovery_enabled else 0.0
+    paroli_active = (
+        paroli_enabled and not recovery_enabled and base > 0.0 and paroli_step > 0 and paroli_last_stake > 0.0
+    )
+    paroli_target = (paroli_last_stake + paroli_last_profit) if paroli_active else 0.0
     target = max(base, portion / payout_rate)
     stake = min(cap, math.ceil(target * 100 - 1e-9) / 100)
+    if paroli_active:
+        paroli_stake = min(cap, math.floor(max(base, paroli_target) * 100 + 1e-9) / 100)
+        stake = max(stake, paroli_stake)
     if not floor_enabled and base == 0.0:
         stake = 0.0
         source = "SKIP"
     elif stake > base:
-        source = "RECOVERY"
+        source = "PAROLI" if paroli_active and paroli_target > base else "RECOVERY"
     elif base_pct > 0 and base == configured_base:
         source = "BASE"
     elif floor_enabled and kelly <= floor:
@@ -119,7 +140,9 @@ def size_kelly_recovery(
         pending_loss,
         portion,
         steps,
-        kelly > base_cap or (recovery_enabled and pending_loss > cap * payout_rate),
+        kelly > base_cap
+        or (recovery_enabled and pending_loss > cap * payout_rate)
+        or (paroli_active and paroli_target > cap),
         source,
         configured_base,
         initial and base_pct > 0,
@@ -134,6 +157,9 @@ def sizing_from_config(
     config: dict[str, Any],
     *,
     initial: bool = False,
+    paroli_step: int = 0,
+    paroli_last_stake: float = 0.0,
+    paroli_last_profit: float = 0.0,
 ) -> StakeSizing:
     """Resolve exclusivamente parametros de risco do SSOT."""
     params = config.get("params", {})
@@ -155,4 +181,8 @@ def sizing_from_config(
         base_pct=float(kelly_cfg.get("base_pct", 0.0)),
         initial=initial,
         min_edge=float(kelly_cfg.get("min_edge", 0.0)),
+        paroli_enabled=bool(config.get("paroli", {}).get("enabled", False)),
+        paroli_step=paroli_step,
+        paroli_last_stake=paroli_last_stake,
+        paroli_last_profit=paroli_last_profit,
     )

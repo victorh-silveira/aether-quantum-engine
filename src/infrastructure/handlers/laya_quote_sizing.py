@@ -51,6 +51,9 @@ async def resize_laya_proposal(handler, symbol, direction, stake, params, reques
             float(context["pending"]),
             config,
             initial=context.get("initial", False),
+            paroli_step=int(context.get("paroli_step", 0) or 0),
+            paroli_last_stake=float(context.get("paroli_last_stake", 0.0) or 0.0),
+            paroli_last_profit=float(context.get("paroli_last_profit", 0.0) or 0.0),
         )
         if sizing.stake <= 0.0:
             reason = "sem edge positivo" if sizing.edge <= 0.0 else "stake Kelly inviavel"

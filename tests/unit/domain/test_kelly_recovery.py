@@ -156,3 +156,74 @@ def test_selective_session_starts_at_configured_base_then_scales_with_kelly():
     assert sizing_from_config(10000, 0.55, 0.78, 50.63, rec_cfg).stake == 0
     with pytest.raises(ValueError, match="limites"):
         sizing_from_config(10000, 0.60, 0.78, 0, {"kelly": {"base_pct": 0.005, "floor_enabled": True}})
+
+
+def test_paroli_two_step_sizing_and_risk_manager_state():
+    from src.domain.risk.risk_manager import RiskManager
+
+    cfg = {
+        "params": {"stake_min": 1.0, "min_stake_pct": 0.005, "max_stake_pct": 0.05},
+        "kelly": {
+            "mode": "kelly_selective",
+            "floor_enabled": False,
+            "fraction": 0.05,
+            "base_pct": 0.005,
+            "max_base_pct": 0.0125,
+            "min_edge": -0.08,
+        },
+        "recovery": {"enabled": False},
+        "paroli": {"enabled": True, "max_steps": 2},
+    }
+    rm = RiskManager(cfg)
+    rm.set_initial_bankroll(10000.0)
+    rm.register_open_contract(101, "R_10", 50.0)
+    rm.on_trade_settled(101, 39.15, symbol="R_10")
+    assert rm.paroli_step == 1 and rm.paroli_last_stake == 50.0 and rm.paroli_last_profit == 39.15
+
+    step2 = sizing_from_config(
+        10039.15,
+        0.54,
+        0.783,
+        0.0,
+        cfg,
+        paroli_step=rm.paroli_step,
+        paroli_last_stake=rm.paroli_last_stake,
+        paroli_last_profit=rm.paroli_last_profit,
+    )
+    assert step2.source == "PAROLI" and step2.stake == 89.15 and step2.capped is False
+
+    rm.register_open_contract(102, "R_10", 89.15)
+    rm.on_trade_settled(102, 69.80, symbol="R_10")
+    assert rm.paroli_step == 0 and rm.paroli_last_stake == 0.0 and rm.paroli_last_profit == 0.0
+
+    capped_paroli = size_kelly_recovery(
+        1000.0,
+        0.54,
+        0.783,
+        0.0,
+        min_pct=0.005,
+        max_pct=0.05,
+        fraction=0.05,
+        max_base_pct=0.0125,
+        recovery_enabled=False,
+        floor_enabled=False,
+        base_pct=0.005,
+        min_edge=-0.08,
+        paroli_enabled=True,
+        paroli_step=1,
+        paroli_last_stake=40.0,
+        paroli_last_profit=31.32,
+    )
+    assert capped_paroli.source == "PAROLI" and capped_paroli.stake == 50.0 and capped_paroli.capped is True
+
+    rm.register_open_contract(103, "R_10", 50.0)
+    rm.on_trade_settled(103, 39.15, symbol="R_10")
+    saved = rm.get_state()
+    restored = RiskManager(cfg)
+    restored.restore_state(saved)
+    assert restored.paroli_step == 1 and restored.paroli_last_stake == 50.0
+    restored.reset_session(10000.0)
+    assert restored.paroli_step == 0 and restored.paroli_last_stake == 0.0
+
+    with pytest.raises(ValueError, match="invalidos"):
+        size_kelly_recovery(1000.0, 0.54, 0.783, 0.0, paroli_step=-1)
