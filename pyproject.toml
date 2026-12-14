@@ -149,6 +149,7 @@ skips = ["B105", "B106", "B310"]
 exclude_dirs = [".git", ".venv", "tests", "venv", "scripts"]
 
 [tool.coverage.run]
+branch = true
 source = ["src"]
 omit = []
 core = "sysmon"
@@ -175,3 +176,9 @@ ignore_decorators = []
 ignore_names = []
 min_confidence = 100
 paths = ["src", "run.py", "scripts", ".vulture_whitelist.py"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+ignore_missing_imports = true
+files = ["src/domain"]

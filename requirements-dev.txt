@@ -10,6 +10,8 @@ pre-commit==4.7.0              # Gerenciador de ganchos (hooks) do Git para roda
 ruff==0.17.6                  # Linter e formatador de código Python extremamente rápido (substitui Black, Flake8, Isort)
 interrogate==1.7.0             # Verifica a cobertura de docstrings em módulos, classes e funções
 vulture==2.16                  # Identifica código morto (variáveis, funções e classes que não são utilizadas)
+mypy==2.4.1                    # Verificador estático de tipagem estrita (--strict) no domínio
+radon==6.0.1                   # Análise de complexidade ciclomática e índice de manutenibilidade
 
 # ---- SEGURANCA (hook security + make app-security) ----
 bandit==1.9.4                  # Varre o código em busca de vulnerabilidades e falhas comuns de segurança em Python
@@ -23,3 +25,5 @@ pytest-timeout==2.4.0          # Define um tempo limite máximo para a execuçã
 pytest-xdist==3.8.0            # Executa testes em paralelo aproveitando múltiplos núcleos da CPU para acelerar a suite
 pytest-cov==7.1.0              # Agrega cobertura entre workers do pytest-xdist (traz coverage como transitivo)
 hypothesis==6.170.17           # Property-based: invariantes de dominio (Kelly / p_eff FLIP); so dev
+mutmut==2.5.1                  # Teste de mutação 100% no domínio
+build==1.6.1                   # Empacotamento wheel PEP 517 para build e proveniência

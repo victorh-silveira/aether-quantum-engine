@@ -22,6 +22,13 @@ if str(APP_ROOT) not in sys.path:
 
 from scripts.operations.qa.common import AREAS
 from scripts.operations.qa.dispatch import run_area_stage, run_config_text
+from scripts.operations.quality_checks import (
+    check_radon,
+    check_runtime_licenses,
+    current_time,
+    run_mutmut_gate,
+    verify_coverage_json,
+)
 
 RemoveFn = Callable[[Path], None]
 PRESERVED_DATA_CHILDREN = frozenset({"deriv", "dl"})
@@ -29,12 +36,12 @@ DOCKER_BIND_MOUNTS_RELATIVE = (Path("infra") / "docker" / "meta-models",)
 _CACHE_NAMES = (".pytest_cache", ".ruff_cache", ".coverage", "htmlcov", "dist", "build", ".mypy_cache")
 _SKIP_WALK_DIRS = frozenset({".venv", "venv", ".git", ".idea", ".vscode"})
 _STAGE_MODULES: dict[str, tuple[str, ...]] = {
-    "lint": ("ruff", "interrogate", "vulture"),
-    "test": ("torch", "coverage", "pytest", "xdist", "pytest_cov"),
-    "pytest": ("torch", "coverage", "pytest", "xdist", "pytest_cov"),
+    "lint": ("ruff", "interrogate", "vulture", "radon"),
+    "test": ("torch", "coverage", "pytest", "xdist", "pytest_cov", "mutmut"),
+    "pytest": ("torch", "coverage", "pytest", "xdist", "pytest_cov", "mutmut"),
     "security": ("bandit", "pip_audit"),
-    "validate": (),
-    "build": (),
+    "validate": ("mypy",),
+    "build": ("build",),
     "clean": (),
 }
 _VERBOSE = os.environ.get("AETHER_TEST_VERBOSE", "0") == "1"
@@ -366,99 +373,9 @@ def stage_lint() -> None:
     run_tool("ruff", ["format", "--check", "."], "Ruff Format")
     run_tool("ruff", ["check", "."], "Ruff Check")
     run_tool("interrogate", ["-vv", "src"], "Interrogate Docstrings")
+    check_radon()
     run_tool("vulture", [], "Vulture Dead Code Detection")
     stage_structure()
-    _run_indicator_lint()
-
-
-def _indicator_app_dir() -> Path:
-    return REPO_ROOT / "indicator" / "app"
-
-
-def _run_indicator_lint() -> None:
-    ind_app = _indicator_app_dir()
-    if ind_app.is_dir():
-        print("\n>>> Executando: Indicador Ruff Check")
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "ruff",
-                "check",
-                "src",
-                "tests",
-                "run.py",
-                "../run.py",
-            ],
-            cwd=str(ind_app),
-            check=True,
-            text=True,
-            shell=False,
-        )
-        print("\n>>> Executando: Indicador Ruff Format")
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "ruff",
-                "format",
-                "--check",
-                "src",
-                "tests",
-                "run.py",
-                "../run.py",
-            ],
-            cwd=str(ind_app),
-            check=True,
-            text=True,
-            shell=False,
-        )
-
-
-def _run_indicator_security() -> None:
-    ind_app = _indicator_app_dir()
-    if ind_app.is_dir():
-        print("\n>>> Executando: Indicador Security Scan")
-        subprocess.run(
-            [sys.executable, "-m", "ruff", "check", "--select", "S", "--ignore", "S104", "src", "run.py"],
-            cwd=str(ind_app),
-            check=True,
-            text=True,
-            shell=False,
-        )
-
-
-def _run_indicator_test() -> None:
-    ind_app = _indicator_app_dir()
-    if ind_app.is_dir():
-        print("\n>>> Executando: Indicador Pytest (100% coverage)")
-        env = _test_env_base()
-        env["PYTHONPATH"] = "src"
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pytest",
-                "tests",
-                "--cov=src",
-                "--cov-report=term-missing",
-                "--cov-fail-under=100",
-            ],
-            cwd=str(ind_app),
-            env=env,
-            check=True,
-            text=True,
-            shell=False,
-        )
-
-
-def _run_indicator_compileall(*, quiet: bool) -> None:
-    ind_src = _indicator_app_dir() / "src"
-    if ind_src.is_dir():
-        print("\n>>> Executando: compileall indicator/app/src")
-        ok = compileall.compile_dir(str(ind_src), quiet=1 if quiet else 0, force=False)
-        if not ok:
-            sys.exit(1)
 
 
 def _test_env_base() -> dict[str, str]:
@@ -480,6 +397,10 @@ def stage_test(fail_under: int = 100) -> None:
     workers = profile.parallel_workers
     print(f"\n>>> {format_profile_summary(profile)}")
     _purge_coverage_artifacts(APP_ROOT)
+    cov_json = APP_ROOT / "coverage.json"
+    if cov_json.exists():
+        cov_json.unlink()
+    started_at = current_time()
     env = _test_env_base()
     command = [
         sys.executable,
@@ -490,8 +411,10 @@ def stage_test(fail_under: int = 100) -> None:
         "-n",
         str(workers),
         "--cov=src",
+        "--cov-branch",
+        "--cov-fail-under=0",
         "--cov-report=term-missing",
-        f"--cov-fail-under={fail_under}",
+        f"--cov-report=json:{cov_json}",
         "tests/",
     ]
     print(f">>> pytest + pytest-cov ({workers} workers xdist)")
@@ -499,7 +422,8 @@ def stage_test(fail_under: int = 100) -> None:
         with tempfile.TemporaryDirectory(prefix="aether-pytest-") as temp_root:
             env["PYTEST_DEBUG_TEMPROOT"] = temp_root
             subprocess.run(command, check=True, text=True, shell=False, cwd=APP_ROOT, env=env, timeout=600)
-        _run_indicator_test()
+        verify_coverage_json(cov_json, started_at, REPO_ROOT)
+        run_mutmut_gate(REPO_ROOT)
     finally:
         _release_parent_memory()
 
@@ -565,7 +489,6 @@ def stage_python_compileall(*, quiet: bool) -> None:
     ok = compileall.compile_dir(str(target), quiet=1 if quiet else 0, force=False)
     if not ok:
         sys.exit(1)
-    _run_indicator_compileall(quiet=quiet)
 
 
 def _run_pip_audit(ignore_args: list[str]) -> None:
@@ -617,8 +540,8 @@ def stage_security() -> None:
     requirements = ("-r", "requirements.txt", "-r", "requirements-dev.txt")
     ignore_args = [*requirements] + [item for vuln in ignored_vulns for item in ("--ignore-vuln", vuln)]
     _run_pip_audit(ignore_args)
+    check_runtime_licenses()
     _run_gitleaks()
-    _run_indicator_security()
 
 
 def main() -> None:
@@ -665,9 +588,11 @@ def main() -> None:
         elif args.stage == "security":
             stage_security()
         elif args.stage == "validate":
+            run_tool("mypy", ["--config-file", "pyproject.toml"], "Mypy Strict (Domain)")
             stage_python_compileall(quiet=False)
         elif args.stage == "build":
             stage_python_compileall(quiet=True)
+            run_tool("build", ["--wheel", "--no-isolation", "--outdir", "dist"], "Build Python Wheel")
         elif args.stage == "clean":
             stage_clean(light=args.light_clean)
         print("\n[SUCESSO] Estágio concluído com sucesso.")

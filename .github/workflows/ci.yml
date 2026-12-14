@@ -20,7 +20,7 @@ jobs:
   commitlint:
     name: CI - Commitlint
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Obter codigo fonte
         uses: actions/checkout@v5
@@ -29,21 +29,76 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
-          node-version: 20
-      - name: Commitlint | Commits
+          node-version: "24"
+      - name: Commitlint | Mensagens no intervalo
         shell: bash
         env:
-          COMMIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
-        run: make ci-commitlint
-      - name: Commitlint | Título do PR
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          COMMITLINT_CMD="npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --config linters/commitlint.config.mjs"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            RANGE="origin/${BASE_REF}..HEAD"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            RANGE="${BEFORE_SHA}..${AFTER_SHA}"
+          else
+            RANGE=""
+          fi
+          if [ -n "$RANGE" ]; then
+            SHAS=$(git rev-list --reverse "$RANGE")
+          elif [ "$EVENT_NAME" = "push" ]; then
+            SHAS=$(git rev-list --reverse HEAD)
+          else
+            SHAS=$(git rev-parse HEAD)
+          fi
+          for sha in $SHAS; do
+            echo "Validando commit $sha"
+            if ! git log -n 1 --format=%B "$sha" | $COMMITLINT_CMD --verbose; then
+              echo "::error::Mensagem invalida no commit $sha"
+              exit 1
+            fi
+          done
+      - name: Commitlint | Título e Template do PR (PT-BR)
         if: github.event_name == 'pull_request'
         shell: bash
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$PR_TITLE" | make ci-commitlint COMMITLINT_PR_TITLE=1
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$PR_TITLE" | make ci-commitlint COMMITLINT_PR_TITLE=1
+          python3 linters/verificar_pr_template.py
+      - name: Instalar Gitleaks
+        shell: bash
+        run: |
+          GITLEAKS_VERSION="8.24.2"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp
+          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
+      - name: Gitleaks | Segredos no intervalo
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            LOG_OPTS="origin/${BASE_REF}..HEAD"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            LOG_OPTS="${BEFORE_SHA}..${AFTER_SHA}"
+          else
+            LOG_OPTS="-n 1 HEAD"
+          fi
+          gitleaks detect --source . --verbose --redact --config .gitleaks.toml --log-opts="$LOG_OPTS"
 
   python:
     name: CI - Python
+    needs: [commitlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -70,6 +125,7 @@ jobs:
 
   docker:
     name: CI - Docker
+    needs: [commitlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -94,6 +150,7 @@ jobs:
 
   shell:
     name: CI - Shell
+    needs: [commitlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -114,6 +171,7 @@ jobs:
 
   rust:
     name: CI - Rust
+    needs: [commitlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -140,6 +198,7 @@ jobs:
 
   workflows:
     name: CI - Workflows
+    needs: [commitlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -148,10 +207,61 @@ jobs:
       - name: Workflows | Lint
         uses: ./.github/actions/ci/workflows
 
+  sast-python:
+    name: CI - SAST (Python)
+    needs: [commitlint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Obter codigo fonte
+        uses: actions/checkout@v5
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python
+      - name: Analisar CodeQL
+        uses: github/codeql-action/analyze@v3
+
+  provenance:
+    name: CI - Proveniência
+    needs: [python, docker, shell, rust, workflows, sast-python]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Obter codigo fonte
+        uses: actions/checkout@v5
+      - name: Setup Python
+        uses: ./.github/actions/ci/setup-python
+      - name: Gerar wheel Python
+        run: make gate-python-build CI_PYTHON=python
+      - name: Gerar SBOM CycloneDX
+        uses: anchore/sbom-action@v0
+        with:
+          path: dist
+          format: cyclonedx-json
+          output-file: dist/sbom.cdx.json
+      - name: Atestar proveniência do artefato
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/*.whl"
+      - name: Atestar SBOM
+        uses: actions/attest-sbom@v2
+        with:
+          subject-path: "dist/*.whl"
+          sbom-path: "dist/sbom.cdx.json"
+
   release:
     name: CI - Release
-    needs: [commitlint, python, docker, shell, rust, workflows]
-    if: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit != null && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/'))) && github.ref == 'refs/heads/main' }}
+    needs: [provenance]
+    if: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit != null && !contains(github.event.head_commit.message, '[skip-cd]') && !contains(github.event.head_commit.message, 'Merge branch') && !contains(github.event.head_commit.message, 'merge origin/'))) && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

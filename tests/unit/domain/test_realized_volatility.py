@@ -75,7 +75,7 @@ def test_compute_micro_volatility_ratio_small_expected_short():
 
 
 def test_diagnose_micro_volatility_regime_normal():
-    ticks_normal = []
+    ticks_normal = [(-10.0, 100.0)]
     base_px = 100.0
     for s in range(0, 301):
         base_px += 0.1 if s % 2 == 0 else -0.09

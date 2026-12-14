@@ -28,6 +28,8 @@ __pycache__/
 .coverage.*
 coverage.xml
 htmlcov/
+mutants/
+.mutmut-cache
 build/
 dist/
 

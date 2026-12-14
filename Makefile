@@ -23,6 +23,8 @@ QUALITY_GATE_TARGETS := \
 	gate-docker-lint gate-docker-validate gate-docker-security gate-docker-test gate-docker-build \
 	gate-shell-lint gate-shell-validate \
 	gate-rust-lint gate-rust-validate gate-rust-security gate-rust-test gate-rust-build \
+	gate-github-lint gate-github-validate gate-github-security gate-github-test gate-github-build \
+	gate-scripts-lint gate-scripts-validate gate-scripts-security gate-scripts-test gate-scripts-build \
 	gate-workflows-lint
 
 DOCKER_DIR := infra/docker
@@ -63,7 +65,7 @@ RESET  := \033[0m
         install run lint validate security test build clean pre-commit timescale-lifecycle \
         docker-up docker-down docker-restart docker-reset docker-clean docker-ps docker-logs \
         docker-smoke docker-shell docker-bash docker-hydrate docker-timescale-lifecycle docker-sanitize-run \
-        ci-local ci-quality ci-commitlint ci-python ci-docker ci-shell ci-rust ci-workflows $(QUALITY_GATE_TARGETS)
+        ci-local ci-quality ci-commitlint ci-python ci-docker ci-shell ci-scripts ci-rust ci-github ci-workflows $(QUALITY_GATE_TARGETS)
 
 help:
 	@printf '$(BLUE)========================================================================$(RESET)\n'
@@ -237,7 +239,7 @@ docker-bash: docker-shell
 # ------------------------------------------------------------------------------
 include linters/quality.mk
 
-$(filter gate-shell-% gate-rust-% gate-docker-%,$(QUALITY_GATE_TARGETS)): CI_PYTHON = python3
+$(filter gate-shell-% gate-scripts-% gate-github-% gate-rust-% gate-docker-%,$(QUALITY_GATE_TARGETS)): CI_PYTHON = python3
 
 COMMITLINT = npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --config linters/commitlint.config.mjs
 
@@ -338,8 +340,49 @@ gate-rust-test:
 gate-rust-build:
 	$(CI_WORKSPACE) --area rust --stage build
 
+gate-workflows-lint: CI_PYTHON := python3
 gate-workflows-lint:
-	actionlint .github/workflows/ci.yml
+	$(CI_WORKSPACE) --area workflows --stage lint
+
+gate-github-lint:
+	$(CI_WORKSPACE) --area github --stage lint
+
+gate-github-validate:
+	$(CI_WORKSPACE) --area github --stage validate
+
+gate-github-security:
+	$(CI_WORKSPACE) --area github --stage security
+
+gate-github-test:
+	$(CI_WORKSPACE) --area github --stage test
+
+gate-github-build:
+	$(CI_WORKSPACE) --area github --stage build
+
+gate-scripts-lint:
+	$(CI_WORKSPACE) --area scripts --stage lint
+
+gate-scripts-validate:
+	$(CI_WORKSPACE) --area scripts --stage validate
+
+gate-scripts-security:
+	$(CI_WORKSPACE) --area scripts --stage security
+
+gate-scripts-test:
+	$(CI_WORKSPACE) --area scripts --stage test
+
+gate-scripts-build:
+	$(CI_WORKSPACE) --area scripts --stage build
+
+ci-github:
+	+@set -e; for gate in gate-github-lint gate-github-validate gate-github-security gate-github-test gate-github-build; do \
+		$(MAKE) --no-print-directory "$$gate"; \
+	done
+
+ci-scripts:
+	+@set -e; for gate in gate-scripts-lint gate-scripts-validate gate-scripts-security gate-scripts-test gate-scripts-build; do \
+		$(MAKE) --no-print-directory "$$gate"; \
+	done
 
 ci-local: ci-commitlint ci-python ci-docker ci-shell ci-rust ci-workflows
 ci-quality: ci-python ci-docker ci-shell ci-rust ci-workflows

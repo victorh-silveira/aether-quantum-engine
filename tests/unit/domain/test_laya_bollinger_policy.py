@@ -19,22 +19,25 @@ def test_demo_veto_blocks_only_the_lower_band_inversion():
 
 
 @pytest.mark.parametrize(
-    ("call", "put", "bb", "threshold", "initial", "expected"),
+    ("call", "put", "bb", "threshold", "initial", "expected", "expected_reason"),
     [
-        (0.501, 0.499, 0.90, 0.10, "CALL", "PUT"),
-        (0.499, 0.501, 0.10, 0.10, "PUT", "CALL"),
-        (0.5005, 0.4995, 0.90, 0.10, "CALL", None),
-        (0.4995, 0.5005, 0.10, 0.10, "PUT", None),
-        (0.501, 0.499, 0.10, 0.10, "CALL", "CALL"),
-        (0.499, 0.501, 0.90, 0.10, "PUT", "PUT"),
-        (0.499, 0.501, 0.50, 0.10, "CALL", "PUT"),
-        (0.50, 0.50, 0.10, 0.10, "PUT", "PUT"),
-        (0.51, 0.49, float("nan"), 0.10, "CALL", None),
+        (0.501, 0.499, 0.90, 0.10, "CALL", "PUT", "minoria_bollinger"),
+        (0.499, 0.501, 0.10, 0.10, "PUT", "CALL", "minoria_bollinger"),
+        (0.5005, 0.4995, 0.90, 0.10, "CALL", None, "conflito_bollinger"),
+        (0.4995, 0.5005, 0.10, 0.10, "PUT", None, "conflito_bollinger"),
+        (0.501, 0.499, 0.10, 0.10, "CALL", "CALL", "maioria_bollinger"),
+        (0.499, 0.501, 0.90, 0.10, "PUT", "PUT", "maioria_bollinger"),
+        (0.499, 0.501, 0.50, 0.10, "CALL", "PUT", "maioria_interior"),
+        (0.50, 0.50, 0.10, 0.10, "PUT", "PUT", "desempate_laya"),
+        (0.51, 0.49, float("nan"), 0.10, "CALL", None, "bollinger_invalido"),
+        (0.51, 0.49, 0.50, 0.0, "CALL", None, "bollinger_invalido"),
+        (0.51, 0.49, 0.50, 0.5, "CALL", None, "bollinger_invalido"),
     ],
 )
-def test_bollinger_consensus_preserves_probabilities(call, put, bb, threshold, initial, expected):
+def test_bollinger_consensus_preserves_probabilities(call, put, bb, threshold, initial, expected, expected_reason):
     decision = LayaDecision("R_10", TradeDirection[initial], max(call, put), call, put, 0.5, 10, {})
-    select, _ = bollinger_consensus(decision, bb, threshold)
+    select, reason = bollinger_consensus(decision, bb, threshold)
+    assert reason == expected_reason
     if expected is None:
         assert select is None
     else:

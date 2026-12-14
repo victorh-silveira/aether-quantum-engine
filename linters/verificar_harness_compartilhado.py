@@ -20,6 +20,7 @@ ARQUIVOS = (
     ".pre-commit-config.yaml",
     "linters/quality.mk",
     "linters/verificar_paridade_ci.py",
+    "linters/verificar_pr_template.py",
     "linters/verificar_harness_compartilhado.py",
     "linters/git-hooks/install.sh",
     ".github/actions/ci/sync-tags/action.yml",

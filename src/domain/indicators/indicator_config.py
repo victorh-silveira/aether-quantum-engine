@@ -54,7 +54,7 @@ def resolve_indicator_config(config: dict[str, Any] | None = None) -> IndicatorC
         return IndicatorConfig()
     nested = config.get("laya", {}).get("indicators") if isinstance(config.get("laya"), dict) else None
     raw = nested if isinstance(nested, dict) else config
-    overrides: dict[str, int | float] = {}
+    overrides: dict[str, Any] = {}
     for key in _VALID_FIELDS:
         if key not in raw or raw[key] is None:
             continue

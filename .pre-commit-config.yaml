@@ -7,135 +7,30 @@ default_language_version:
 repos:
   - repo: local
     hooks:
+      - id: gitleaks-staged
+        name: Segredos | Gitleaks (staged)
+        entry: gitleaks protect --staged --redact --config .gitleaks.toml
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
       - id: ci-quality
         name: Quality | Parity
-        entry: make ci-quality
+        entry: make quality-parity
         language: system
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
-      - id: gate-python-lint
-        name: Python | Lint
-        entry: make gate-python-lint
+      - id: app-gate-lint
+        name: Esteira | Lint (todas as areas)
+        entry: make app-gate AREA=all STAGE=lint
         language: system
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
-      - id: gate-python-validate
-        name: Python | Validate
-        entry: make gate-python-validate
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-      - id: gate-python-security
-        name: Python | Security
-        entry: make gate-python-security
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-python-test
-        name: Python | Test
-        entry: make gate-python-test
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-python-build
-        name: Python | Build
-        entry: make gate-python-build
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-docker-lint
-        name: Docker | Lint
-        entry: make gate-docker-lint
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-      - id: gate-docker-validate
-        name: Docker | Validate
-        entry: make gate-docker-validate
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-      - id: gate-docker-security
-        name: Docker | Security
-        entry: make gate-docker-security
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-docker-test
-        name: Docker | Test
-        entry: make gate-docker-test
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-docker-build
-        name: Docker | Build
-        entry: make gate-docker-build
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-shell-lint
-        name: Shell | Lint
-        entry: make gate-shell-lint
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-      - id: gate-shell-validate
-        name: Shell | Validate
-        entry: make gate-shell-validate
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-      - id: gate-rust-lint
-        name: Rust | Lint
-        entry: make gate-rust-lint
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-      - id: gate-rust-validate
-        name: Rust | Validate
-        entry: make gate-rust-validate
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-      - id: gate-rust-security
-        name: Rust | Security
-        entry: make gate-rust-security
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-rust-test
-        name: Rust | Test
-        entry: make gate-rust-test
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-rust-build
-        name: Rust | Build
-        entry: make gate-rust-build
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: gate-workflows-lint
-        name: Workflows | Lint
-        entry: make gate-workflows-lint
+      - id: app-gate-validate
+        name: Esteira | Validate (todas as areas)
+        entry: make app-gate AREA=all STAGE=validate
         language: system
         pass_filenames: false
         always_run: true
@@ -144,7 +39,28 @@ repos:
       - id: commitlint
         name: Commitlint (Conventional Commits)
         entry: >-
-          npx --yes -p @commitlint/cli -p @commitlint/config-conventional
-          commitlint --config linters/commitlint.config.mjs --edit
+          bash -c 'msg_file="$1"; if command -v wslpath >/dev/null 2>&1 && [[ "$(command -v npx)" == /mnt/* ]]; then msg_file="$(wslpath -w "$msg_file")"; fi; npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --config linters/commitlint.config.mjs --edit "$msg_file"' --
         language: system
         stages: [commit-msg]
+
+      - id: app-gate-security
+        name: Esteira | Seguranca (todas as areas)
+        entry: make app-gate AREA=all STAGE=security
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: app-gate-test
+        name: Esteira | Testes e Mutacao 100% (todas as areas)
+        entry: make app-gate AREA=all STAGE=test
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: app-gate-build
+        name: Esteira | Build (todas as areas)
+        entry: make app-gate AREA=all STAGE=build
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

@@ -25,6 +25,8 @@ def test_stage_test_uses_bounded_streamed_process(monkeypatch):
     )
     monkeypatch.setattr(clean_workspace, "_purge_coverage_artifacts", lambda _root: None)
     monkeypatch.setattr(clean_workspace, "_release_parent_memory", lambda: None)
+    monkeypatch.setattr(clean_workspace, "verify_coverage_json", lambda *_a, **_kw: None)
+    monkeypatch.setattr(clean_workspace, "run_mutmut_gate", lambda *_a, **_kw: None)
     monkeypatch.setattr(clean_workspace.subprocess, "run", lambda *args, **kwargs: calls.append((args, kwargs)))
     clean_workspace.stage_test()
     assert calls[0][0][0][calls[0][0][0].index("-n") + 1] == "0"

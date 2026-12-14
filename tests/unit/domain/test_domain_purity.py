@@ -31,7 +31,7 @@ _BANNED = frozenset(
 
 
 def _iter_domain_py() -> list[Path]:
-    root = repo_path("app", "src", "domain")
+    root = repo_path("src", "domain")
     return sorted(root.rglob("*.py"))
 
 

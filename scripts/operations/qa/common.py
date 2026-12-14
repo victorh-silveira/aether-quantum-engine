@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 
-AREAS = ("python", "docker", "shell", "rust")
+AREAS = ("python", "docker", "shell", "scripts", "rust", "github", "workflows")
 STAGES = ("lint", "validate", "security", "test", "build", "clean")
 
 

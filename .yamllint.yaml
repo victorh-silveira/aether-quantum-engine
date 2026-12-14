@@ -5,6 +5,8 @@ rules:
     max: 140
     level: warning
   document-start: disable
+  indentation:
+    indent-sequences: whatever
   truthy:
     allowed-values: ["true", "false", "on", "off"]
   comments:

@@ -18,9 +18,12 @@ def bollinger_consensus(
     """Retorna o lado com seu escore original ou motivo de SKIP."""
     if not 0 < threshold < 0.5 or not math.isfinite(pct_b):
         return None, "bollinger_invalido"
-    if decision.prob_call == decision.prob_put:
+    if decision.prob_call > decision.prob_put:
+        side = TradeDirection.CALL
+    elif decision.prob_put > decision.prob_call:
+        side = TradeDirection.PUT
+    else:
         return decision, "desempate_laya"
-    side = TradeDirection.CALL if decision.prob_call > decision.prob_put else TradeDirection.PUT
     majority = (
         decision
         if decision.direction is side

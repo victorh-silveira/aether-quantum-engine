@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +127,13 @@ def size_kelly_recovery(
 
 
 def sizing_from_config(
-    balance: float, probability: float, rate: float, pending: float, config: dict, *, initial: bool = False
+    balance: float,
+    probability: float,
+    rate: float,
+    pending: float,
+    config: dict[str, Any],
+    *,
+    initial: bool = False,
 ) -> StakeSizing:
     """Resolve exclusivamente parametros de risco do SSOT."""
     params = config.get("params", {})

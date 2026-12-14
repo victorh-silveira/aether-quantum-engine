@@ -104,6 +104,7 @@ def test_compute_indicators_edge_and_short_series():
     assert _calc_stochastic(short, 8, 2, 3) == (50.0, 50.0)
     assert _calc_cci_cmo_wr_roc(short, [10.0, 10.0, 10.0]) == (0.0, 0.0, -50.0, 0.0, 0.0)
     assert _calc_bands_and_hurst([10.0] * 5, 10.0, 0.0) == (0.5, 0.0, 0.5, 0.0, 0.5)
+    assert _calc_bands_and_hurst([0.0] * 10, 10.0, 0.0)[4] == 0.5
     # Squeeze ativo (baixa variancia dentro de Keltner) e Hurst sobre log-retornos
     _, _, _, sq, hurst_32 = _calc_bands_and_hurst([100.0 + (i % 2) * 0.05 for i in range(40)], 100.0, 2.0)
     assert sq == 1.0 and 0.0 <= hurst_32 <= 1.0
