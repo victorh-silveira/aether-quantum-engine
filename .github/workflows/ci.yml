@@ -116,12 +116,20 @@ jobs:
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
-      - name: Gates locais de python
-        run: make ci-python CI_PYTHON=python
-
-      - name: Python | Clean
-        shell: bash
-        run: python scripts/operations/clean_workspace.py --area python --stage clean --light-clean
+      - name: Paridade | CI/CD
+        run: make quality-parity CI_PYTHON=python
+      - name: Lint | Python
+        run: make app-gate AREA=python STAGE=lint CI_PYTHON=python
+      - name: Validate | Python
+        run: make app-gate AREA=python STAGE=validate CI_PYTHON=python
+      - name: Segurança | Python
+        run: make app-gate AREA=python STAGE=security CI_PYTHON=python
+      - name: Testes | Python
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: make app-gate AREA=python STAGE=test CI_PYTHON=python
+      - name: Build | Python
+        run: make app-gate AREA=python STAGE=build CI_PYTHON=python
 
   docker:
     name: CI - Docker
@@ -145,8 +153,16 @@ jobs:
         uses: aquasecurity/setup-trivy@v0.2.6
         with:
           version: v0.74.0
-      - name: Gates locais de docker
-        run: make ci-docker CI_PYTHON=python
+      - name: Lint | Docker
+        run: make app-gate AREA=docker STAGE=lint CI_PYTHON=python
+      - name: Validate | Docker
+        run: make app-gate AREA=docker STAGE=validate CI_PYTHON=python
+      - name: Segurança | Docker
+        run: make app-gate AREA=docker STAGE=security CI_PYTHON=python
+      - name: Testes | Docker
+        run: make app-gate AREA=docker STAGE=test CI_PYTHON=python
+      - name: Build | Docker
+        run: make app-gate AREA=docker STAGE=build CI_PYTHON=python
 
   shell:
     name: CI - Shell
@@ -166,8 +182,10 @@ jobs:
           if ! command -v shellcheck >/dev/null 2>&1; then
             sudo apt-get update -y && sudo apt-get install -y shellcheck
           fi
-      - name: Gates locais de shell
-        run: make ci-shell CI_PYTHON=python
+      - name: Lint | Shell
+        run: make app-gate AREA=shell STAGE=lint CI_PYTHON=python
+      - name: Validate | Shell
+        run: make app-gate AREA=shell STAGE=validate CI_PYTHON=python
 
   rust:
     name: CI - Rust
@@ -193,8 +211,16 @@ jobs:
           workspaces: native/aether_core
       - name: Instalar cargo-audit
         run: cargo install cargo-audit --locked
-      - name: Gates locais de rust
-        run: make ci-rust CI_PYTHON=python
+      - name: Lint | Rust
+        run: make app-gate AREA=rust STAGE=lint CI_PYTHON=python
+      - name: Validate | Rust
+        run: make app-gate AREA=rust STAGE=validate CI_PYTHON=python
+      - name: Segurança | Rust
+        run: make app-gate AREA=rust STAGE=security CI_PYTHON=python
+      - name: Testes | Rust
+        run: make app-gate AREA=rust STAGE=test CI_PYTHON=python
+      - name: Build | Rust
+        run: make app-gate AREA=rust STAGE=build CI_PYTHON=python
 
   workflows:
     name: CI - Workflows
@@ -204,7 +230,7 @@ jobs:
     steps:
       - name: Obter codigo fonte
         uses: actions/checkout@v5
-      - name: Workflows | Lint
+      - name: Lint | Workflows
         uses: ./.github/actions/ci/workflows
 
   sast-python:
@@ -241,7 +267,7 @@ jobs:
       - name: Setup Python
         uses: ./.github/actions/ci/setup-python
       - name: Gerar wheel Python
-        run: make gate-python-build CI_PYTHON=python
+        run: make app-gate AREA=python STAGE=build CI_PYTHON=python
       - name: Gerar SBOM CycloneDX
         uses: anchore/sbom-action@v0
         with:
@@ -322,8 +348,8 @@ jobs:
 
   pipeline-summary:
     name: CI - Resumo
-    needs: [commitlint, python, docker, shell, rust, workflows, release]
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [commitlint, python, docker, shell, rust, workflows, sast-python, provenance, release]
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
