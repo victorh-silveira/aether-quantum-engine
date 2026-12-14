@@ -10,7 +10,7 @@ Pins: [`app/requirements.txt`](../requirements.txt), [`app/requirements-dev.txt`
 
 O ambiente do indicador declara `httpx==0.28.1` em `indicator/app/requirements.txt` para o modulo residual `real_market_feed` e seus testes; o treino institucional usa apenas OHLC publico da Deriv.
 
-Rule: `aether-python-deps.mdc`. Skill: `aether-python-deps` (+ `aether-polars-arrow`, `aether-torch-cuda-infer`, `aether-redis-hiredis`, `aether-asyncpg-timescale`, `aether-deriv-connect`).
+Consulte `aether-architecture-senior.mdc` e as skills globais `python-pro` e `verification-before-completion`.
 
 ## Stack host (pins)
 

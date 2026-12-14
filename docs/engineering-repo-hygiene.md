@@ -2,7 +2,7 @@
 
 Runbook para morto comprovado, tooling (vulture/ruff), regra de negocio zumbi, sidecars e host WSL — sem quebrar DEMO/SSOT.
 
-Rule: `aether-repo-hygiene.mdc`. Skill: `aether-repo-hygiene`.
+Consulte `aether-testing-git.mdc` e as skills globais `zero-defect-quality-gate` e `verification-before-completion`.
 Deps: [`engineering-python-deps.md`](engineering-python-deps.md). CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md).
 Fechamento: [`engineering-surface-sync.md`](engineering-surface-sync.md).
 
@@ -126,7 +126,7 @@ Caches: `~/.cache/pip`, `~/.cache/torch`, `conda clean --all -y` via `clean_env.
 1. Morto comprovado (modulos/scripts/lixo)
 2. JSON / settings sem `resolve_*`
 3. Alinhamentos TF/docs
-4. Deps (`aether-python-deps`)
+4. Dependências com a skill global `python-pro`
 5. QA pre-commit por onda
 
 ## Nunca remover (sem mandato)

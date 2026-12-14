@@ -3,7 +3,7 @@
 ## Arquivos versionados
 
 - Use `.gitignore` para ambientes virtuais, caches, credenciais e saídas locais. Mantenha modelos como `.env.example`, fixtures e lockfiles necessários à reprodução da stack.
-- Mantenha os perfis, regras e skills compartilhados em `.agents/agents/`, `.agents/rules/` e `.agents/skills/`. Verifique se as instruções de cada projeto estão registradas em [AGENTS.md](../AGENTS.md).
+- Mantenha os perfis em `.agents/agents/` e as regras em `.agents/rules/`. Carregue as skills exclusivamente do catálogo global e consulte [AGENTS.md](../AGENTS.md) para o roteamento do projeto.
 - Use `.gitattributes` para normalizar texto em LF. Scripts Batch e PowerShell usam CRLF no checkout. Assets e bancos binários têm normalização de texto desativada.
 
 ## Ferramentas de qualidade e empacotamento

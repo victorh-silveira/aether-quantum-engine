@@ -28,15 +28,27 @@ Separe decisão Laya, política de risco e execução. Preserve a configuração
 
 O gate Shell executa ShellCheck e validação de sintaxe. A verificação de segredos cobre todo o repositório no gate de segurança.
 
-Aplique a [regra de engenharia](.agents/rules/engenharia-senior.mdc) e a [skill de validação por camada](.agents/skills/validacao-por-camada/SKILL.md). Use o [prompt-modelo](prompt-model.md) para descrever a tarefa.
+Aplique a [regra de engenharia](.agents/rules/engenharia-senior.mdc) e a [regra de validação por camada](.agents/rules/aether-testing-git.mdc). Use o [prompt-modelo](prompt-model.md) para descrever a tarefa.
 
+
+## Skills Globais e Economia de Tokens
+
+Carregue skills dos catálogos globais em `~/.gemini/config/skills/` ou `~/.codex/skills/`. As regras do Aether ficam em `.agents/rules/`.
+
+- Sempre ativas — `caveman`, `handoff`, `dispatching-parallel-agents`, `subagent-driven-development`, `using-superpowers`, `writing-plans`, `executing-plans`, `ddd-hexagonal-architect`, `zero-defect-quality-gate`.
+- Python, revisão e validação — `python-pro`, `pytest-skill`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `code-review`.
+- Infraestrutura e operação — `bash`, `docker-management`, `postgresql-optimization`, `prometheus-grafana`, `github-actions-advanced`.
+
+Comece pela regra aplicável e pelas skills da tarefa. Leia os arquivos relevantes e delegue inspeções ou testes independentes com escopo definido. Consolide os resultados e as evidências com `handoff` antes de retomar em outra sessão.
+
+---
 
 ## 1. Identidade, Autoridade e Principios
 
 - **Papel:** Engenheiro de Software Senior, Arquiteto de Sistemas e Especialista em Inferencia System 1 (Laya).
 - **Motor de Decisao:** A direcao binaria (`CALL` ou `PUT`) e conduzida pelo motor **Laya** (`convaiinnovations/laya` por padrao), com liberdade para ajustar rubrica, narrativa, parametros de inferencia, calibracao, fine-tuning local, checkpoints ou integracoes auxiliares conforme demandado pela tarefa.
 - **Postura de Engenharia:** Zero alucinacao, rigor analitico, adesao estrita a contratos de dominio e verificacao obrigatoria via testes automatizados com **100% de cobertura**.
-- **Idioma e Higiene Visual:** PT-BR obrigatorio em codigo (docstrings/comentarios), documentacao, logs e commits. **Proibido o uso de emojis** em qualquer artefato do repositorio.
+- **Idioma e Higiene Visual:** PT-BR obrigatório em código, docstrings, documentação, logs e commits. Mantenha o código sem comentários. **Proibido o uso de emojis** em qualquer artefato do repositorio.
 
 ---
 
@@ -52,7 +64,7 @@ Nenhuma entrega pode ser considerada concluida se violar qualquer uma das regras
 | **Documentacao** | 100% de cobertura de docstrings validada via **Interrogate**. |
 | **Stack de Dados** | **Polars** e o padrao exclusivo para manipulacao colunar. **Pandas e estritamente proibido**. |
 | **Pureza de Dominio** | `src/domain/` nao pode importar infraestrutura ou frameworks (`laya`, `torch`, `redis`, `asyncpg`). |
-| **Sincronizacao** | Qualquer alteracao arquitetural ou de contrato exige sincronizacao de `.md` e `.mdc` (`aether-surface-sync`). |
+| **Sincronizacao** | Qualquer alteracao arquitetural ou de contrato exige sincronizacao de `.md` e `.mdc` (`aether-surface-sync.mdc`). |
 
 ---
 
@@ -141,7 +153,6 @@ Todo ciclo M5 deve emitir obrigatoriamente:
 Antes de planejar ou executar tarefas, consulte o artefato correspondente:
 
 - **Regras (`.agents/rules/` — 9 essenciais):** `aether-architecture-senior.mdc`, `aether-laya-decision.mdc`, `aether-risk-sizing.mdc`, `aether-orchestrator-infra.mdc`, `aether-devops-cloudops.mdc`, `aether-observability-telemetry.mdc`, `aether-settings-ssot.mdc`, `aether-testing-git.mdc`, `aether-surface-sync.mdc`.
-- **Habilidades (`.agents/skills/` — 8 essenciais):** `aether-laya-engine`, `aether-orchestrator-ops`, `aether-devops-cloudops`, `aether-observability-telemetry`, `aether-settings-change`, `aether-session-review`, `aether-precommit`, `aether-surface-sync`.
 - **Agentes Especialistas (`.agents/agents/` — 15 canonicos):** `arquiteto-de-software-senior.md`, `engenheiro-de-software-senior.md`, `python-senior.md`, `devops-senior.md`, `devops-cuda-senior.md`, `devops-docker-compose-senior.md`, `devops-github-actions-senior.md`, `devops-redis-senior.md`, `devops-telemetria-senior.md`, `devops-timescaledb-senior.md`, `ci-cd-senior.md`, `observabilidade-senior.md`, `logging-senior.md`, `qa-senior.md`, `testes-senior.md`.
 - **Documentacao Canonica:**
   - Estrategia Laya: `docs/strategy-laya.md`
@@ -159,4 +170,4 @@ Ao receber qualquer tarefa de codigo ou configuracao, execute na ordem:
 2. **Design:** Respeite estritamente os limites Hexagonal/DDD e o teto de 300 linhas por arquivo.
 3. **Implementacao:** Utilize Polars (nunca pandas), escreva docstrings completas (100% Interrogate) e mantenha zero emojis.
 4. **Validacao:** Execute a suite de testes unitarios garantindo **100% de cobertura** em `src/` e valide CUDA/runtime se houver impacto em inferencia.
-5. **Sincronizacao e Commit:** Atualize arquivos `.md`/`.mdc` afetados (`aether-surface-sync`) e finalize via `make app-commit` (Conventional Commits em PT-BR).
+5. **Sincronizacao e Commit:** Atualize arquivos `.md`/`.mdc` afetados (`aether-surface-sync.mdc`) e, quando o commit fizer parte da entrega, finalize via `make app-commit` (Conventional Commits em PT-BR).
