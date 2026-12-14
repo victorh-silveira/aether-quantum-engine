@@ -233,8 +233,26 @@ jobs:
       - name: Lint | Workflows
         uses: ./.github/actions/ci/workflows
 
-  sast:
-    name: CI - SAST (${{ matrix.label }})
+  sast-python:
+    name: CI - SAST (Python)
+    needs: [commitlint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Obter código fonte
+        uses: actions/checkout@v5
+      - name: Inicializar CodeQL (Python)
+        uses: github/codeql-action/init@v4
+        with:
+          languages: python
+      - name: Analisar CodeQL (Python)
+        uses: github/codeql-action/analyze@v4
+
+  sast-rust:
+    name: CI - SAST (Rust)
     needs: [commitlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -243,27 +261,19 @@ jobs:
       security-events: write
     env:
       PYO3_USE_ABI3_FORWARD_COMPATIBILITY: "1"
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Python
-            language: python
-          - label: Rust
-            language: rust
     steps:
       - name: Obter código fonte
         uses: actions/checkout@v5
-      - name: Inicializar CodeQL (${{ matrix.label }})
+      - name: Inicializar CodeQL (Rust)
         uses: github/codeql-action/init@v4
         with:
-          languages: ${{ matrix.language }}
-      - name: Analisar CodeQL (${{ matrix.label }})
+          languages: rust
+      - name: Analisar CodeQL (Rust)
         uses: github/codeql-action/analyze@v4
 
   provenance:
     name: CI - Proveniência
-    needs: [python, docker, shell, rust, workflows, sast]
+    needs: [python, docker, shell, rust, workflows, sast-python, sast-rust]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -358,7 +368,7 @@ jobs:
 
   pipeline-summary:
     name: CI - Resumo
-    needs: [commitlint, python, docker, shell, rust, workflows, sast, provenance, release]
+    needs: [commitlint, python, docker, shell, rust, workflows, provenance, release]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
