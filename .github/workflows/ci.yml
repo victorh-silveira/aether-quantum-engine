@@ -233,27 +233,37 @@ jobs:
       - name: Lint | Workflows
         uses: ./.github/actions/ci/workflows
 
-  sast-python:
-    name: CI - SAST (Python)
+  sast:
+    name: CI - SAST (${{ matrix.label }})
     needs: [commitlint]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
       security-events: write
+    env:
+      PYO3_USE_ABI3_FORWARD_COMPATIBILITY: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Python
+            language: python
+          - label: Rust
+            language: rust
     steps:
-      - name: Obter codigo fonte
+      - name: Obter código fonte
         uses: actions/checkout@v5
-      - name: Inicializar CodeQL
-        uses: github/codeql-action/init@v3
+      - name: Inicializar CodeQL (${{ matrix.label }})
+        uses: github/codeql-action/init@v4
         with:
-          languages: python
-      - name: Analisar CodeQL
-        uses: github/codeql-action/analyze@v3
+          languages: ${{ matrix.language }}
+      - name: Analisar CodeQL (${{ matrix.label }})
+        uses: github/codeql-action/analyze@v4
 
   provenance:
     name: CI - Proveniência
-    needs: [python, docker, shell, rust, workflows, sast-python]
+    needs: [python, docker, shell, rust, workflows, sast]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -348,7 +358,7 @@ jobs:
 
   pipeline-summary:
     name: CI - Resumo
-    needs: [commitlint, python, docker, shell, rust, workflows, sast-python, provenance, release]
+    needs: [commitlint, python, docker, shell, rust, workflows, sast, provenance, release]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
