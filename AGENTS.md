@@ -35,9 +35,9 @@ Aplique a [regra de engenharia](.agents/rules/engenharia-senior.mdc) e a [regra 
 
 Carregue skills dos catálogos globais em `~/.gemini/config/skills/` ou `~/.codex/skills/`. As regras do Aether ficam em `.agents/rules/`.
 
-- Sempre ativas — `caveman`, `handoff`, `dispatching-parallel-agents`, `subagent-driven-development`, `using-superpowers`, `writing-plans`, `executing-plans`, `ddd-hexagonal-architect`, `zero-defect-quality-gate`.
+- Sempre ativas — `caveman`, `handoff`, `dispatching-parallel-agents`, `subagent-driven-development`, `using-superpowers`, `writing-plans`, `executing-plans`, `domain-driven-design`.
 - Python, revisão e validação — `python-pro`, `pytest-skill`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `code-review`.
-- Infraestrutura e operação — `bash`, `docker-management`, `postgresql-optimization`, `prometheus-grafana`, `github-actions-advanced`.
+- Infraestrutura e operação — `bash`, `docker-management`, `postgres-ops`, `prometheus-grafana`, `github-actions`.
 
 Comece pela regra aplicável e pelas skills da tarefa. Leia os arquivos relevantes e delegue inspeções ou testes independentes com escopo definido. Consolide os resultados e as evidências com `handoff` antes de retomar em outra sessão.
 

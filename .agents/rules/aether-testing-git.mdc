@@ -32,6 +32,6 @@ Regra inviolavel de verificacao automatizada, qualidade estatica, higiene de rep
 3. Associe cada critério ao teste, ao resultado e à limitação observada. Rode a matriz de agentes para alterações do harness, `make app-test` para alterações de comportamento e os gates aplicáveis do Makefile. Use `test-driven-development`, `systematic-debugging` e `verification-before-completion`.
 
 ## 6. Diagnóstico do pre-commit
-- Consulte `docs/engineering-standards.md` e preserve a paridade CI/local com `github-actions-advanced`. Qualidade inclui `Ruff`, `Interrogate`, `Vulture`, teto de 300 linhas, JSON/YAML, sintaxe Bash e `clippy -D warnings`. Segurança inclui `Bandit` e `Gitleaks`. Testes incluem a suíte Python, a matriz de agentes e `cargo test`.
+- Consulte `docs/engineering-standards.md` e preserve a paridade CI/local com `github-actions`. Qualidade inclui `Ruff`, `Interrogate`, `Vulture`, teto de 300 linhas, JSON/YAML, sintaxe Bash e `clippy -D warnings`. Segurança inclui `Bandit` e `Gitleaks`. Testes incluem a suíte Python, a matriz de agentes e `cargo test`.
 - Corrija a causa no escopo afetado. Organize imports e formatação pelo Ruff, escreva docstrings em PT-BR, remova código morto e decomponha arquivos respeitando as fronteiras hexagonais. Cubra regressões deterministicamente e corrija segredos por meio de variáveis de ambiente.
 - Antes do commit, verifique a sincronização conforme `aether-surface-sync.mdc`, confirme a aprovação dos gates e use a mensagem no padrão da seção 3.

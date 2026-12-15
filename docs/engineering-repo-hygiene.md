@@ -2,7 +2,7 @@
 
 Runbook para morto comprovado, tooling (vulture/ruff), regra de negocio zumbi, sidecars e host WSL — sem quebrar DEMO/SSOT.
 
-Consulte `aether-testing-git.mdc` e as skills globais `zero-defect-quality-gate` e `verification-before-completion`.
+Consulte `aether-testing-git.mdc` e a skill global `verification-before-completion`.
 Deps: [`engineering-python-deps.md`](engineering-python-deps.md). CloudOps: [`engineering-devops-cloudops-senior.md`](engineering-devops-cloudops-senior.md).
 Fechamento: [`engineering-surface-sync.md`](engineering-surface-sync.md).
 
