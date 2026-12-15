@@ -2,7 +2,7 @@
 
 Documento SSOT do runtime do motor Aether no host. Complementa [`engineering-architecture-senior.md`](engineering-architecture-senior.md), [`engineering-python-deps.md`](engineering-python-deps.md) e [`AGENTS.md`](../AGENTS.md).
 
-Consulte `aether-architecture-senior.mdc` e as skills globais `python-pro`, `systematic-debugging` e `postgresql-optimization`.
+Consulte `aether-architecture-senior.mdc` e as skills globais `python-pro`, `systematic-debugging` e `postgres-ops`.
 
 ## Ambiente alvo
 

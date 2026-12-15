@@ -21,5 +21,5 @@ Regra inviolavel de infraestrutura, hardening de containers, persistencia e auto
 - **Makefile e WSL:** Manter `Makefile` compacto (App, CI/CD, Docker) com descricoes objetivas em uma frase e executar todos os scripts e automacoes exclusivamente via **WSL Bash**.
 
 ## 4. Validação operacional
-- Use `docker-management` e `postgresql-optimization`. No WSL, use `make docker-up`, `make docker-restart` e `make docker-logs` conforme a operação. Confirme seis serviços saudáveis com `infra/docker/sh/docker-smoke.sh`, o contrato Compose com `scripts/operations/qa/docker.py` e a idempotência das migrações. Valide scripts Bash com `bash -n`.
+- Use `docker-management` e `postgres-ops`. No WSL, use `make docker-up`, `make docker-restart` e `make docker-logs` conforme a operação. Confirme seis serviços saudáveis com `infra/docker/sh/docker-smoke.sh`, o contrato Compose com `scripts/operations/qa/docker.py` e a idempotência das migrações. Valide scripts Bash com `bash -n`.
 - Mantenha paridade do workflow `ci.yml` com lint, testes e verificações locais de Docker e sintaxe. Sincronize os artefatos conforme `aether-surface-sync.mdc`.
