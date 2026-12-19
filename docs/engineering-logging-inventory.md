@@ -9,8 +9,9 @@ Mapa SSOT das fontes de log do motor continuo Laya System 1. Contrato normativo:
 | Presentation | [`logger.py`](../src/presentation/terminal/logger.py) | `setup_logger` / `get_logger` | logger `AETH`, zero emojis |
 | Contexto | [`log_context.py`](../src/presentation/terminal/log_context.py) | `bind_log_context` | prefixo `[cN|SYM|t=...]` |
 | SSOT knobs | `config/settings.json` (`logging`) | `resolve_logging_config` | `level`, `log_file`, `quiet_channels` |
-| Ciclo Laya | [`cycle_indicators_logger.py`](../src/application/services/orchestrator/cycle_indicators_logger.py) | `INDICATORS`, `LAYA_DECISION`, `MODELO` | bloco multi-linha com 2 casas decimais |
-| Inferência Laya | [laya_context.py](../src/infrastructure/inference/laya_context.py) e [adaptador](../src/infrastructure/inference/laya_decision_adapter.py) | `LAYA_CONTEXT` | `sig` identifica o estado, `rubric` identifica as perguntas e `dropped` conta tokens descartados do estado |
+| Ciclo Laya | [`cycle_indicators_logger.py`](../src/application/services/orchestrator/cycle_indicators_logger.py) | `INDICATORS`, `LAYA_DECISION`, `MODELO` | período do ciclo e bloco multilinha com duas casas decimais |
+| Inferência Laya | [laya_context.py](../src/infrastructure/inference/laya_context.py) e [adaptador](../src/infrastructure/inference/laya_decision_adapter.py) | `LAYA_CONTEXT` | `g` informa o período da vela em segundos, `sig` identifica o estado, `rubric` identifica as perguntas e `dropped` conta tokens descartados do estado |
+| Auditoria do ciclo | [`laya_cycle_audit.py`](../src/application/services/orchestrator/laya_cycle_audit.py) | `M1_TIMING`, `LAYA_SHADOW`, `LAYA_BB` | Período derivado da cadência. `M1_TIMING` registra o epoch da vela, latências e orçamento de entrada. |
 | Decisao & Skip | [`trading_cycle_entry.py`](../src/application/services/orchestrator/trading_cycle_entry.py) | `INIT`, `SKIP \| ...`, `EXEC_ERR` | Filtro técnico antes de `proposal`. A recusa econômica após cotação informa payout, equilíbrio e edge. |
 | Sizing & Ordem | [`laya_quote_sizing.py`](../src/infrastructure/handlers/laya_quote_sizing.py) e [`execution_orders.py`](../src/application/services/orchestrator/execution_orders.py) | `KELLY`, `RECOVERY`, `EXEC` | stake final revalidada na Deriv |
 | Liquidacao & Stop | [`settlement_outcome.py`](../src/application/services/orchestrator/settlement_outcome.py) e [`settle_log.py`](../src/presentation/terminal/settle_log.py) | `SETTLE`, `STOP_WIN` | `STOP_WIN` disparado por `realized_session_pnl` |
@@ -31,3 +32,5 @@ Mapa SSOT das fontes de log do motor continuo Laya System 1. Contrato normativo:
 O evento `KELLY_RECOTACAO` identifica a aceitação de uma proposta conservadora na quarta tentativa, com stake efetiva e alvo recalculado.
 
 O evento `KELLY` identifica `source=BASE` quando o valor final vem da base percentual, inclusive na primeira ordem elegível da sessão.
+
+`SHADOW_M1` registra a fronteira e o retorno bruto CALL/PUT em USD por dólar cotado. O resumo por modelo informa operações hipotéticas, vitórias, lucro e estado da comparação.

@@ -76,4 +76,12 @@ docker_ui_ok "auditoria Rise/Fall M5"
   'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-scripts/011_laya_v6_audit_and_cleanup.sql >/dev/null'
 
 docker_ui_ok "saneamento SQL Laya v6.0.0"
+"${COMPOSE[@]}" exec -T -e PGOPTIONS='-c client_min_messages=warning' aether-core-data-timescaledb sh -c \
+  'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-scripts/012_laya_contract_labels.sql >/dev/null'
+
+docker_ui_ok "auditoria de rotulos contratuais Laya"
+"${COMPOSE[@]}" exec -T -e PGOPTIONS='-c client_min_messages=warning' aether-core-data-timescaledb sh -c \
+  'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-scripts/013_laya_m1_contract_audit.sql >/dev/null'
+
+docker_ui_ok "auditoria Rise/Fall M1"
 docker_ui_nl

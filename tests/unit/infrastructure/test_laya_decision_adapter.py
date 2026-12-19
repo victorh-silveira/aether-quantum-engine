@@ -17,9 +17,23 @@ from src.infrastructure.inference.laya_decision_adapter import (
     LayaDecisionAdapter,
     _compact_trading_settings,
     _extract_choice_probs,
+    average_symmetric_probs,
+    reverse_direction_questions,
     sanitize_settings_context,
 )
 from src.infrastructure.inference.laya_narrative import build_technical_narrative
+
+
+@pytest.mark.parametrize(("ema20", "expected"), [(101.0, TradeDirection.CALL), (99.0, TradeDirection.PUT)])
+def test_empate_pareado_desempata_pelas_emas(ema20, expected):
+    """Mantém o desempate operacional ao combinar duas inferências simétricas."""
+    result = {"answers": {"direction": {"probabilities": {"CALL": 0.5, "PUT": 0.5}}}}
+    assert average_symmetric_probs(result, result, {"ema_20": ema20, "ema_50": 100.0})[:3] == (
+        expected,
+        0.5,
+        0.5,
+    )
+    assert reverse_direction_questions({"metadado": "texto"}) == {"metadado": "texto"}
 
 
 def _sample_candles() -> list[Candle]:
@@ -61,7 +75,7 @@ def test_sanitize_settings_removes_sensitive_keys():
             "risk_management": {"params": {"min_stake_pct": 0.01}},
         }
     )
-    assert compact == {"duration_m": 5}
+    assert compact == {"duration_m": 5, "signal_period_seconds": 300}
 
 
 def test_build_technical_narrative_covers_all_regimes():
@@ -104,7 +118,7 @@ def test_build_technical_narrative_covers_all_regimes():
         and "bullish background" in bull
         and "upper extension" in bull
         and "latest completed close=105.00" in bull
-        and "Close-to-close changes (oldest first): [+1.00, +1.00, +1.00]" in bull
+        and "Close-to-close changes (oldest first): [+1.000, +1.000, +1.000]" in bull
         and "CALL" not in bull
         and "PUT" not in bull
     )
@@ -254,9 +268,13 @@ async def test_laya_decision_adapter_decide_async(monkeypatch, caplog):
     )
     adapter = LayaDecisionAdapter(agent=fake)
     dec = await adapter.decide(
-        "R_10", _sample_candles(), {"ema_20": 100.0, "ema_50": 101.0}, {"anchor": "R_10", "api_key": "x"}
+        "R_10",
+        _sample_candles(),
+        {"ema_20": 100.0, "ema_50": 101.0},
+        {"anchor": "R_10", "api_key": "x", "data_handler": {"micro_granularity": 60}},
     )
-    assert f"sig=test rubric={LAYA_RUBRIC_VERSION} tokens=100 dropped=0" in caplog.text
+    assert f"LAYA_CONTEXT | sig=test rubric={LAYA_RUBRIC_VERSION}" in caplog.text
+    assert "LAYA_CONTEXT | tokens=100 dropped=0" in caplog.text
     assert dec.direction is TradeDirection.PUT
     assert dec.probability == pytest.approx(0.70)
     assert "duration_m" in fake.last_state[0]["settings"]
@@ -339,7 +357,7 @@ def test_build_technical_narrative_neutral_macd_mixed_rsi_doji_and_custom_config
     )
     assert "(neutral, dHist=+0.00)" in text
     assert "(mixed)" in text
-    assert "FLAT(+0.00)" in text
+    assert "FLAT(+0.000)" in text
     assert "EMA8=" in text and "ADX12=" in text and "RSI6=" in text
 
 
@@ -390,3 +408,13 @@ def test_build_technical_narrative_distinguishes_trend_continuation_from_rejecti
     )
     assert "bearish momentum" not in bear_reject
     assert "bearish continuation" not in bear_reject
+
+
+def test_contexto_preserva_milesimos_do_indice():
+    """Mantém a direção de uma mudança menor que um centavo no contexto."""
+    from src.infrastructure.inference.laya_decision_adapter import build_laya_state
+
+    bars = [Candle("R_10", 100.0, 100.002, 99.999, 100.001, datetime.now(UTC), 1764000000)]
+    state = build_laya_state("R_10", bars, {"close": 100.001}, {"data_handler": {"micro_granularity": 60}})
+    assert state["recent_candles"][0]["d"] == 0.001
+    assert "close=100.001" in state["analysis"] and "UP(+0.001)" in state["analysis"]

@@ -157,8 +157,7 @@ class SettlementOrphanCleaner:
             return
         kept, orphans = prune_orphan_contract_ids(active_ids, getattr(state, "active_contracts", {}) or {})
         risk.active_contract_ids = kept
-        if orphans:
-            clear_contract_metadata(orphans, risk)
+        clear_contract_metadata(orphans, risk)
 
 
 async def start_settlement_worker(orch: Any) -> None:

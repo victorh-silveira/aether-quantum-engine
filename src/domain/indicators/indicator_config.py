@@ -1,4 +1,4 @@
-"""Configuracao imutavel SSOT para periodos e janelas dos indicadores M5."""
+"""Configuração imutável dos períodos e das janelas dos indicadores, em barras."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass(frozen=True, slots=True)
 class IndicatorConfig:
-    """Parametros multiescala calibrados para horizonte de 1 vela M5 (300s)."""
+    """Parâmetros multiescala preservados da configuração histórica M5."""
 
     bars_window: int = 250
     ema_ultra_fast: int = 3

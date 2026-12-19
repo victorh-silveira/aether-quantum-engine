@@ -5,6 +5,16 @@ import pytest
 from src.infrastructure.state.state_manager import SessionState, StateManager
 
 
+def test_estado_sem_espelho_local(tmp_path):
+    """Mantém o estado em memória quando a persistência local foi desativada."""
+    path = tmp_path / "session_state.json"
+    manager = StateManager(path, persist_local=False)
+    manager.reset_session_metrics(1000.0, 20.0)
+    assert manager.state.initial_balance == 1000.0
+    assert manager.load_state() is False
+    assert not path.exists()
+
+
 def test_session_state_properties():
     state = SessionState()
     assert state.initial_session_balance == 0.0

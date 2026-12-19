@@ -31,6 +31,27 @@ def _contract_type(payload: dict[str, Any], direction: str) -> str | None:
     return side if side in {"CALL", "PUT"} else None
 
 
+def _laya_attribution(payload: dict[str, Any]) -> dict[str, Any]:
+    """Preserva metadados da decisao junto da cotacao usada pela compra."""
+    return {
+        "laya_signal_epoch": _integer(payload, "laya_signal_epoch"),
+        "laya_signal_period_seconds": _integer(payload, "laya_signal_period_seconds"),
+        "laya_contract_duration_seconds": _integer(payload, "laya_contract_duration_seconds"),
+        "laya_signal_signature": payload.get("laya_signal_signature"),
+        "laya_score_call": _number(payload, "laya_score_call"),
+        "laya_score_put": _number(payload, "laya_score_put"),
+        "laya_p_win_selected": _number(payload, "laya_p_win_selected"),
+        "laya_p_win_lower": _number(payload, "laya_p_win_lower"),
+        "laya_calibration_id": payload.get("laya_calibration_id"),
+        "laya_execution_mode": payload.get("laya_execution_mode"),
+        "laya_study_id": payload.get("laya_study_id"),
+        "model_version": payload.get("model_version"),
+        "quote_price": _number(payload, "quote_price"),
+        "quote_payout": _number(payload, "quote_payout"),
+        "quote_ev": _number(payload, "quote_ev"),
+    }
+
+
 def open_audit_row(
     payload: dict[str, Any],
     *,
@@ -55,7 +76,7 @@ def open_audit_row(
         "buy_price": _number(payload, "buy_price"),
         "payout": _number(payload, "payout"),
         "settlement_source": "pending",
-        "model_version": payload.get("model_version"),
+        **_laya_attribution(payload),
         "signal_prob": _number(payload, "signal_prob"),
         "proposal_id": payload.get("proposal_id"),
         "contract_type": _contract_type(payload, direction),
@@ -90,6 +111,7 @@ def settlement_audit_row(
         "exit_tick_time": _integer(payload, "exit_spot_time", "exit_tick_time"),
         "buy_price": _number(payload, "buy_price"),
         "payout": _number(payload, "payout"),
+        **_laya_attribution(payload),
         "signal_prob": float(signal_prob) if signal_prob is not None else None,
         "profit": _number(payload, "profit"),
         "status": str(payload["status"]) if payload.get("status") is not None else None,

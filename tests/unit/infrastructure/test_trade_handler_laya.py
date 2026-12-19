@@ -86,6 +86,32 @@ async def test_final_proposal_requires_broker_price():
     handler.ws.send.assert_awaited_once()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("proposal_payout", [None, 10])
+async def test_non_laya_purchase_does_not_cache_missing_or_invalid_quote_rate(proposal_payout):
+    """Conserva o contrato genérico quando a taxa da proposta não é utilizável."""
+    handler = _handler()
+    handler.ws.send.side_effect = [
+        {"proposal": {"id": "p", "ask_price": 10, "payout": proposal_payout}},
+        {"buy": {"contract_id": 7, "buy_price": 10, "payout": 18}},
+    ]
+    result = await handler.buy_with_parameters("R_10", TradeDirection.CALL, 10)
+    assert result.contract_id == 7
+    assert handler.latest_payout_rate is None
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_without_intent_preserves_broker_error():
+    """Propaga limite de uso do broker sem possuir reserva para liberar."""
+    handler = _handler()
+    handler.ws.send.side_effect = [
+        {"proposal": {"id": "p", "ask_price": 10, "payout": 18}},
+        DerivRateLimitError(),
+    ]
+    with pytest.raises(DerivRateLimitError):
+        await handler.buy_with_parameters("R_10", TradeDirection.CALL, 10)
+
+
 def test_requests_and_duration_and_quote_guard_helpers():
     assert resolve_api_contract_type(TradeDirection.CALL, {"contract_type": "MULTIPLIER"}) == "MULTUP"
     assert resolve_api_contract_type(TradeDirection.PUT, {"contract_type": "MULTIPLIER"}) == "MULTDOWN"
@@ -113,10 +139,12 @@ def test_requests_and_duration_and_quote_guard_helpers():
 
     require_current_signal_candle({})
     with pytest.raises(RuntimeError, match="Periodo do sinal invalido"):
-        require_current_signal_candle({"_signal_candle_epoch": 1, "_indicator_period_seconds": 60})
+        require_current_signal_candle({"_signal_candle_epoch": 1, "_indicator_period_seconds": 59})
     with patch("src.infrastructure.handlers.trade_handler_requests.time.time", return_value=1764000010.0):
         expected = (1764000010 // 300) * 300 - 300
         require_current_signal_candle({"_signal_candle_epoch": expected, "_indicator_period_seconds": 300})
+        expected_m1 = (1764000010 // 60) * 60 - 60
+        require_current_signal_candle({"_signal_candle_epoch": expected_m1, "_indicator_period_seconds": 60})
         with pytest.raises(RuntimeError, match="Sinal expirou"):
             require_current_signal_candle({"_signal_candle_epoch": expected - 300, "_indicator_period_seconds": 300})
 

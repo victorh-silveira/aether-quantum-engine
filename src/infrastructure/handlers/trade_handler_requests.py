@@ -66,7 +66,7 @@ def require_current_signal_candle(parameters: dict) -> None:
     if epoch is None:
         return
     period = int(parameters.get("_indicator_period_seconds") or 300)
-    if period not in (300, 900, 3600):
+    if period not in (60, 300, 900, 3600):
         raise RuntimeError("Periodo do sinal invalido")
     now = time.time()
     expected = int(now // period) * period - period
@@ -84,6 +84,6 @@ async def await_current_signal_candle(parameters: dict) -> None:
     if epoch is not None:
         period = int(parameters.get("_indicator_period_seconds") or 300)
         remaining = int(epoch) + period - time.time()
-        if period in (300, 900, 3600) and 0.0 < remaining <= 2.0:
+        if period in (60, 300, 900, 3600) and 0.0 < remaining <= 2.0:
             await asyncio.sleep(remaining)
     require_current_signal_candle(parameters)

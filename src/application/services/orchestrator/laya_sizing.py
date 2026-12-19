@@ -2,37 +2,48 @@
 
 from typing import Any
 
-from src.domain.risk.kelly_recovery import bankroll_base_stake, sizing_from_config
+from src.domain.models.laya_execution import LayaExecutionMode, laya_contract_duration_seconds
+from src.domain.risk.kelly_recovery import StakeSizing, bankroll_base_stake
+from src.domain.risk.laya_stake import demo_stake_sizing
 
 
 class PreliminaryQuoteUnavailableError(RuntimeError):
     """A Deriv não retornou uma cotação utilizável para o sinal."""
 
 
-def is_initial_laya_order(orch: Any) -> bool:
-    """Identifica a primeira entrada, antes de qualquer liquidação da sessão."""
+def _is_initial_laya_order(orch: Any) -> bool:
+    """Identifica a primeira entrada, antes de qualquer liquidacao da sessao."""
     return not (getattr(orch, "_session_wins", 0) or getattr(orch, "_session_losses", 0))
 
 
-async def quote_laya_sizing(orch: Any, decision: Any) -> Any:
+async def quote_laya_sizing(
+    orch: Any, decision: Any, *, mode: LayaExecutionMode, probability: float | None, formal_study: bool = False
+) -> StakeSizing:
     """Consulta payout real sem comprar e calcula stake inicial de referencia."""
     config = orch.config.get("risk_management", {})
-    minimum = float(config.get("params", {}).get("stake_min", 1.0))
-    base_pct = float(config.get("kelly", {}).get("base_pct", 0.0))
-    amount = max(minimum, bankroll_base_stake(float(orch.state.balance), base_pct)) if base_pct > 0 else minimum
+    params = config.get("params", {})
+    minimum = float(params.get("stake_min", 1.0))
+    duration = laya_contract_duration_seconds(orch.config) // 60
+    if mode == "shadow" or (mode == "kelly" and probability is None):
+        raise PreliminaryQuoteUnavailableError("LAYA_SIZING evidência de compra ausente")
+    balance = float(orch.state.balance)
+    base_pct = float(config.get("kelly", {}).get("base_pct", 0.0) or 0.0)
+    amount = 1.0 if formal_study else max(minimum, bankroll_base_stake(balance, base_pct))
     quote = await orch.trade_handler.fetch_proposal_snapshot(
-        decision.symbol, decision.direction, amount, {"duration": 5, "duration_unit": "m"}
+        decision.symbol, decision.direction, amount, {"duration": duration, "duration_unit": "m"}
     )
     if quote is None:
         raise PreliminaryQuoteUnavailableError("LAYA_SIZING cotacao preliminar invalida")
-    return sizing_from_config(
-        float(orch.state.balance),
-        decision.probability,
+    eff_prob = probability if probability is not None else float(getattr(decision, "probability", 0.5))
+    pending = float(getattr(getattr(orch, "risk_manager", None), "pending_loss", 0.0) or 0.0)
+    return demo_stake_sizing(
+        balance,
         float(quote["rate"]),
-        float(orch.risk_manager.pending_loss),
         config,
-        initial=is_initial_laya_order(orch),
-        paroli_step=int(getattr(orch.risk_manager, "paroli_step", 0) or 0),
-        paroli_last_stake=float(getattr(orch.risk_manager, "paroli_last_stake", 0.0) or 0.0),
-        paroli_last_profit=float(getattr(orch.risk_manager, "paroli_last_profit", 0.0) or 0.0),
+        mode,
+        eff_prob,
+        minimum,
+        pending_loss=pending,
+        initial=_is_initial_laya_order(orch),
+        formal_study=formal_study,
     )

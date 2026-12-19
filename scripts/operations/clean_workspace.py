@@ -33,8 +33,30 @@ from scripts.operations.quality_checks import (
 RemoveFn = Callable[[Path], None]
 PRESERVED_DATA_CHILDREN = frozenset({"deriv", "dl"})
 DOCKER_BIND_MOUNTS_RELATIVE = (Path("infra") / "docker" / "meta-models",)
-_CACHE_NAMES = (".pytest_cache", ".ruff_cache", ".coverage", "htmlcov", "dist", "build", ".mypy_cache")
-_SKIP_WALK_DIRS = frozenset({".venv", "venv", ".git", ".idea", ".vscode"})
+_CACHE_NAMES = frozenset(
+    {
+        ".cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".coverage",
+        ".mypy_cache",
+        ".hypothesis",
+        ".hypothesys",
+        ".mutmut-cache",
+        ".tox",
+        ".eggs",
+        ".stryker-tmp",
+        ".ipynb_checkpoints",
+        "coverage.json",
+        "coverage.xml",
+        "htmlcov",
+        "dist",
+        "build",
+        "mutants",
+        "target",
+    }
+)
+_SKIP_WALK_DIRS = frozenset({".venv", "venv", "env", "node_modules", ".git", ".idea", ".vscode", "data"})
 _STAGE_MODULES: dict[str, tuple[str, ...]] = {
     "lint": ("ruff", "interrogate", "vulture", "radon"),
     "test": ("torch", "coverage", "pytest", "xdist", "pytest_cov", "mutmut"),
@@ -101,6 +123,8 @@ def build_safe_remove(repo_root: Path):
     preserved = docker_bind_mount_roots(repo_root)
 
     def safe_remove(path: Path) -> None:
+        if not path.resolve().is_relative_to(repo_root.resolve()) or path.resolve() == repo_root.resolve():
+            raise ValueError(f"Limpeza fora dos limites do checkout: {path}")
         if is_git_internal_path(path, repo_root):
             print(f"Preservado diretorio interno Git: {path}")
             return
@@ -108,14 +132,14 @@ def build_safe_remove(repo_root: Path):
             print(f"Preservado bind mount Docker: {path}")
             return
         try:
-            if path.is_dir():
+            if path.is_dir() and not path.is_symlink():
                 shutil.rmtree(path)
                 print(f"Removido diretório: {path}")
             else:
                 path.unlink()
                 print(f"Removido arquivo: {path}")
-        except Exception as exc:
-            print(f"Erro ao remover {path}: {exc}")
+        except FileNotFoundError:
+            return
 
     return safe_remove, preserved
 
@@ -317,21 +341,25 @@ def clean_python_artifacts(scan_root: Path, safe_remove: RemoveFn, repo_root: Pa
             if entry not in _SKIP_WALK_DIRS and not is_docker_bind_mount(Path(root) / entry, repo_root)
         ]
         for entry in list(dirs):
-            if entry == "__pycache__":
+            if entry == "__pycache__" or entry in _CACHE_NAMES or entry.endswith(".egg-info"):
                 safe_remove(Path(root) / entry)
                 dirs.remove(entry)
         for filename in files:
-            if filename.endswith((".pyc", ".pyo", ".pyd")):
+            if filename in _CACHE_NAMES or filename.startswith(".coverage.") or filename.endswith((".pyc", ".pyo")):
                 safe_remove(Path(root) / filename)
 
 
 def clean_workspace_artifacts(app_root: Path, repo_root: Path, safe_remove: RemoveFn, *, light: bool = False) -> None:
-    for scan_root in (app_root, repo_root):
+    for scan_root in dict.fromkeys((app_root, repo_root)):
         clean_named_caches(scan_root, safe_remove)
         clean_python_artifacts(scan_root, safe_remove, repo_root)
     logs_dir = repo_root / "logs"
     if logs_dir.exists():
         safe_remove(logs_dir)
+    for name in ("state.json", "session_state.json", "state.json.tmp", "session_state.json.tmp"):
+        path = repo_root / "data" / name
+        if path.exists():
+            safe_remove(path)
     if not light:
         app_data = app_root / "data"
         if app_data.exists():

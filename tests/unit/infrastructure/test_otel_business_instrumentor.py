@@ -322,7 +322,7 @@ def test_business_metrics_session_uptime_and_stop_win():
 def test_business_metrics_instrumentor_sre_and_laya_metrics():
     instrumentor = BusinessMetricsInstrumentor()
     instrumentor.record_cycle("R_10", is_execution=True, reason="ok", duration_ms=420.0)
-    instrumentor.runtime.record_laya_inference(350.5, tokens=392, dropped=0)
+    instrumentor.runtime.record_laya_inference(350.5, tokens=392, dropped=0, period_seconds=60)
     instrumentor.runtime.record_gpu_vram(6_800_000_000, 8_589_934_592)
     instrumentor.runtime.record_spot_slippage(0.12, vetoed=True)
     instrumentor.runtime.record_event_loop_lag(1.5)
@@ -330,6 +330,7 @@ def test_business_metrics_instrumentor_sre_and_laya_metrics():
     instrumentor.runtime.record_infra_health("redis", ok=True)
     payload = instrumentor.format_prometheus_metrics()
     assert "aether_laya_inference_latency_ms 350.500" in payload
+    assert "aether_laya_signal_period_seconds 60" in payload
     assert "aether_laya_context_tokens 392" in payload
     assert "aether_gpu_vram_free_bytes 6800000000" in payload
     assert "aether_exec_spot_slippage_vetos_total 1" in payload

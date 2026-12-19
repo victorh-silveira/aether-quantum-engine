@@ -173,12 +173,10 @@ async def test_engine_mode_persistence_reconnect_and_cycle_entry_edges():
     from src.application.services.orchestrator.engine_mode import training_enabled
     from src.application.services.orchestrator.orchestrator_persistence import persist_full_state_unlocked
     from src.application.services.orchestrator.reconnect_cycle_release import release_trading_cycle_after_reconnect
-    from src.application.services.orchestrator.trading_cycle_entry import (
-        _closed_m5_candles,
-        run_trading_cycle_if_ready,
-    )
+    from src.application.services.orchestrator.trading_cycle_entry import run_trading_cycle_if_ready
     from src.application.services.orchestrator.trading_cycle_entry_guards import (
         check_and_clear_boundary_cooldown,
+        closed_cycle_candles,
         cycle_cadence_seconds,
         mark_cycle_attempt_complete,
         trading_cycle_entry_allowed,
@@ -233,7 +231,6 @@ async def test_engine_mode_persistence_reconnect_and_cycle_entry_edges():
         is False
     )
 
-    # _closed_m5_candles & _execute_laya_cycle edges
     orch_c = SimpleNamespace(
         anchor="R_10",
         _active_cycle_id=1,
@@ -254,9 +251,9 @@ async def test_engine_mode_persistence_reconnect_and_cycle_entry_edges():
         executor=SimpleNamespace(execute_laya_order=AsyncMock()),
         logger=MagicMock(),
     )
-    assert _closed_m5_candles(orch_c, "R_10") == []
+    assert closed_cycle_candles(orch_c, "R_10") == []
     with pytest.raises(AttributeError):
-        _closed_m5_candles(SimpleNamespace(stream=SimpleNamespace()), "R_10")
+        closed_cycle_candles(SimpleNamespace(stream=SimpleNamespace()), "R_10")
     with (
         patch("src.application.services.orchestrator.trading_cycle_entry.process_redis_settlement_queue", AsyncMock()),
         patch(

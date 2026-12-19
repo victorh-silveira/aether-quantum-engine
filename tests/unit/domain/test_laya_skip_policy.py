@@ -285,13 +285,14 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     from src.shared.settings_io import load_settings_json
 
     cfg = load_settings_json()
-    assert cfg["laya"]["skip_policy"]["enabled"] is True
-    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.52
+    assert cfg["laya"]["skip_policy"]["enabled"] is False
+    assert cfg["laya"]["skip_policy"]["min_probability"] == 0.0
     strict_cfg = {
         "laya": {
             "skip_policy": {
                 **cfg["laya"]["skip_policy"],
                 "enabled": True,
+                "min_probability": 0.52,
                 "max_probability": 0.695,
                 "max_counter_body_atr": 0.55,
                 "max_counter_wick_atr": 0.4,
@@ -332,7 +333,7 @@ def test_settings_skip_policy_blocks_c4_wick_and_c5_counter_momentum():
     )
     assert c3_trend.should_skip is False
 
-    assert cfg["laya"]["skip_policy"]["enabled"] is True
+    assert cfg["laya"]["skip_policy"]["enabled"] is False
     c16_cfg = {
         "laya": {
             "skip_policy": {"enabled": True, "bb_extreme_margin": 0.08, "bb_extreme_requires_counter_candle": True}
@@ -438,6 +439,7 @@ def test_skip_policy_lateral_regime_and_strong_directional_counter_trend():
         "laya": {
             "skip_policy": {
                 **base_cfg["laya"]["skip_policy"],
+                "enabled": True,
                 "min_probability": 0.54,
                 "trend_min_probability": 0.53,
                 "trend_min_er": 0.3,

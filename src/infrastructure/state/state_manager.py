@@ -65,9 +65,9 @@ class SessionState:
 class StateManager:
     """Gerencia a persistencia fisica do estado da sessao e validacoes de limites."""
 
-    def __init__(self, file_path: str | Path | None = None):
+    def __init__(self, file_path: str | Path | None = None, *, persist_local: bool = True):
         actual_path = file_path if file_path is not None else repo_path("data", "session_state.json")
-        self.persistence = PersistenceManager(actual_path)
+        self.persistence = PersistenceManager(actual_path) if persist_local else None
         self.state = SessionState()
         self.logger = logging.getLogger("AETH")
         self._state_lock = asyncio.Lock()
@@ -115,7 +115,7 @@ class StateManager:
 
     def load_state(self) -> bool:
         """Carrega metricas da sessao do disco."""
-        data = self.persistence.load()
+        data = self.persistence.load() if self.persistence is not None else None
         if data:
             self.state.initial_balance = float(data.get("initial_balance", 0.0))
             self.mirror_balance(float(data.get("current_balance", 0.0)))
@@ -137,4 +137,5 @@ class StateManager:
             "stop_win_triggered": self.state.stop_win_triggered,
             "realized_session_pnl": self.state.realized_session_pnl,
         }
-        self.persistence.save(data)
+        if self.persistence is not None:
+            self.persistence.save(data)

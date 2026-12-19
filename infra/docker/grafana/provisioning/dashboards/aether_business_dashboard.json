@@ -31,7 +31,7 @@
       },
       "id": 100,
       "panels": [],
-      "title": "KPIs da Sessao (R_10 M5)",
+      "title": "KPIs da Sessao (R_10 M1)",
       "type": "row"
     },
     {
@@ -686,7 +686,7 @@
       },
       "id": 102,
       "panels": [],
-      "title": "Evolucao Operacional M5",
+      "title": "Evolucao Operacional M1",
       "type": "row"
     },
     {
@@ -897,7 +897,7 @@
     "aether",
     "laya",
     "r10",
-    "m5",
+    "m1",
     "business"
   ],
   "templating": {
@@ -908,7 +908,7 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "Aether | Laya System 1 - Operacao R_10 M5",
+  "title": "Aether | Laya System 1 - Operacao R_10 M1",
   "uid": "aether-laya-business-v6",
   "version": 1
 }

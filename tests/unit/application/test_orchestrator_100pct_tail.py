@@ -58,6 +58,7 @@ async def test_tail_ws_bootstrap_and_warmup_and_signatures():
             ),
         ),
         ws=SimpleNamespace(connect=AsyncMock(), is_running=True, ws=None),
+        trade_handler=SimpleNamespace(),
         risk_manager=RiskManager({"params": {"stake_min": 1.0}}),
         state=SimpleNamespace(balance=0.0),
         logger=MagicMock(),
@@ -345,7 +346,7 @@ async def test_tail_settlement_queue_orders_and_post_cycle():
 
 
 @pytest.mark.asyncio
-async def test_tail_final_40_lines_for_100_percent():
+async def test_tail_final_40_lines_for_100_percent(monkeypatch):
     from datetime import UTC, datetime
 
     from src.application.services.orchestrator.settlement_reconciliation import _settle_from_profit_burst
@@ -608,7 +609,7 @@ async def test_tail_final_40_lines_for_100_percent():
     o_tce = SimpleNamespace(
         anchor="R_10",
         _active_cycle_id=1,
-        config={"laya": {"stake_min": 100.0}},
+        config={"laya": {"execution_mode": "kelly", "stake_min": 100.0}},
         stream=SimpleNamespace(
             get_closed_candles=lambda s, g: [SimpleNamespace(epoch=300), SimpleNamespace(epoch=600)]
         ),
@@ -628,6 +629,9 @@ async def test_tail_final_40_lines_for_100_percent():
         ),
         state=SimpleNamespace(balance=1.0),
         logger=MagicMock(),
+    )
+    monkeypatch.setattr(
+        tce, "study_evidence", lambda *_: SimpleNamespace(study_id="estudo", prob_lower=0.56, prob_win=0.61)
     )
     with (
         patch(
@@ -669,6 +673,13 @@ async def test_tail_final_40_lines_for_100_percent():
         delattr(o_tce, "business_instrumentor")
 
     o_tce.executor = SimpleNamespace(execute_laya_order=AsyncMock(side_effect=RuntimeError("order err")))
+    relogio = [901.0]
+
+    async def cotacao_apos_o_prazo(*_args, **_kwargs):
+        """Simula a resposta da proposta no fim da janela do sinal."""
+        relogio[0] = 915.0
+        return SimpleNamespace(stake=10.0)
+
     with (
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.compute_indicators",
@@ -690,11 +701,10 @@ async def test_tail_final_40_lines_for_100_percent():
             AsyncMock(return_value=SimpleNamespace(stake=10.0)),
         ),
         patch("src.application.services.orchestrator.trading_cycle_entry.log_laya_cycle_decision"),
-        patch.object(tce, "time", SimpleNamespace(time=lambda: 901.0, monotonic=lambda: 0.0)),
-        patch.object(tce, "m5_boundary_epoch", return_value=900),
+        patch.object(tce, "time", SimpleNamespace(time=lambda: relogio[0], monotonic=lambda: 0.0)),
     ):
         assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
-        with patch.object(tce, "m5_boundary_epoch", return_value=1200):
+        with patch.object(tce, "quote_laya_sizing", AsyncMock(side_effect=cotacao_apos_o_prazo)):
             assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
         o_tce.executor.execute_laya_order.assert_awaited_once()
     with (

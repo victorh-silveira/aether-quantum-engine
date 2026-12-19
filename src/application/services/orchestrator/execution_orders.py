@@ -13,9 +13,16 @@ from src.application.services.orchestrator.execution_proposal import (
     proposal_retry_scales,
     proposal_stake_attempts,
 )
-from src.application.services.orchestrator.laya_sizing import is_initial_laya_order
+from src.application.services.orchestrator.laya_study_cycle import record_study_cycle
 from src.application.services.orchestrator.purchase_intent import PurchaseIntent
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
+from src.domain.models.laya_execution import (
+    LayaEntryWindow,
+    laya_contract_duration_seconds,
+    laya_cycle_granularity,
+    laya_entry_window_seconds,
+    laya_execution_mode,
+)
 from src.domain.models.trade import Contract, TradeDirection
 from src.infrastructure.handlers.trade_handler_errors import (
     PurchaseOutcomeUnknownError,
@@ -34,16 +41,6 @@ async def _subscribe_open_contract_background(ws: Any, contract_id: int, *, time
         logger.warning("[%s] SETTLE.settle_subscribe: subscribe cid=%s falhou: %s", cid, int(contract_id), exc)
 
 
-def _aligned_m5_duration(duration: int, signal_epoch: Any, now: float | None = None) -> tuple[int, str]:
-    """Alinha expiracao a fronteira M5 (epoch + 600) em segundos para eliminar deriva acumulada."""
-    if int(duration) == 5 and isinstance(signal_epoch, (int, float)) and int(signal_epoch) > 0:
-        current = time.time() if now is None else float(now)
-        remaining = int(int(signal_epoch) + 600 - current)
-        if 15 <= remaining < 300:
-            return remaining, "s"
-    return int(duration), "m"
-
-
 async def place_order(
     executor: Any,
     symbol: str,
@@ -58,48 +55,63 @@ async def place_order(
     exec_cfg = executor.orch.config.get("orchestrator", {}).get("execution", {})
     risk_cfg = executor.orch.config.get("risk_management", {})
     stake_min = float(risk_cfg.get("params", {}).get("stake_min", 1.0))
-    order_duration, order_unit = _aligned_m5_duration(duration, (metrics or {}).get("_order_candle_epoch"))
     params: dict[str, Any] = {
         "contract_type": "CALL",
-        "duration": order_duration,
-        "duration_unit": order_unit,
+        "duration": duration,
+        "duration_unit": "m",
         "stake_min": stake_min,
     }
     if metrics and "laya_probability" in metrics:
-        params["_laya_sizing"] = {
-            "probability": metrics["laya_probability"],
-            "pending": executor.orch.risk_manager.pending_loss,
-            "config": risk_cfg,
-            "initial": is_initial_laya_order(executor.orch),
-            "paroli_step": int(getattr(executor.orch.risk_manager, "paroli_step", 0) or 0),
-            "paroli_last_stake": float(getattr(executor.orch.risk_manager, "paroli_last_stake", 0.0) or 0.0),
-            "paroli_last_profit": float(getattr(executor.orch.risk_manager, "paroli_last_profit", 0.0) or 0.0),
-            "on_balance": lambda bal: setattr(executor.orch.state, "balance", float(bal)),
-        }
-        params["_signal_candle_epoch"] = metrics.get("_order_candle_epoch")
-        skip_policy = executor.orch.config.get("laya", {}).get("skip_policy", {})
-        max_delay = float(skip_policy.get("max_entry_delay_seconds", 0.0) or 0.0)
-        params["entry_window_seconds"] = max_delay if skip_policy.get("enabled") and max_delay > 0 else 300
-        if "market_ws" in vars(executor.orch):
-            params["entry_window_seconds"] = min(30, params["entry_window_seconds"])
-            params["_purchase_intent"] = PurchaseIntent(
-                executor.orch, symbol, params["_signal_candle_epoch"], direction.name
-            )
-        params["_indicator_model_version"] = metrics.get("laya_model_version", "convaiinnovations/laya")
-        max_slip_atr = float(exec_cfg.get("max_adverse_spot_slippage_atr", 0.0) or 0.0)
-        if max_slip_atr > 0.0 and metrics.get("candle_close") is not None and metrics.get("atr_14") is not None:
-            params["_laya_spot_guard"] = {
-                "candle_close": float(metrics["candle_close"]),
-                "atr_14": float(metrics["atr_14"]),
-                "max_slip_atr": max_slip_atr,
-            }
-    attempts = proposal_stake_attempts(float(stake), stake_min, proposal_retry_scales(exec_cfg))
+        mode = laya_execution_mode(executor.orch.config)
+        evidence = metrics.get("study_evidence")
+        if mode == "shadow" or evidence is None:
+            return None
+        gran = laya_cycle_granularity(executor.orch.config)
+        window = LayaEntryWindow(
+            int(metrics["_order_candle_epoch"]), laya_entry_window_seconds(executor.orch.config), gran
+        )
+        if window.remaining(time.time()) <= 0.0:
+            return None
+        contract_seconds = laya_contract_duration_seconds(executor.orch.config)
+        params.update(
+            duration=contract_seconds // 60,
+            _laya_window=window,
+            _laya_study=evidence,
+            _purchase_intent=PurchaseIntent(
+                executor.orch,
+                symbol,
+                window.candle_epoch,
+                direction.name,
+                signal_period_seconds=gran,
+                duration_seconds=contract_seconds,
+                cycle_closed_at=window.closed_at,
+            ),
+            laya_score_call=metrics["laya_prob_call"],
+            laya_score_put=metrics["laya_prob_put"],
+            _laya_pending_loss=float(getattr(getattr(executor.orch, "risk_manager", None), "pending_loss", 0.0) or 0.0),
+            _laya_initial=not (
+                getattr(executor.orch, "_session_wins", 0) or getattr(executor.orch, "_session_losses", 0)
+            ),
+            _laya_spot_guard={
+                "candle_close": metrics.get("candle_close"),
+                "atr_14": metrics.get("atr_14"),
+                "max_slip_atr": float(exec_cfg.get("max_adverse_spot_slippage_atr", 0.15)),
+                "signal_signature": metrics["laya_signal_signature"],
+            },
+        )
+    attempts = (
+        [float(stake)]
+        if "_laya_study" in params
+        else proposal_stake_attempts(float(stake), stake_min, proposal_retry_scales(exec_cfg))
+    )
     if not attempts:
         return None
     contract: Contract | None = None
     last_error: Exception | None = None
     with trace_span("trade.place_order", attributes={"symbol": str(symbol), "direction": direction.name}):
-        for attempt_stake in attempts:
+        attempt_index = 0
+        while True:
+            attempt_stake = attempts[attempt_index]
             try:
                 buy = executor.orch.trade_handler.buy_with_parameters
                 try:
@@ -113,9 +125,18 @@ async def place_order(
                     inst, "runtime"
                 ):
                     inst.runtime.record_spot_slippage(0.0, vetoed=True)
-                logger.info("SKIP | %s M5 | motivo=%s", symbol, exc)
+                tf = f"M{max(1, laya_cycle_granularity(getattr(executor.orch, 'config', None)) // 60)}"
+                logger.info("SKIP | %s %s | motivo=%s", symbol, tf, exc)
                 return None
             except PurchaseOutcomeUnknownError:
+                if "_laya_study" in params:
+                    executor.orch._laya_intent_check_pending = True
+                    record_study_cycle(
+                        executor.orch,
+                        params["_laya_window"].closed_at,
+                        "pending",
+                        study_id=params["_laya_study"].study_id,
+                    )
                 raise
             except RuntimeError as exc:
                 last_error = exc
@@ -123,8 +144,17 @@ async def place_order(
                     raise
                 if not is_retriable_proposal_error(exc) or attempt_stake == attempts[-1]:
                     raise
+                attempt_index += 1
     if contract is None:
         raise last_error or RuntimeError("Erro na proposta: falha desconhecida")
+    if "_laya_study" in params:
+        record_study_cycle(
+            executor.orch,
+            params["_laya_window"].closed_at,
+            "filled",
+            int(contract.contract_id),
+            study_id=params["_laya_study"].study_id,
+        )
     logger.info(
         "EXEC | %s %s | stake=$%.2f | payout=$%.2f | cid=%s",
         symbol,
@@ -135,21 +165,24 @@ async def place_order(
     )
     if metrics and metrics.get("candle_close") is not None:
         close_t = float(metrics["candle_close"])
+        prop_spot = (params.get("_laya_spot_guard") or {}).get("proposal_spot")
+        prop_txt = f"{float(prop_spot):.4f}" if prop_spot is not None else "n/a"
         spot = getattr(contract, "entry_spot", None)
         spot_txt = f"{float(spot):.4f}" if spot is not None else "pending"
         diff_txt = f"{float(spot) - close_t:+.4f}" if spot is not None else "n/a"
         logger.info(
-            "EXEC_SPOT | %s %s | close_t=%.4f | entry_spot=%s | diff=%s",
+            "EXEC_SPOT | %s %s | close_t=%.4f | prop_spot=%s | entry_spot=%s | diff=%s",
             symbol,
             direction.name,
             close_t,
+            prop_txt,
             spot_txt,
             diff_txt,
         )
         if spot is None:
             pending = vars(executor.orch).setdefault("_pending_exec_spot", {})
             if isinstance(pending, dict):
-                pending[int(contract.contract_id)] = (symbol, direction.name, close_t)
+                pending[int(contract.contract_id)] = (symbol, direction.name, close_t, prop_spot)
     inst = getattr(executor.orch, "business_instrumentor", None)
     if inst is not None:
         inst.record_cycle(str(symbol), is_execution=True, reason="laya_continuo")

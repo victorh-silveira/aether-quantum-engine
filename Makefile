@@ -114,7 +114,7 @@ app-install:
 	$(PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
 
 app-run: app-cuda-runtime-check
-	$(PYTHON) run.py
+	$(PYTHON) -B run.py
 
 app-setup: app-install app-pre-commit
 
@@ -144,10 +144,10 @@ app-cuda-install:
 	@$(MAKE) --no-print-directory app-cuda-runtime-check
 
 app-cuda-runtime-check:
-	$(PYTHON) -m tools.laya_cuda_check --mode runtime --settings "$(LAYA_SETTINGS)"
+	$(PYTHON) -B -m tools.laya_cuda_check --mode runtime --settings "$(LAYA_SETTINGS)"
 
 app-cuda-check:
-	$(PYTHON) -m tools.laya_cuda_check --mode laya --settings "$(LAYA_SETTINGS)"
+	$(PYTHON) -B -m tools.laya_cuda_check --mode laya --settings "$(LAYA_SETTINGS)"
 
 # Aliases de Compatibilidade
 install: app-install
@@ -215,6 +215,7 @@ docker-clean:
 	$(DOCKER_COMPOSE) down --volumes --remove-orphans
 	@echo ""
 	@$(DOCKER_COMPOSE) ps
+	@$(MAKE) --no-print-directory app-clean
 
 docker-hydrate:
 	@bash infra/docker/sh/docker-hydrate.sh

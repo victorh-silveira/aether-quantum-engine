@@ -108,7 +108,9 @@ class DerivPatSession:
         req = urllib.request.Request(url, method="GET")
         attempts = max(1, int(retries))
         last_exc: BaseException = RuntimeError("PAT health_check sem resposta")
-        for attempt in range(attempts):
+        attempt = -1
+        while True:
+            attempt += 1
             try:
                 body = read_http_response(req, float(self.timeout_seconds)).decode("utf-8")
                 self._log_step("health", "GET", path, 200, "resposta recebida")

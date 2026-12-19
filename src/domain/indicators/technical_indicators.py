@@ -92,7 +92,7 @@ def _calc_rsi(closes: list[float], period: int) -> float:
 def _calc_macd(
     closes: list[float], fast_span: int = 5, slow_span: int = 13, sig_span: int = 4
 ) -> tuple[float, float, float, float]:
-    """Calcula MACD rapido M5 e variacao do histograma."""
+    """Calcula MACD rápido e variacao do histograma."""
     if len(closes) < slow_span + sig_span:
         return 0.0, 0.0, 0.0, 0.0
     fast = _ema_series(closes, fast_span)
@@ -194,7 +194,7 @@ def _calc_bands_and_hurst(
 
 
 def compute_indicators(bars: list[Candle], config: dict[str, Any] | None = None) -> IndicatorSnapshot:
-    """Calcula o pacote multiescala de indicadores causais sobre velas M5 fechadas."""
+    """Calcula o pacote multiescala de indicadores causais sobre velas fechadas."""
     if not bars:
         raise ValueError("lista de velas vazia para calculo de indicadores")
     cfg = resolve_indicator_config(config)

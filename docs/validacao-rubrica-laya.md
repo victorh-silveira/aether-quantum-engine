@@ -1,6 +1,81 @@
-# Validação pareada da rubrica Laya em R_10 M5
+# Validação da rubrica Laya em R_10
 
-## Protocolo congelado antes da inferência
+Este documento conserva o protocolo e os resultados dos estudos anteriores. Os executáveis de pesquisa e replay saíram deste checkout. O motor continua lendo manifestos e calibradores compatíveis fornecidos externamente.
+
+## Protocolo prospectivo M1 para calibração contratual
+
+### Comparador M1 integrado
+
+Com o ambiente do motor ativo, execute `python -B run.py --shadow-m1`. O argumento seleciona sombra só para o processo. O comando comum continua seguindo o SSOT. A sessão requer conta demo USD e propostas simultâneas CALL e PUT de US$ 1 no R_10. O painel fica em memória e recomeça após reinício. Não há agendamento nem promoção automática.
+
+O comparador registra a decisão original e usa os dois escores, a distância entre médias em ATR, RSI normalizado, eficiência e corpo direcional em ATR. Reserva os primeiros 28 dias para ajustar os modelos, elimina sobreposição com a última liquidação e congela os parâmetros. O Laya calibrado preserva o lado original e ajusta a probabilidade por regressão logística multinomial com os dois escores. Só participa em faixas de cinco pontos percentuais com pelo menos 200 exemplos em 14 dias UTC por lado. A regressão logística L2 e o Naive Bayes gaussiano usam o vetor completo. Empate é uma terceira classe e perde nos dois lados.
+
+O gate 2/2 usa fechamentos M1. Cada carteira aplica o próprio gate, derrapagem, breakeven e Recovery com teto de 5%. O resultado hipotético usa o primeiro tick posterior ao início indicado pela proposta e o último até a expiração. O payout por dólar é extrapolado proporcionalmente à stake simulada. Não há recotação da stake variável nem conciliação de contrato em sombra. Os rótulos são proxies e não habilitam Kelly ou estudos formais.
+
+O relatório compara o retorno por ciclo com abstenção e com o Laya original nas mesmas fronteiras. Exige duas janelas UTC completas de 28 dias separadas por um dia de purga, carteiras reiniciadas, IC95% inferior positivo nas duas comparações e pelo menos tantas entradas quanto a referência em cada janela. O bootstrap pareado usa 2.000 reamostragens de dias e semente 1729. Lacunas no teste impedem confirmação. O Brier usa apenas previsões disponíveis, inclusive as vetadas. Compare a cobertura antes de interpretar diferenças.
+
+### Triagem em sombra
+
+Mantenha `laya.execution_mode` em `shadow`. Escolha uma meia-noite UTC futura e use um diretório exclusivo para o estudo. A coleta registra 40.320 fronteiras M1, propostas demo de US$ 1 dos dois lados e resultados hipotéticos por ticks. As ablações medem o efeito de Keltner, da narrativa numérica, de Hurst e da sequência. Use o Python do projeto e o tokenizer da revisão fixada no SSOT.
+
+A triagem usa diferença de retorno por ciclo em relação à abstenção, 2.000 réplicas por dia UTC e semente 1729. O limite inferior do IC95% deve ser positivo mesmo atribuindo perda de uma unidade a cada fronteira ausente ou resultado hipotético faltante de uma proposta elegível. O relatório mostra a cobertura separadamente e só divulga a média observada por ciclo com cobertura completa. Os controles de direção constante, aleatória e por sequência usam stake de US$ 1 e dispensam o gate do escore do candidato. O relatório registra a versão do modelo e da política. Resultados dessa fase são proxies e entram apenas no critério de triagem.
+
+### Coleta e exportação demo
+
+Crie um manifesto JSON para cada período, com `study_id` único e `model_version` copiado do relatório aprovado. Os epochs de início e fim são meias-noites UTC separadas por 2.419.200 segundos. Caminhos de artefatos são relativos ao manifesto. O manifesto fica em diretório local fora do Git e identifica a conta demo. Use `study_id` distinto de `demo-live`, reservado ao perfil operacional.
+
+```json
+{
+  "protocol": 2,
+  "signal_period_seconds": 60,
+  "duration_seconds": 60,
+  "study_id": "laya-ajuste-01",
+  "account_id": "<conta demo USD>",
+  "model_version": "<model_version do relatório de triagem>",
+  "phase": "fit",
+  "start_epoch": 1798761600,
+  "end_epoch": 1801180800,
+  "triage_report": "triagem.json"
+}
+```
+
+Configure `laya.study_manifest` com o caminho do manifesto e selecione `demo_probe` explicitamente para a janela de ajuste. O probe usa somente WSS em conta demo USD verificada, US$ 1 por ordem, uma compra por fronteira, os filtros técnicos e os limites de risco. A Deriv determina o resultado do contrato estrito de um minuto. Empate conta como derrota para ambos os lados. Reembolsos preservam o P&L oficial e ficam fora do ajuste binário. Preserve o log da janela inteira, incluindo abstenções e pendências.
+
+Exporte as observações do estudo em JSON no TimescaleDB que recebeu o log de auditoria do motor. Use uma conexão local já configurada para esse banco. O filtro por `laya_study_id` limita o extrato ao manifesto da conta demo. O horário da última gravação oficial permite purgar liquidações tardias.
+
+```bash
+psql -X -q -A -t --set=ON_ERROR_STOP=1 --set=study_id="$study_id" \
+  --file=- > "$extrato_json" <<'SQL'
+SELECT COALESCE(
+  jsonb_agg(
+    to_jsonb(a) || jsonb_build_object(
+      'settlement_recorded_epoch',
+      CASE WHEN a.settlement_source IN ('broker', 'profit_table')
+           AND a.profit IS NOT NULL
+           THEN ceil(extract(epoch FROM c.updated_at))::bigint
+      END
+    ) ORDER BY a.laya_signal_epoch
+  ),
+  '[]'::jsonb
+)
+FROM contract_label_audit AS a
+JOIN contract_executions AS c USING (contract_id)
+WHERE a.account_mode = 'demo'
+  AND a.laya_signal_period_seconds = 60
+  AND a.laya_contract_duration_seconds = 60
+  AND a.laya_study_id = :'study_id';
+SQL
+```
+
+Separe log, extrato e dataset por janela. O ajuste exige 200 contratos conciliados em pelo menos 14 dias UTC distintos por lado e faixa. Faixas sem suporte ficam bloqueadas. Se nenhuma faixa se qualificar, volte à sombra.
+
+### Confirmação
+
+Congele o calibrador e os parâmetros da política. Crie dois manifestos de 28 dias com identificadores distintos, `phase` igual a `confirm` e a chave `calibration` apontando para o mesmo `calibracao.json`. Inicie cada janela após o encerramento do período precedente e a última liquidação correspondente. Configure `laya.execution_mode = "kelly"` e `laya.study_manifest` para cada janela. Esse caminho continua limitado à conta demo USD e a US$ 1, com exigência de edge positivo na proposta final a partir do limite inferior da probabilidade calibrada.
+
+A decisão usa o limite inferior do IC95% do retorno realizado por ciclo nas duas janelas. Ambas precisam ficar acima de zero. O relatório inclui cobertura, compras conciliadas, drawdown e Brier bruto e calibrado. Compra ainda sem desfecho ou fronteira ausente no diário torna a janela inconclusiva. Resultado negativo ou inconclusivo leva de volta à sombra. Um resultado positivo qualifica o perfil demo unitário estudado. O estudo formal opera exclusivamente em conta demo USD e com stake de US$ 1.
+
+## Benchmark histórico M5 congelado
 
 As decisões abrangem 2 de fevereiro a 1º de março de 2026, em UTC. O intervalo de epochs é [1769990400, 1772409600), com 8.064 fronteiras M5. O período antecede a criação deste repositório e é distinto das janelas de novembro e dezembro identificadas na auditoria do Laya. A avaliação é histórica.
 
@@ -13,24 +88,11 @@ As decisões abrangem 2 de fevereiro a 1º de março de 2026, em UTC. O interval
 - Medir retorno por unidade apostada, retorno por ciclo, cobertura, drawdown aditivo em unidades, acerto e calibração nas faixas delimitadas por 0,50, 0,558, 0,60, 0,65, 0,695 e 1. Registrar ganhos e perdas removidos pelos vetos. Estimar IC95% reamostrando 28 dias UTC inteiros com reposição em 2.000 réplicas pareadas, semente 1729.
 - A comparação primária é o retorno por ciclo de curta versus V4, ambas com política completa. Relatar também a diferença no retorno por stake e os demais contrastes como diagnósticos. Uma vantagem em conta demo ou real exige evidência de execução e cotações correspondentes. O experimento mantém os parâmetros operacionais em vigor.
 
-## Reprodução
+## Reprodução offline do benchmark M5
 
 A janela foi fixada antes da inferência. O Parquet coletado em `ticks_history` contém 8.314 velas, incluindo o aquecimento. SHA-256 de `candles.parquet` `f61f224fdb41908cbcb3c801e4d0f59bc86e6e2021fdf87c53b477015de56a72`. A consulta à view `contract_label_audit` filtrou `R_10`, conta demo, compra iniciada dentro da janela e payout bruto maior que o preço de compra. Retornou zero contratos. O JSON de entrada é `[]` e contém apenas o conjunto de contratos conciliados.
 
-Execute a partir da raiz do projeto no ambiente Conda `deriv-api`:
-
-```bash
-p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
-d=data/validacao-rubrica-fev2026
-"$p" -m tools.laya_paired_data --start 1769990400 --end 1772409600 \
-  --output "$d/candles.parquet"
-printf '[]\n' > "$d/contracts.json"
-"$p" -m tools.laya_paired_inference --candles "$d/candles.parquet" \
-  --start 1769990400 --end 1772409600 --output "$d/predictions.jsonl" --device cuda --batch-size 16
-"$p" -m tools.laya_paired_report --candles "$d/candles.parquet" \
-  --start 1769990400 --end 1772409600 --predictions "$d/predictions.jsonl" \
-  --contracts "$d/contracts.json" --output "$d/report.json"
-```
+O benchmark usou o Parquet e o extrato coletados no ambiente Conda `deriv-api`.
 
 O replay usa apenas os pesos em cache. O manifesto adjacente registra checkpoint, textos, dados e ambiente numérico. A retomada exige o mesmo manifesto e um prefixo de lotes completos. O relatório exige todas as previsões das três variantes para os ciclos elegíveis. A inferência em lote pode produzir diferenças numéricas em relação a chamadas unitárias.
 
@@ -56,19 +118,11 @@ O resultado completo, com calibração por faixa, comparações pareadas e inter
 
 O observador compara V4 e rubrica curta nos mesmos ciclos fechados e solicita propostas demo depois da inferência, uma por lado escolhido. As duas variantes usam a mesma proposta quando escolhem o mesmo lado. O caminho de cotação aceita exclusivamente `proposal`. Uma execução de uma janela deve usar um arquivo JSONL novo, com duração configurada antes do início.
 
-```bash
-p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
-"$p" -m tools.laya_shadow --device cuda --cycles 8064 --output .cache/laya-sombra-janela-01.jsonl
-"$p" -m tools.laya_shadow_report .cache/laya-sombra-janela-01.jsonl \
-  --output .cache/laya-sombra-janela-01-relatorio.json
-```
-
 O observador usa 250 velas M5 fechadas e o checkpoint descrito no protocolo. Cada proposta expõe `ask`, payout, spot e horários. O resultado hipotético compara o primeiro tick público após o recebimento da proposta com o último tick até 300 segundos após esse recebimento. O campo `relogio_proxy` identifica a convenção. Relatórios legados preservam a identificação pelo spot da proposta. O arquivo distingue cotação fora da janela, ausência de cotação, ausência de ticks e decisão fora do prazo. O retorno modela stake fixa, piso de payout, edge, derrapagem e política de veto com a proposta observada. A latência entre um aceite e o primeiro tick real de compra, a recotação de stake e a liquidação contratual só são observáveis em ordens efetivamente liquidadas.
 
 A análise geral inclui sinais vetados, compara V4 e curta nos ciclos observáveis em ambas e apresenta cobertura juntamente com retorno e calibração. Dois recortes diagnosticam a hipótese de 7 de dezembro. O primeiro exige uma única vela na direção do sinal, spread EMA20–EMA50 contrário com magnitude de pelo menos 0,50 ATR, ADX10 de pelo menos 25 e diferença de DI10 contrária ao sinal. O segundo exige também que a mesma variante tenha escolhido o mesmo lado no ciclo M5 anterior com score abaixo do corte e cruzado o corte no ciclo atual. O relatório reaplica cada recorte como veto experimental e mede a diferença pareada de retorno sobre os mesmos ciclos. Os limiares desses recortes servem à medição.
 
 Avaliar retorno por ciclo com payout cotado, IC95% por blocos de dias UTC e repetir em uma segunda janela cronológica antes de propor mudanças de seleção. Os resultados parciais mostram cobertura e diagnóstico. O observador pode ser interrompido e o relatório identifica ciclos sem resultado quando lê o JSONL parcial.
-
 
 A compra demo de 7 de dezembro às 17h55 (horário de Brasília) perdeu US$ 24,35 no PUT. O TimescaleDB registrou entrada a 5.000,754 e saída a 5.003,670. O score de 58,24% superava o ponto de equilíbrio da cotação em cerca de 2,14 pontos percentuais. A última vela era a primeira de baixa contra a tendência, com ADX10 de 57,01 e spread positivo de 3,06 ATR. O veto macro existente exige três velas consecutivas na direção do sinal. A reaplicação do recorte de primeiro contraimpulso aos 72 contratos demo históricos conciliados encontrou duas operações, ambas perdedoras, com P&L agregado de −US$ 38,60. A amostra abrange versões distintas e contém somente contratos executados. O veto experimental precisa de observações prospectivas de ambos os lados da decisão.
 
@@ -79,14 +133,6 @@ Em 7 de dezembro, o trecho das 18h20 às 18h50 BRT continha sete decisões, toda
 A inspeção complementar dos ticks públicos, usando o tick dois segundos após a fronteira e o tick na fronteira seguinte, indicou três WINs e quatro LOSSes hipotéticos se todos os PUTs fossem aceitos. Os dois vetos por doji e falta de edge retiraram LOSSes nesse proxy. Os preços e horários dos sinais pulados representam um cenário hipotético, pois não houve compras nesses casos.
 
 O replay de frequência usa 2 a 15 de março de 2026 em UTC, depois das quatro semanas da comparação anterior. Ele congela as direções e os scores da rubrica curta em 4.032 decisões com 250 velas fechadas. Compara a política atual, corte de 55%, remoção do doji, veto do primeiro contraimpulso e a combinação entre remoção do doji e veto do primeiro contraimpulso. Em cada comparação só entram operações com edge estritamente positivo no payout líquido de referência (75%, 78% ou 82%). O resultado usa stake unitária e a direção do fechamento seguinte. O intervalo pareado por dia UTC mede a diferença de retorno por ciclo.
-
-```bash
-p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
-"$p" -m tools.laya_paired_data --start 1772409600 --end 1773619200 \
-  --output .cache/laya-frequencia-marco.parquet
-"$p" -m tools.laya_frequency_replay --candles .cache/laya-frequencia-marco.parquet \
-  --start 1772409600 --end 1773619200 --output .cache/laya-frequencia-marco-relatorio.json
-```
 
 O log operacional diferencia falta de edge, stake calculada inviável e payout abaixo do mínimo. Quando o veto ocorre após consultar a proposta, o log econômico mostra payout líquido, equilíbrio e edge. Um veto técnico feito antes de cotar registra stake zero.
 
@@ -107,14 +153,6 @@ A rubrica `5b425d1a1da12296` compara o fechamento da próxima vela M5 com o últ
 
 O replay compara a nova versão com o commit `1b349515` nos mesmos 2.016 ciclos de 16 a 22 de março de 2026 em UTC, usando o checkpoint local já fixado e 250 velas fechadas por decisão. Mede acurácia direcional, Brier e variações pareadas. Empates de preço são contabilizados à parte. As probabilidades e lados são os produzidos pelo modelo nas duas ordens. O teste mede fechamento M5 e abrange todas as decisões antes da cotação e da seleção de entradas.
 
-```bash
-p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
-"$p" -m tools.laya_paired_data --start 1773619200 --end 1774224000 \
-  --output .cache/laya-direcao-marco.parquet
-"$p" -m tools.laya_direction_replay --candles .cache/laya-direcao-marco.parquet \
-  --start 1773619200 --end 1774224000 --output .cache/laya-direcao-marco-relatorio.json
-```
-
 A descrição da posição em Bollinger também distingue proximidade de rompimento. Um fechamento só é descrito fora da faixa quando %B é maior que 1 ou menor que 0.
 
 ### Resultados
@@ -134,13 +172,5 @@ O replay dos quatro ciclos de 22h45 a 23h00 manteve CALL às 22h55 nas duas rubr
 ## Keltner isolado em sombra
 
 O modo `--keltner` usa a rubrica operacional, as mesmas 250 velas M5 fechadas e a política lida de `config/settings.json`. Para cada decisão, avalia a política original e uma cópia com apenas `max_keltner_pct_b` zerado. A mesma proposta demo e a mesma sequência de ticks alimentam as duas avaliações. O relatório conta sinais liberados, WINs, LOSSes, falta de cotação ou ticks e retorno incremental por stake. A simulação usa stake unitária, payout cotado, edge positivo e derrapagem da proposta. A compra e a recotação final do Kelly não fazem parte do modo sombra.
-
-```bash
-p=/mnt/c/Users/victor-silveira/anaconda3/envs/deriv-api/python.exe
-"$p" -m tools.laya_shadow --keltner --device cuda --cycles 2880 \
-  --output .cache/laya-keltner-sombra-janela01.jsonl
-"$p" -m tools.laya_shadow_report .cache/laya-keltner-sombra-janela01.jsonl \
-  --output .cache/laya-keltner-sombra-janela01-relatorio.json
-```
 
 O diagnóstico retrospectivo reaplicou a política a 2.880 previsões da rubrica operacional de 16 a 25 de março de 2026, UTC. Com payout líquido fixo de 78%, banca de referência de US$ 9.881,41 para verificar se o Kelly admitia a stake mínima e P&L em stakes unitárias, retirar apenas Keltner passou de 300 a 392 operações elegíveis. As 92 adicionais tiveram 57 WINs, 35 LOSSes e +9,46 unidades. A diferença pareada estimada foi de +0,33 unidade por 100 ciclos, IC95% de −0,17 a +0,87. O rótulo retrospectivo compara fechamentos M5. O resultado está em `.cache/laya-keltner-retrospectivo.json`.

@@ -1,9 +1,12 @@
 """Ponto de entrada: carrega configuracao e executa o orquestrador."""
 
+import argparse
 import asyncio
+import hashlib
 import logging
 import os
 import sys
+import tempfile
 import types
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -34,6 +37,13 @@ _SHUTDOWN_EXC_MARKERS = (
 )
 
 _original_excepthook = sys.excepthook
+
+
+def engine_instance_lock_path() -> Path:
+    """Identifica a trava do checkout no diretório temporário do sistema."""
+    workspace = os.path.normcase(str(REPO_ROOT.resolve()))
+    identity = hashlib.sha256(workspace.encode()).hexdigest()
+    return Path(tempfile.gettempdir()) / f"aether-engine-{identity}.lock"
 
 
 def _interpreter_finalizing() -> bool:
@@ -166,10 +176,15 @@ def engine_instance_lock(path: Path) -> Iterator[None]:
         yield
 
 
-async def main() -> int:
+async def main(*, shadow_m1: bool = False) -> int:
     """Carrega configuracao, autentica e executa o loop principal do motor."""
     ensure_polars_max_threads()
     config, logger = load_engine_config()
+    if shadow_m1:
+        if config["trading"]["mode"] != "demo" or config["data_handler"]["micro_granularity"] != 60:
+            raise ValueError("A comparação em sombra exige demo M1")
+        config = {**config, "laya": {**config["laya"], "execution_mode": "shadow"}}
+        logger.info("SHADOW_M1 | comparação em memória | compras bloqueadas")
     otlp_endpoint = str((config.get("telemetry") or {}).get("otlp_endpoint") or "").strip()
     if otlp_endpoint:
         os.environ.setdefault("OTEL_EXPORTER_OTLP_ENDPOINT", otlp_endpoint)
@@ -201,11 +216,14 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--shadow-m1", action="store_true", help="Compara modelos M1 em demo sem compras")
+    options = parser.parse_args()
     silence_asyncio_debug()
     install_shutdown_excepthook()
     try:
-        with engine_instance_lock(REPO_ROOT / ".cache" / "engine.lock"):
-            sys.exit(run_async(main()))
+        with engine_instance_lock(engine_instance_lock_path()):
+            sys.exit(run_async(main(shadow_m1=options.shadow_m1)))
     except (SystemExit, KeyboardInterrupt):
         raise
     except Exception as exc:

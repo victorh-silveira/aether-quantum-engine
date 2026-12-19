@@ -37,6 +37,8 @@ class DerivTradingSession:
     ws_url: str
     balance: float
     account_id: str
+    account_type: str = ""
+    currency: str = ""
 
 
 def _account_type_for_mode(mode: str) -> str:
@@ -275,4 +277,6 @@ class DerivRestClient:
             ws_url=ws_url,
             balance=account.balance,
             account_id=account.account_id,
+            account_type=account.account_type,
+            currency=account.currency,
         )

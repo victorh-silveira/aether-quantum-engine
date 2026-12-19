@@ -80,30 +80,24 @@ Nenhuma entrega pode ser considerada concluida se violar qualquer uma das regras
 
 ---
 
-## 4. Contrato do Motor Laya (`R_10` — M5)
+## 4. Contrato do Motor Laya (`R_10` — M1)
 
 ### 4.1 Especificacao Operacional
 - **Ativo Unico:** `R_10` (Volatility 10 Index — Deriv).
-- **Contrato:** Rise/Fall (`CALL` / `PUT`), duracao fixa de **5 minutos** (`duration=5`, `duration_unit="m"`, velas M5 com `period_seconds=300`).
+- **Contrato:** Rise/Fall (`CALL` / `PUT`), duracao fixa de **1 minuto** (`duration=1`, `duration_unit="m"`, velas M1 com `period_seconds=60`).
 - **Desempate:** Em empate exato (`0.5 / 0.5`), aplica-se `ema_20 >= ema_50 -> CALL`, caso contrario `PUT`.
 - **Encerramento Gracioso:** Acionado automaticamente ao atingir `risk_management.params.stop_win_pct` (atual: `0.02` = 2%).
 
 ### 4.2 Integridade de Inferencia, Rubrica e Evolucao do Laya
-- **Buffer Causal:** Operar exclusivamente sobre buffer M5 **fechado** com minimo de **51 barras** e identidade preservada durante toda a inferencia.
+- **Buffer Causal:** Operar exclusivamente sobre buffer M1 **fechado** com minimo de **51 barras** e identidade preservada durante toda a inferencia.
 - **Evolucao do Motor Laya:** Modificacoes na rubrica direcional, contexto narrativo, criterios de inferencia, pesos, fine-tuning ou pos-processamento do Laya sao permitidas quando solicitadas, mantendo a rastreabilidade por versao de rubrica e cobertura total de testes.
 - **Validacao de Tokenizacao:** Validar com o tokenizer real o estado, a instrucao e os tokens integrais de cada opcao nas duas ordens.
 - **Calibracao Probabilistica:** Transformacoes, calibracoes ou ajustes de probabilidade e edge sao permitidos desde que explicitos no codigo/SSOT, determinísticos e cobertos por testes unitarios.
 
 ### 4.3 Pacote de Indicadores (`compute_indicators` + SSOT `laya.indicators`)
-Configuracao de janela: `250` barras M5, `context_candles: 8`, `max_entry_delay_seconds: 15`.
+Configuracao de janela: `250` barras M1, `context_candles: 6`, `laya.entry_window_seconds: 15`.
 
-| Grupo | Indicadores Causais |
-| :--- | :--- |
-| **Tendencia e Medias** | `EMA(5, 9, 20, 21, 50)`, `ema_spread_atr`, `ema20_dist_atr`, `ema9_slope(1)`, `ema20_slope(2)`, `ema50_slope(3)` |
-| **Momentum** | `RSI(5, 14)`, `MACD(5, 13, 4)`, `Stochastic(8, 2, 3)`, `CCI(10)`, `CMO(9)`, `Williams%R(8)`, `ROC(3, 9)` |
-| **Forca e Volatilidade** | `ADX/DI(10, 14)` (seed Wilder), `ATR(10, 50)`, `atr_ratio`, `Bollinger(20, 2.0) %B/Width`, `Keltner(20, 1.5) %B` + `squeeze` |
-| **Regime e Estatistica** | `Hurst(32)` (log-retornos), `ER(10)` (eficiencia de Kaufman), `session_zscore(48)` rolante |
-| **Price Action** | `CLV` (Close Location Value), `body_atr`, `upper/lower_wick_atr`, `candle_dir`, `streak` |
+Use os períodos de `laya.indicators` em número de barras M1. O bloco preserva a parametrização histórica de M5. Os campos legados do snapshot mantêm a compatibilidade com consumidores existentes.
 
 ---
 
@@ -113,9 +107,11 @@ Configuracao de janela: `250` barras M5, `context_candles: 8`, `max_entry_delay_
 Filtros e gates sao flexiveis e podem ser criados, modificados, calibrados ou desativados tanto em `config/settings.json` quanto na logica de dominio/aplicacao conforme a necessidade da estrategia. Ciclos vetados devem registrar `SKIP | ...` no log.
 
 - **Chaves suportadas:** `min_probability`, `trend_min_probability`, `trend_min_er`, `max_probability`, `min_body_atr`, `bb_extreme_margin`, `bb_extreme_requires_counter_candle`, `max_counter_body_atr`, `max_counter_wick_atr`, `counter_wick_bb_margin`, `block_counter_momentum`, `block_strong_counter_trend`, `max_counter_streak`, `max_same_streak`, `max_keltner_pct_b`, `low_hurst_threshold`, `max_low_hurst_body_atr`, `max_macro_opposed_streak`, `macro_opposed_spread_atr`, `lateral_max_adx_slow`, `lateral_max_er`, `min_efficiency_ratio`, `counter_trend_min_adx`, `counter_trend_min_di_diff`, `counter_trend_min_er` (e novos gates adicionados ao SSOT).
-- **Protecao de Derrapagem:** `orchestrator.execution.max_adverse_spot_slippage_atr` (atual: `0.18 ATR`) veta ordens cujo `spot` na cotacao ja se deslocou contra a direcao alem do limite, podendo ser recalibrado no SSOT.
+- **Protecao de Derrapagem:** `orchestrator.execution.max_adverse_spot_slippage_atr` (atual: `0.15 ATR`) veta ordens cujo `spot` na cotacao ja se deslocou contra a direcao alem do limite, podendo ser recalibrado no SSOT.
 
 ### 5.2 Dimensionamento de Capital (`kelly_selective`)
+
+A ausência de `laya.execution_mode` usa `shadow`. O SSOT seleciona `demo_probe` em WSS demo USD. Sem manifesto, o perfil `demo-live` aplica Recovery `loss_plus_win`, gate de duas perdas virtuais consecutivas e corte de escore de 51%. Os estudos formais usam manifesto M1 compatível e stake de US$ 1. A confirmação em `kelly` exige EV estritamente positivo na proposta final com o limite inferior calibrado.
 - **Formula Base (Kelly Fracionado):** $f = \frac{b \cdot p - (1 - p)}{b}$ utilizando payout liquido cotado, permitindo calibracao de probabilidade/edge e ajuste de piso ou progressao conforme definido no SSOT.
 - **Parametros Ativos:**
   - `risk_management.kelly.fraction`: `0.05`
@@ -125,14 +121,14 @@ Filtros e gates sao flexiveis e podem ser criados, modificados, calibrados ou de
 - **Regra de Progressao da Stake:**
   1. **Primeira ordem da sessao (com edge > 0):** Utiliza `base_pct` (`0.005`) sobre o saldo disponivel (arredondado para cima ao centavo).
   2. **Apos a primeira liquidacao:** `stake = min(max(base_pct, kelly_fracionado), max_base_pct, 0.05)`.
-- **Modo Seletivo (Guardrails Configuraveis):** Com `floor_enabled: false`, `min_probability: 0.50`, `max_probability: 0.695`, `block_counter_momentum: false`, `bb_extreme_margin: 0.08`, `bb_extreme_requires_counter_candle: true` e filtros anti-exaustao (`max_keltner_pct_b: 1.12`, `low_hurst_threshold: 0.50`, `max_low_hurst_body_atr: 0.80`, `max_macro_opposed_streak: 3`, `macro_opposed_spread_atr: 0.50`), os limites podem ser ajustados ou flexibilizados conforme a calibracao desejada.
+- **Modo seletivo:** respeite os filtros técnicos de `laya.skip_policy` quando habilitados. A operação demo usa os limites de `laya.virtual_loss` e a proposta final deve caber no menor alvo entre o dimensionamento recalculado e 5% da banca.
 
 ---
 
 ## 6. Observabilidade, Logs e Operacao (CLI / Make)
 
 ### 6.1 Contrato de Logs (`make app-run`)
-Todo ciclo M5 deve emitir obrigatoriamente:
+Todo ciclo M1 deve emitir obrigatoriamente:
 - `INDICATORS | ...`: Todos os indicadores calculados no ciclo.
 - `LAYA_CONTEXT`: Epoch, assinatura do estado (`sig`), versao da rubrica (`rubric`) e consumo de tokens.
 - `LAYA_DECISION | ...`: `dir`, `P(CALL)`, `P(PUT)`, `prob`, `conf`, `lat`, `stake`, `banca`.
@@ -171,3 +167,5 @@ Ao receber qualquer tarefa de codigo ou configuracao, execute na ordem:
 3. **Implementacao:** Utilize Polars (nunca pandas), escreva docstrings completas (100% Interrogate) e mantenha zero emojis.
 4. **Validacao:** Execute a suite de testes unitarios garantindo **100% de cobertura** em `src/` e valide CUDA/runtime se houver impacto em inferencia.
 5. **Sincronizacao e Commit:** Atualize arquivos `.md`/`.mdc` afetados (`aether-surface-sync.mdc`) e, quando o commit fizer parte da entrega, finalize via `make app-commit` (Conventional Commits em PT-BR).
+
+No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras. O contexto do Laya preserva três casas decimais nos preços, corpos, pavios e variações das velas do R_10. Os logs de indicadores continuam com duas casas. Os scores direcionais não são probabilidades calibradas de vitória.

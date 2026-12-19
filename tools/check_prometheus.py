@@ -1,4 +1,4 @@
-"""Inspecao rapida via CLI das metricas Laya System 1 (R_10 M5) e SRE no Prometheus."""
+"""Inspecao rapida via CLI das metricas Laya System 1 (R_10) e SRE no Prometheus."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def get_metric(metric: str) -> dict[str, str]:
 
 
 def main() -> int:
-    """Exibe resumo operacional do Laya (R_10 M5) e SLIs SRE do Prometheus."""
+    """Exibe resumo operacional do Laya (R_10) e SLIs SRE do Prometheus."""
     try:
         with urllib.request.urlopen("http://localhost:9090/-/healthy", timeout=3) as resp:
             if getattr(resp, "status", 200) >= 400:
@@ -37,10 +37,13 @@ def main() -> int:
     edge = get_metric('last_over_time(aether_inference_payoff_edge{symbol="R_10"}[6h])').get("R_10", "0")
     direction = get_metric('last_over_time(aether_trading_direction{symbol="R_10"}[6h])').get("R_10", "0")
     latency = get_metric("last_over_time(aether_laya_inference_latency_ms[6h])").get("global", "0")
+    period = get_metric("last_over_time(aether_laya_signal_period_seconds[6h])").get("global")
     dir_txt = {"1": "CALL", "-1": "PUT"}.get(direction, "FLAT")
 
     print("=" * 80)
-    print("  LAYA SYSTEM 1 (R_10 M5) - RESUMO PROMETHEUS")
+    print("  LAYA SYSTEM 1 (R_10) - RESUMO PROMETHEUS")
+    if period is not None:
+        print(f"Periodo do ultimo sinal: {period}s")
     print("=" * 80)
     print(f"Banca Sessao: ${balance} | PnL: ${profit} | Stop-Win: {progress}%")
     print(f"Ultima Decisao R_10: dir={dir_txt} | prob={prob} | edge={edge} | lat={latency}ms")

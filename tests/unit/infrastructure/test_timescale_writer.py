@@ -23,6 +23,24 @@ async def test_contract_audit_defaults_missing_source_to_pending():
 
 
 @pytest.mark.asyncio
+async def test_recovered_contract_audit_waits_for_database_and_rejects_closed_writer():
+    """A recuperação obtém confirmação antes de remover a intenção no Redis."""
+    writer = TimescaleMarketWriter(dsn="postgresql://u:p@localhost/db")
+    connection = AsyncMock()
+    pool = MagicMock()
+    pool.acquire.return_value.__aenter__ = AsyncMock(return_value=connection)
+    with patch.object(writer, "_ensure_pool", AsyncMock(return_value=pool)):
+        await writer.persist_contract_audit({"contract_id": 7, "laya_study_id": "estudo"})
+    sql, *values = connection.execute.await_args.args
+    assert "ON CONFLICT (contract_id)" in sql
+    assert values[_CONTRACT_FIELDS.index("laya_study_id")] == "estudo"
+    assert writer._queue.empty()
+    await writer.close()
+    with pytest.raises(RuntimeError, match="captura Timescale encerrada"):
+        await writer.persist_contract_audit({"contract_id": 7})
+
+
+@pytest.mark.asyncio
 async def test_null_market_writer_noop():
     writer = NullMarketWriter()
     await writer.enqueue_tick(symbol="R_10", epoch_ms=1, price=1.0)

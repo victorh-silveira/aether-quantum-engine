@@ -10,7 +10,7 @@
 [![Architecture DDD](https://img.shields.io/badge/architecture-ddd_%2B_hexagonal-slate?style=for-the-badge)](docs/arquitetura.md)
 [![Coverage 100%](https://img.shields.io/badge/coverage-100.00%25-brightgreen?style=for-the-badge)](docs/engineering-standards.md)
 
-Motor quantitativo assincrono de baixa latencia em **CPython 3.13 + PyTorch CUDA** para execucao continua de contratos **Rise/Fall de 5 minutos (`CALL`/`PUT`)** no ativo sintetico **`R_10`** (Deriv), com **100% da decisao direcional** delegada ao modelo base **Laya System 1** (`convaiinnovations/laya`, `vegaml=False`), inferência simétrica com verificação dos tokens de cada critério e do estado, dimensionamento **`kelly_selective`**, protecao pre-compra contra derrapagem adversa em ATR e observabilidade distribuida completa.
+Motor quantitativo assincrono de baixa latencia em **CPython 3.13 + PyTorch CUDA** para execucao continua de contratos **Rise/Fall de 1 minuto (`CALL`/`PUT`)** no ativo sintetico **`R_10`** (Deriv), com **100% da decisao direcional** delegada ao modelo base **Laya System 1** (`convaiinnovations/laya`, `vegaml=False`), inferência simétrica com verificação dos tokens de cada critério e do estado, dimensionamento **`kelly_selective`**, protecao pre-compra contra derrapagem adversa em ATR e observabilidade distribuida completa.
 
 ---
 
@@ -21,7 +21,7 @@ O sistema e estruturado sob **Domain-Driven Design (DDD)** e **Arquitetura Hexag
 | Camada | Diretorio | Responsabilidade e Invariantes |
 | --- | --- | --- |
 | **Domain** | `src/domain/` | Nucleo puro sem imports de infraestrutura, `laya`, `torch`, `redis` ou `asyncpg`. Contem indicadores causais (`compute_indicators`), `kelly_recovery.py`, `laya_skip_policy.py` e modelos imutaveis. |
-| **Application** | `src/application/` | Portas `Protocol` em [`outbound.py`](src/application/ports/outbound.py) (`LayaDecisionPort`, `MarketCandlePort`, `SettlementQueuePort`) e orquestracao do ciclo M5 (`orchestrator/`), reconciliacao ativa de intencoes e sessao. |
+| **Application** | `src/application/` | Portas `Protocol` em [`outbound.py`](src/application/ports/outbound.py) (`LayaDecisionPort`, `MarketCandlePort`, `SettlementQueuePort`) e orquestracao do ciclo M1 (`orchestrator/`), reconciliacao ativa de intencoes e sessao. |
 | **Infrastructure** | `src/infrastructure/` | Adaptadores Deriv WebSocket/REST (`api/`, `handlers/`), inferencia GPU Laya (`inference/`), buffer nativo em Rust (`native/`), estado/fila Redis ZSET (`state/`), persistencia TimescaleDB/MinIO (`market/`, `storage/`) e telemetria OpenTelemetry/Prometheus (`telemetry/`). |
 | **Presentation** | `src/presentation/` | Logging estruturado em terminal e arquivo com contexto por ciclo (`[cN\|SYM\|t=...]`) e formatacao padronizada em duas casas decimais. |
 
@@ -39,17 +39,19 @@ O sistema e estruturado sob **Domain-Driven Design (DDD)** e **Arquitetura Hexag
 
 ```mermaid
 flowchart LR
-    WS["Deriv WSS / REST (canal duplo market + broker)"] --> SH["StreamHandler M5 (120 barras fechadas, g=300s)"]
-    SH --> IND["compute_indicators (EMA, Wilder RSI, MACD, Stoch, ADX/DI, ATR, BB, KC, Hurst 50, Z)"]
+    WS["Deriv WSS / REST (canal duplo market + broker)"] --> SH["StreamHandler M1 (250 barras fechadas, g=60s)"]
+    SH --> IND["compute_indicators (EMA, Wilder RSI, MACD, Stoch, ADX/DI, ATR, BB, KC, Hurst, Z)"]
     IND --> NAR["laya_narrative (contexto causal em 3 estados)"]
     NAR --> CTX["LayaContext (tokenizer real, dropped=0)"]
     CTX --> LAYA["LayaDecisionAdapter (passadas simetricas CALL/PUT + PUT/CALL)"]
     LAYA --> SKIP{"laya.skip_policy (filtros estruturais e teto de score)"}
     SKIP -- "SKIP" --> LOG["Log SKIP | ... (sem chamar proposal)"]
-    SKIP -- "EXECUTAR" --> QUOTE["quote_laya_sizing + resize_laya_proposal"]
-    QUOTE --> SLIP{"SPOT_SLIP_VETO (<= 0.18 ATR)"}
-    SLIP -- "DERRAPAGEM ADVERSA" --> VETO["SKIP | spot_slippage (aborta compra)"]
-    SLIP -- "OK" --> INTENT["PurchaseIntent + Buy WSS 5m alinhado ao fechamento"]
+    SKIP -- "EXECUTAR" --> GATE{"Gate virtual e autorização demo"}
+    GATE -- "VETO" --> LOG
+    GATE -- "OK" --> QUOTE["Cotação preliminar e revalidação da proposta final"]
+    QUOTE --> SLIP{"SPOT_SLIP_VETO (<= 0.15 ATR)"}
+    SLIP -- "DERRAPAGEM ADVERSA" --> VETO["SKIP | spot_slippage (recota uma vez em demo M1)"]
+    SLIP -- "OK" --> INTENT["PurchaseIntent + Buy WSS 1m"]
     INTENT --> SETTLE["Redis ZSET + TimescaleDB -> Reconciliacao ativa"]
     SETTLE --> SW{"realized_session_pnl >= stop_win_pct"}
     SW -- "SIM" --> STOP["STOP_WIN gracioso (exit 0)"]
@@ -59,8 +61,8 @@ flowchart LR
 ### Garantias de Execucao e Resiliencia
 
 1. **Inferencia Simetrica e Sem Truncamento:** o `LayaDecisionAdapter` executa duas passadas (`CALL/PUT` e `PUT/CALL`) via `average_symmetric_probs`, eliminando vies posicional, enquanto `encode_laya_context` e `validate_laya_usage` rejeitam qualquer truncamento de tokens (`dropped > 0`).
-2. **Dimensionamento `kelly_selective`:** calcula a fracao Kelly liquida sobre o payout real cotado na Deriv (`f = (b * p - (1 - p)) / b`, `fraction = 0.15`, `max_base_pct = 2.00%`, teto absoluto `5.00%`). Com `floor_enabled: false`, `min_edge: -0.08`, corte dinamico por regime (`min_probability: 0.54`, `trend_min_probability: 0.53` em tendencia com `ER10 >= 0.30`), `min_efficiency_ratio: 0.22`, guardrails anti-exaustao (`max_abs_zscore: 2.5`, `bb_extreme_margin: 0.08`, `max_keltner_pct_b: 1.08`, `max_same_streak: 3`) e `skip_policy.enabled: true`, ciclos com ruido, exaustao extrema, regime lateral ou contra-tendencia forte sao vetados.
-3. **Guarda Pre-Compra contra Derrapagem (`SPOT_SLIP_VETO`):** `validate_adverse_spot_slippage` compara o `spot` em tempo real da proposta contra o `close` da vela fechada em unidades de `ATR(14)`, com limite de `0.18 ATR`.
+2. **Proteção econômica.** O SSOT seleciona `demo_probe` em conta demo USD verificada via WSS. Sem manifesto, `demo-live` usa duas perdas virtuais consecutivas, corte de 51% e Recovery `loss_plus_win`. O estudo formal exige manifesto M1 e stake de US$ 1. A confirmação em `kelly` também exige EV positivo na proposta final.
+3. **Guarda Pre-Compra contra Derrapagem (`SPOT_SLIP_VETO`):** `validate_adverse_spot_slippage` compara o `spot` em tempo real da proposta contra o `close` da vela fechada em unidades de `ATR`, com limite de `0.15 ATR`. No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.
 4. **Reconciliacao Ativa e Estado:** `PurchaseIntent` protege o ciclo contra quedas de WebSocket entre `proposal` e `buy`, reconciliando contratos pendentes diretamente contra `portfolio` e `profit_table` da Deriv, com fila de liquidacao em **Redis ZSET** e auditoria historica em **TimescaleDB**.
 5. **Stop-Win Realizado:** `stop_win_pct` (`2.00%`) e avaliado exclusivamente sobre `realized_session_pnl`, imune a movimentacoes externas de saldo.
 
@@ -70,12 +72,13 @@ flowchart LR
 
 | Secao | Parametro | Valor Atual | Funcao |
 | --- | --- | --- | --- |
-| `anchor` / `symbols` | `R_10` | `["R_10"]` | Ativo sintetico unico em velas M5 (`300s`) |
+| `anchor` / `symbols` | `R_10` | `["R_10"]` | Ativo sintetico unico em velas M1 (`60s`) |
 | `laya` | `model_id` | `convaiinnovations/laya` | Modelo base `vegaml=False` com inferencia GPU CUDA |
-| `laya.skip_policy` | `min_probability` / `trend_min_probability` | `0.54` / `0.53` | Corte dinamico por regime com guardrails anti-exaustao (`|Z|<=2.5`, `BB%B`, `KC%B`) |
-| `laya.skip_policy` | `max_entry_delay_seconds` | `15` | Janela maxima apos fechamento da vela M5 |
-| `orchestrator.execution` | `max_adverse_spot_slippage_atr` | `0.18` | Limite maximo de derrapagem adversa na proposta |
-| `risk_management.kelly` | `mode` / `floor_enabled` | `kelly_selective` / `false` | Opera somente com edge positivo |
+| `laya.skip_policy` | `enabled` | `false` | Filtros técnicos opcionais |
+| `laya.virtual_loss` | `threshold` / `demo_min_probability` | `2` / `0.51` | Perdas virtuais consecutivas e escore mínimo para o demo operacional |
+| `laya` | `entry_window_seconds` | `15` | Janela maxima apos fechamento da vela M1 |
+| `orchestrator.execution` | `max_adverse_spot_slippage_atr` | `0.15` | Limite maximo de derrapagem adversa na proposta |
+| `risk_management.kelly` | `mode` / `floor_enabled` | `kelly_selective` / `false` | Dimensionamento seletivo e gate calibrado na confirmação |
 | `risk_management.kelly` | `fraction` / `max_base_pct` | `0.05` / `0.0125` | Fracao Kelly e teto base de `1.25%` por entrada |
 | `risk_management.params` | `stop_win_pct` | `0.02` | Encerramento gracioso aos `+2.00%` realizados |
 
@@ -97,7 +100,7 @@ flowchart LR
 | `make docker-up` | Sobe a stack de infraestrutura (`TimescaleDB`, `Redis`, `MinIO`, `Prometheus`, `Grafana`, `Tempo`) |
 | `make app-cuda-install` | Instala PyTorch com CUDA 13.2 e valida o runtime na GPU |
 | `make app-cuda-check` | Executa inferencia real do modelo base `convaiinnovations/laya` na GPU sem enviar ordens |
-| `make app-run` | Valida CUDA e inicia o motor continuo no `R_10` M5 com logs estruturados |
+| `make app-run` | Valida CUDA e inicia o motor continuo no `R_10` M1 com logs estruturados |
 | `make docker-ps` / `make docker-logs` | Inspeciona estado e logs dos servicos da stack |
 
 ### Qualidade, Testes & CI/CD
@@ -119,16 +122,16 @@ flowchart LR
 - **Guia de Agentes & Hard Gates:** [`AGENTS.md`](AGENTS.md)
 - **Arquitetura DDD & Hexagonal:** [`docs/arquitetura.md`](docs/arquitetura.md)
 - **Estrategia Laya System 1:** [`docs/strategy-laya.md`](docs/strategy-laya.md)
-- **Orquestrador & Ciclo M5:** [`docs/engineering-orchestrator.md`](docs/engineering-orchestrator.md)
+- **Orquestrador & Ciclo M1:** [`docs/engineering-orchestrator.md`](docs/engineering-orchestrator.md)
 - **Configuracoes SSOT:** [`docs/engineering-settings-ssot.md`](docs/engineering-settings-ssot.md)
 - **Historico de Versoes:** [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 
-A comparação offline das três rubricas em quatro semanas de R_10 M5 usa o histórico público e contabiliza as cotações conciliadas. [Protocolo e reprodução](docs/validacao-rubrica-laya.md)
+A comparação offline das três rubricas em quatro semanas do histórico R_10 M5 usa o histórico público e contabiliza as cotações conciliadas. [Protocolo e reprodução](docs/validacao-rubrica-laya.md)
 
-A coleta prospectiva em sombra consulta propostas demo e mede também os sinais pulados. [Protocolo e execução](docs/validacao-rubrica-laya.md#validação-prospectiva-em-sombra)
+Para comparar Laya, Laya calibrado, regressão logística e Naive Bayes sem compras, execute `python -B run.py --shadow-m1` no ambiente do projeto. A opção vale apenas para o processo. [Protocolo e limites da simulação](docs/validacao-rubrica-laya.md#comparador-m1-integrado)
 
-A pergunta direcional do Laya compara o próximo fechamento M5 com o último fechamento já encerrado. O contexto separa tendência, variação entre fechamentos e extensão da faixa.
+A pergunta direcional do Laya compara o próximo fechamento M1 com o último fechamento já encerrado. O contexto separa tendência, variação entre fechamentos e extensão da faixa.
 
-O modo `tools.laya_shadow --keltner` compara a mesma proposta demo e o mesmo resultado por ticks com e sem o veto isolado. [Protocolo](docs/validacao-rubrica-laya.md#keltner-isolado-em-sombra)
+O estudo histórico de Keltner comparou a mesma proposta demo e a mesma sequência de ticks com e sem o veto. [Protocolo](docs/validacao-rubrica-laya.md#keltner-isolado-em-sombra)
 
-No Kelly seletivo com edge positivo, `risk_management.kelly.base_pct: 0.005` determina a primeira ordem da sessão sobre o saldo disponível, arredondado para cima ao centavo. Após a primeira liquidação, a stake é o maior valor entre essa base e o Kelly fracionado, limitada pelo teto de 1,25% da banca e pelo teto absoluto de 5%.
+O teto absoluto é 5% da banca, arredondado para baixo ao centavo. Os indicadores usam velas M1 e preservam as fórmulas e janelas em barras da configuração M5. O protocolo de triagem, coleta e confirmação está na [validação da rubrica](docs/validacao-rubrica-laya.md).

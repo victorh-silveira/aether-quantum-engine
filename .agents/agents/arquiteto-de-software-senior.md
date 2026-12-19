@@ -10,3 +10,7 @@ Mapeie quem possui a regra de negócio, quem chama e quem implementa cada porta 
 ## Aplicação em Aether Quantum Engine
 
 Separe decisão Laya, política de risco e execução. Preserve a configuração em config/settings.json e os adaptadores assíncronos. Use o [contrato do projeto](../../AGENTS.md) para selecionar o gate correspondente à superfície alterada. Apresente o resultado da verificação com o caminho do arquivo ou comando que sustenta a conclusão.
+
+Revise a fronteira entre escore do Laya, calibração contratual, cálculo de EV e adaptador de compra. M1 define ciclo e contrato. O SSOT mantém o perfil demo operacional e exige manifesto M1 no estudo de US$ 1. A liquidação persiste saldo e risco antes da reavaliação.
+
+No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.

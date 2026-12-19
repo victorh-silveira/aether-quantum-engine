@@ -18,15 +18,17 @@ Regra de preservacao de capital, dimensionamento `kelly_selective` e travas de s
 - **Stop-Win Realizado:** `stop_win_pct` (padrao: `0.02` = `2.00%`), avaliado exclusivamente sobre `realized_session_pnl` (imune a depositos, saques ou movimentacoes externas de saldo).
 - **Idempotencia:** Persistir IDs de contratos liquidados para impedir reaplicacao de resultados apos reconexao ou reinicio.
 
+O modo `demo_probe` usa conta demo USD autenticada. O perfil `demo-live` aplica Recovery `loss_plus_win` e o gate virtual configurado. O estudo formal exige manifesto M1 e stake de US$ 1. A confirmação usa o limite inferior calibrado de vitória e `min_edge` finito e não negativo. Paroli fica desligado.
+
 ## 3. Revalidacao e Execucao Segura
 - **Pre-Check de Compra:** `resize_laya_proposal` deve validar saldo atual (`{"balance": 1}`), payout real e tetos de risco antes do envio de `buy`.
 - **Isolamento de Payout:** Payout cotado nulo, zero ou inferior a `min_payout_rate` configurado no SSOT aborta a operacao imediatamente.
-- **Quarta Tentativa Conservadora:** Quando ativa, o preco cotado deve corresponder a stake solicitada e respeitar os limites do Kelly e teto de risco configurados no SSOT dentro da janela M5 valida.
+- **Stake final:** rejeite valor acima do novo alvo ou do teto de 5% arredondado para baixo ao centavo.
 
 ## 4. Limites Inegociaveis
 - Proibido ultrapassar o teto absoluto de **5.00% da banca** por ordem.
 - Proibido remover travas de saldo minimo ou validacoes de integridade de payout.
 
 ## 5. Regras de stake e cotação
-- A primeira ordem elegível exige edge positivo. Confira no log `KELLY source=BASE`. Reavalie saldo e payout na proposta final antes de comprar, aplicando `SPOT_SLIP_VETO` com `max_adverse_spot_slippage_atr` do SSOT.
+- Confira saldo, payout e derrapagem na proposta final. Na confirmação do estudo, exija edge estritamente positivo.
 - Use `domain-driven-design` e `python-pro` para manter o cálculo no domínio e a consulta de proposta na fronteira de aplicação.

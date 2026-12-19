@@ -124,7 +124,9 @@ async def fetch_paginated_candle_history(
             "count": need,
         }
         res: dict[str, Any] | None = None
-        for attempt in range(max_retries + 1):
+        attempt = -1
+        while True:
+            attempt += 1
             try:
                 res = await ws.send(request)
             except TimeoutError:

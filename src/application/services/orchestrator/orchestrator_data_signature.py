@@ -1,4 +1,4 @@
-"""Assinatura de estado M5 (300s) para deteccao de fechamento e invalidacao de cache."""
+"""Assinatura temporal para detectar fechamento e invalidar o cache."""
 
 from __future__ import annotations
 
@@ -57,6 +57,8 @@ def resolve_signature_boundary_seconds(orch: Any) -> int:
     """Le fronteira de assinatura em segundos (padrao M3 = 180s)."""
     cfg = getattr(orch, "config", {})
     if isinstance(cfg, dict):
+        if cfg.get("data_handler", {}).get("micro_granularity") == 60:
+            return 60
         pb = cfg.get("pullback_strategy")
         if isinstance(pb, dict) and pb.get("enabled") and pb.get("period_seconds"):
             try:
@@ -117,7 +119,7 @@ def at_m5_open_window(orch: Any, *, now: float | None = None, tolerance: float =
 
 
 def m5_boundary_epoch(orch: Any, *, now: float | None = None) -> int:
-    """Retorna epoch Unix truncado em multiplos exatos da fronteira operacional (nome legado m5; SSOT M2 120s)."""
+    """Retorna epoch Unix truncado na fronteira operacional configurada."""
     boundary = resolve_signature_boundary_seconds(orch)
     now_ts = _resolve_now(now, orch=orch)
     clock_boundary = int(now_ts // boundary) * boundary
@@ -141,7 +143,7 @@ def _last_candle_epoch(candles: list) -> int | None:
 
 
 def get_data_state_signature(orch: Any, *, now: float | None = None) -> str:
-    """Monta assinatura M5 com fronteira fechada (m5b + m5:{sym}@{epoch})."""
+    """Monta assinatura de mercado com a fronteira e os horizontes dos buffers."""
     stream = getattr(orch, "stream", None)
     if stream is None:
         return ""
@@ -164,4 +166,7 @@ def get_data_state_signature(orch: Any, *, now: float | None = None) -> str:
     macro_sig = "|".join(macro_parts)
     if not micro_sig and not macro_sig:
         return ""
+    if resolve_signature_boundary_seconds(orch) == 60:
+        macro_period = getattr(stream, "macro_granularity", 86400)
+        return f"m1b:{boundary};m1:{micro_sig};p{macro_period}:{macro_sig}"
     return f"m5b:{boundary};m5:{micro_sig};m15:{macro_sig}"

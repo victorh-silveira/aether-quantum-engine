@@ -20,7 +20,7 @@ async def test_mark_bar_processed_uses_ephemeral_ttl():
     orch.state_store = AsyncMock()
     await mark_bar_processed(orch, "1HZ75V", 100)
     orch.state_store.set_string.assert_awaited_once_with(
-        "bar_sig:1HZ75V",
+        "bar_sig:1HZ75V:60",
         "100",
         ttl_seconds=REDIS_EPHEMERAL_SIG_TTL_SECONDS,
     )

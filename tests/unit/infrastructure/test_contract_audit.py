@@ -26,6 +26,48 @@ def test_open_audit_keeps_unknown_spots_null():
     assert row["contract_type"] == "CALL"
 
 
+def test_open_and_settlement_audit_preserve_explicit_laya_attribution():
+    """Mantém ambos os escores e a calibração contratual na compra e na recuperação."""
+    payload = {
+        "contract_id": 7,
+        "model_version": "laya-revisao",
+        "proposal_id": "p7",
+        "laya_signal_epoch": "300",
+        "laya_signal_period_seconds": "60",
+        "laya_contract_duration_seconds": "60",
+        "laya_signal_signature": "sig",
+        "laya_score_call": "0.27",
+        "laya_score_put": "0.73",
+        "laya_p_win_selected": "0.61",
+        "laya_p_win_lower": "0.58",
+        "laya_calibration_id": "cal",
+        "laya_execution_mode": "demo_probe",
+        "laya_study_id": "estudo",
+        "quote_price": "1",
+        "quote_payout": "1.78",
+        "quote_ev": "0.0324",
+    }
+    opened = open_audit_row(
+        payload, symbol="R_10", mode="demo", direction="PUT", request_epoch_ms=601_000, ack_epoch_ms=602_000
+    )
+    settled = settlement_audit_row(payload, symbol="R_10", mode="demo", direction="PUT")
+    for row in (opened, settled):
+        assert row["laya_signal_epoch"] == 300
+        assert row["laya_signal_period_seconds"] == 60
+        assert row["laya_contract_duration_seconds"] == 60
+        assert row["laya_signal_signature"] == "sig"
+        assert row["laya_score_call"] == 0.27
+        assert row["laya_score_put"] == 0.73
+        assert row["laya_p_win_selected"] == 0.61
+        assert row["laya_p_win_lower"] == 0.58
+        assert row["laya_calibration_id"] == "cal"
+        assert row["laya_execution_mode"] == "demo_probe"
+        assert row["laya_study_id"] == "estudo"
+        assert row["model_version"] == "laya-revisao"
+        assert row["proposal_id"] == "p7"
+        assert (row["quote_price"], row["quote_payout"], row["quote_ev"]) == (1, 1.78, 0.0324)
+
+
 def test_settlement_audit_prefers_current_spot_keys_and_handles_missing():
     row = settlement_audit_row(
         {

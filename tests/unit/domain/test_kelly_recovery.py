@@ -9,22 +9,24 @@ from hypothesis import (
 )
 
 from src.domain.risk.kelly_recovery import size_kelly_recovery, sizing_from_config
+from src.domain.risk.laya_stake import demo_stake_sizing
 from src.domain.risk.risk_manager import RiskManager
 
 
 def test_kelly_floor_positive_and_recovery():
     floor = size_kelly_recovery(1000, 0.50, 0.8)
-    assert floor.stake == 10 and floor.source == "FLOOR" and floor.kelly_raw < 0
+    assert floor.stake == 0 and floor.source == "SKIP" and floor.kelly_raw < 0
+    assert size_kelly_recovery(1000, 0.56, 0.8).source == "FLOOR"
     positive = size_kelly_recovery(1000, 0.60, 0.8)
     assert positive.stake == 25 and positive.source == "KELLY"
-    recovery = size_kelly_recovery(1000, 0.5, 0.8, 100)
+    recovery = size_kelly_recovery(1000, 0.56, 0.8, 100)
     assert recovery.recovery_steps == 3 and recovery.stake == 41.67
     assert recovery.source == "RECOVERY" and recovery.capped
     assert recovery.recovery_slice == pytest.approx(100 / 3)
     assert size_kelly_recovery(1000, 1, 0.8).stake == 50
     disabled = size_kelly_recovery(1000, 0.5, 0.8, 100, recovery_enabled=False)
-    assert disabled.stake == 10 and disabled.recovery_slice == 0
-    assert sizing_from_config(100, 0.5, 0.8, 0, {}).stake == 1
+    assert disabled.stake == 0 and disabled.recovery_slice == 0
+    assert sizing_from_config(100, 0.5, 0.8, 0, {}).stake == 0
     base_capped = size_kelly_recovery(1000, 0.9, 0.8, fraction=0.25, max_base_pct=0.02)
     assert (
         base_capped.base_stake == 20
@@ -91,7 +93,10 @@ def test_invalid_financial_inputs_never_create_order(args, kwargs):
 )
 def test_stake_always_respects_cap_and_floor(balance, prob, payout, pending):
     sized = size_kelly_recovery(balance, prob, payout, pending)
-    assert balance * 0.01 - 1e-8 <= sized.stake <= balance * 0.05 + 1e-8
+    if prob <= 1.0 / (1.0 + payout):
+        assert sized.stake == 0
+    else:
+        assert balance * 0.01 - 1e-8 <= sized.stake <= balance * 0.05 + 1e-8
     assert sized.stake <= balance
     assert abs(sized.stake * 100 - round(sized.stake * 100)) < 1e-6
 
@@ -169,7 +174,7 @@ def test_paroli_two_step_sizing_and_risk_manager_state():
             "fraction": 0.05,
             "base_pct": 0.005,
             "max_base_pct": 0.0125,
-            "min_edge": -0.08,
+            "min_edge": 0.0,
         },
         "recovery": {"enabled": False},
         "paroli": {"enabled": True, "max_steps": 2},
@@ -182,7 +187,7 @@ def test_paroli_two_step_sizing_and_risk_manager_state():
 
     step2 = sizing_from_config(
         10039.15,
-        0.54,
+        0.57,
         0.783,
         0.0,
         cfg,
@@ -198,7 +203,7 @@ def test_paroli_two_step_sizing_and_risk_manager_state():
 
     capped_paroli = size_kelly_recovery(
         1000.0,
-        0.54,
+        0.57,
         0.783,
         0.0,
         min_pct=0.005,
@@ -208,7 +213,7 @@ def test_paroli_two_step_sizing_and_risk_manager_state():
         recovery_enabled=False,
         floor_enabled=False,
         base_pct=0.005,
-        min_edge=-0.08,
+        min_edge=0.0,
         paroli_enabled=True,
         paroli_step=1,
         paroli_last_stake=40.0,
@@ -227,3 +232,18 @@ def test_paroli_two_step_sizing_and_risk_manager_state():
 
     with pytest.raises(ValueError, match="invalidos"):
         size_kelly_recovery(1000.0, 0.54, 0.783, 0.0, paroli_step=-1)
+
+
+def test_laya_demo_recovery_floors_cap_and_formal_study_uses_one_dollar():
+    """Aplica o teto em centavos e preserva a stake fixa do estudo formal."""
+    config = {
+        "params": {"max_stake_pct": 0.05},
+        "kelly": {"floor_enabled": False, "base_pct": 0.005},
+        "recovery": {"enabled": True, "method": "loss_plus_win"},
+    }
+    operational = demo_stake_sizing(20.12, 0.8, config, "demo_probe", 0.52, 1.0, pending_loss=10.0)
+    formal = demo_stake_sizing(1000.0, 0.8, config, "demo_probe", 0.52, 1.0, pending_loss=10.0, formal_study=True)
+    insufficient = demo_stake_sizing(19.99, 0.8, config, "demo_probe", 0.52, 1.0, formal_study=True)
+    assert operational.stake == 1.0
+    assert (formal.stake, formal.pending_loss) == (1.0, 0.0)
+    assert insufficient.stake == 0.0

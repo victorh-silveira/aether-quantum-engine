@@ -15,6 +15,8 @@ from src.application.services.orchestrator import (
     settlement_logic as sl,
     settlement_queue_ops as sqo,
 )
+from src.application.services.orchestrator.purchase_recovery_audit import _study_frontier
+from src.application.services.orchestrator.session_persistence_barrier import session_persistence_blocks_trading_cycle
 from src.domain.models.trade import Contract, TradeDirection, TradeStatus
 from src.domain.risk.risk_manager import RiskManager
 from src.infrastructure.api.deriv_protocol import DerivProtocolError, DerivRejectedError
@@ -53,6 +55,140 @@ def _orch():
         _run_trading_cycle_if_ready=AsyncMock(),
         schedule_trading_cycle_after_settlement=MagicMock(),
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("por_evento", [False, True])
+async def test_persistencia_pendente_impede_entrada_e_recupera_sem_reaplicar_resultado(por_evento):
+    """Garante que outro ciclo só veja saldo e risco já gravados."""
+    orch = _orch()
+    orch.config["laya"] = {"virtual_loss": {"enabled": True}}
+    orch.config["data_handler"] = {"micro_granularity": 60}
+    contract = Contract(101, "p1", TradeStatus.OPEN, 10.0, 19.5, "R_10", TradeDirection.CALL, 10.0, 9999999999)
+    await orch.state.add_contract(contract)
+    orch.risk_manager.register_open_contract(101, "R_10", 10.0)
+    evento = {"proposal_open_contract": {"contract_id": 101, "status": "WON", "profit": 9.5}}
+    tentativas = []
+
+    async def persistir():
+        assert session_persistence_blocks_trading_cycle(orch)
+        assert not orch.state.active_contracts
+        if not tentativas:
+            assert not await sl.retry_settlement_persistence(orch)
+        orch.schedule_trading_cycle_after_settlement.assert_not_called()
+        tentativas.append(orch.risk_manager.total_session_profit)
+        if len(tentativas) < 3:
+            raise OSError("gravação indisponível")
+
+    assert await sl.retry_settlement_persistence(orch)
+    orch._persist_full_state_unlocked = persistir
+    with pytest.raises(OSError, match="indisponível"):
+        await sl.process_contract_settlement(orch, evento)
+    assert session_persistence_blocks_trading_cycle(orch)
+    assert 101 not in sh.settlement_seen(orch)
+    assert not await sl.retry_settlement_persistence(orch)
+    if por_evento:
+        await sl.process_contract_settlement(orch, evento)
+        orch.schedule_trading_cycle_after_settlement.assert_called_once()
+    else:
+        assert await sl.retry_settlement_persistence(orch)
+    assert not session_persistence_blocks_trading_cycle(orch)
+    assert 101 in sh.settlement_seen(orch)
+    await sl.process_contract_settlement(orch, evento)
+    assert tentativas == [9.5, 9.5, 9.5]
+    assert orch._session_wins == 1
+    assert orch._virtual_loss_state.period_seconds == 60
+
+
+@pytest.mark.parametrize(
+    ("metadata", "closed_at"),
+    [({"laya_signal_period_seconds": 300}, 120), ({"laya_contract_duration_seconds": 300}, 120), ({}, 125)],
+)
+def test_fronteira_inconsistente(metadata, closed_at):
+    """Mantém indeterminada a fronteira quando há divergência no registro."""
+    intent = {"epoch": 60, "laya_signal_period_seconds": 60, "laya_contract_duration_seconds": 60}
+    assert _study_frontier({**intent, "cycle_closed_at": closed_at}, metadata) is None
+
+
+def test_cancelamento_antes_da_criacao_da_fila():
+    """Limpa os marcadores mesmo quando o worker ainda não foi criado."""
+    orch = SimpleNamespace()
+    sqo.cancel_settlement_queue_fast(orch)
+    assert orch._settlement_worker_task is None and orch._settlement_queued_ids == set()
+
+
+@pytest.mark.asyncio
+async def test_finalizacao_sem_task_corrente(monkeypatch):
+    """Preserva a referência ao finalizar fora de uma tarefa registrada."""
+    orch = _orch()
+    monkeypatch.setattr(psc, "_try_stop_win_fast_path", AsyncMock(return_value=True))
+    monkeypatch.setattr(psc.asyncio, "current_task", lambda: None)
+    await psc.run_post_settlement_breath_and_cycle(orch)
+    assert orch._post_settlement_task is None
+
+
+@pytest.mark.asyncio
+async def test_retorno_do_broker_concorrente_aguarda_a_persistencia():
+    """Confirma uma única liquidação quando duas notificações chegam juntas."""
+    orch = _orch()
+    contract = Contract(101, "p1", TradeStatus.OPEN, 10.0, 19.5, "R_10", TradeDirection.CALL, 10.0, 9999999999)
+    await orch.state.add_contract(contract)
+    orch.risk_manager.register_open_contract(101, "R_10", 10.0)
+    iniciou_gravacao = asyncio.Event()
+    gravacao_liberada = asyncio.Event()
+    payload = {"contract_id": 101, "status": "WON", "profit": 9.5}
+
+    async def persistir():
+        iniciou_gravacao.set()
+        await gravacao_liberada.wait()
+
+    orch._persist_full_state_unlocked = AsyncMock(side_effect=persistir)
+    async with asyncio.TaskGroup() as tarefas:
+        tarefas.create_task(sl.process_late_settlement_from_payload(orch, payload))
+        await iniciou_gravacao.wait()
+        tarefas.create_task(sl.process_contract_settlement(orch, {"proposal_open_contract": payload}))
+        assert session_persistence_blocks_trading_cycle(orch)
+        orch.schedule_trading_cycle_after_settlement.assert_not_called()
+        gravacao_liberada.set()
+
+    orch._persist_full_state_unlocked.assert_awaited_once()
+    orch.schedule_trading_cycle_after_settlement.assert_called_once()
+    assert orch.risk_manager.total_session_profit == 9.5
+
+
+@pytest.mark.asyncio
+async def test_retentativas_concorrentes_escrevem_o_snapshot_uma_vez():
+    """A segunda retentativa observa a confirmação escrita pela primeira."""
+    orch = _orch()
+    orch._settlement_persistence_pending = {101}
+    lock = sh.settlement_lock(orch)
+    async with asyncio.TaskGroup() as tarefas, lock:
+        primeira = tarefas.create_task(sl.retry_settlement_persistence(orch))
+        segunda = tarefas.create_task(sl.retry_settlement_persistence(orch))
+        await asyncio.sleep(0)
+        assert not primeira.done()
+        assert not segunda.done()
+    assert primeira.result() and segunda.result()
+    orch._persist_full_state_unlocked.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_liquidacao_de_um_contrato_mantem_a_outra_reconciliacao():
+    """A gravação de um desfecho não libera a pendência de outro contrato."""
+    orch = _orch()
+    orch._reconciliation_pending = True
+    orch._reconciliation_contract_ids = {101, 102}
+    orch.risk_manager.register_open_contract(101, "R_10", 10.0)
+    await sl.process_late_settlement_from_payload(orch, {"contract_id": 101, "status": "WON", "profit": 9.5})
+    assert orch._reconciliation_pending
+    assert orch._reconciliation_contract_ids == {102}
+
+
+def test_log_de_liquidacao_preserva_contexto_quando_simbolo_nao_foi_atribuido():
+    """Uma liquidação sem posição rastreada ainda emite seu diagnóstico."""
+    orch = SimpleNamespace(logger=MagicMock())
+    sh.emit_contract_settlement_log(orch, "SETTLE | contrato=101", c_id=101)
+    orch.logger.info.assert_called_once_with("SETTLE | contrato=101")
 
 
 @pytest.mark.asyncio

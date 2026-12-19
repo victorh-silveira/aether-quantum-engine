@@ -24,8 +24,8 @@ COMPOSE=(docker compose "${COMPOSE_FLAGS[@]}")
 PG_USER="${AETHER_PG_USER:-aether}"
 PG_DB="${AETHER_PG_DB:-aether}"
 SYMBOL="${AETHER_HYDRATE_SYMBOL:-$(python3 -c 'import json; print(json.load(open("config/settings.json", encoding="utf-8"))["anchor"])')}"
-MICRO_G="${AETHER_HYDRATE_MICRO_GRANULARITY:-300}"
-MACRO_G="${AETHER_HYDRATE_MACRO_GRANULARITY:-86400}"
+MICRO_G="${AETHER_HYDRATE_MICRO_GRANULARITY:-$(python3 -c 'import json; print(int(json.load(open("config/settings.json", encoding="utf-8"))["data_handler"]["micro_granularity"]))')}"
+MACRO_G="${AETHER_HYDRATE_MACRO_GRANULARITY:-$(python3 -c 'import json; print(int(json.load(open("config/settings.json", encoding="utf-8"))["data_handler"]["granularity"]))')}"
 MICRO_MIN="${AETHER_HYDRATE_MICRO_MIN:-400}"
 MACRO_MIN="${AETHER_HYDRATE_MACRO_MIN:-200}"
 
