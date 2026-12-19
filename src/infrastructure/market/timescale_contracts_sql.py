@@ -1,5 +1,19 @@
 """Queries SQL e mapeamento de campos de contratos para TimescaleMarketWriter."""
 
+LAYA_FIELDS = (
+    "laya_signal_epoch",
+    "laya_signal_signature",
+    "laya_score_call",
+    "laya_score_put",
+    "laya_p_win_selected",
+    "laya_p_win_lower",
+    "laya_calibration_id",
+    "laya_execution_mode",
+    "laya_study_id",
+    "laya_signal_period_seconds",
+    "laya_contract_duration_seconds",
+)
+
 CONTRACT_FIELDS = (
     "contract_id",
     "symbol",
@@ -34,6 +48,7 @@ CONTRACT_FIELDS = (
     "indicator_period_seconds",
     "quote_cohort",
     "trace_id",
+    *LAYA_FIELDS,
 )
 
 CONTRACT_UPSERT_SQL = (
@@ -42,9 +57,23 @@ CONTRACT_UPSERT_SQL = (
     "exit_tick_time, buy_price, payout, signal_prob, profit, status, settlement_source, proposal_id, "
     "contract_type, barrier, model_version, calibrated_call_prob, indicator_model_version, "
     "indicator_call_prob, indicator_candle_epoch, quote_price, quote_payout, quote_ev, "
-    "indicator_period_seconds, quote_cohort, trace_id) "
-    "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33) "
+    "indicator_period_seconds, quote_cohort, trace_id, laya_signal_epoch, laya_signal_signature, "
+    "laya_score_call, laya_score_put, laya_p_win_selected, laya_p_win_lower, laya_calibration_id, "
+    "laya_execution_mode, laya_study_id, laya_signal_period_seconds, laya_contract_duration_seconds) "
+    "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,"
+    "$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44) "
     "ON CONFLICT (contract_id) DO UPDATE SET "
+    "laya_signal_epoch=COALESCE(contract_executions.laya_signal_epoch, EXCLUDED.laya_signal_epoch), "
+    "laya_signal_period_seconds=COALESCE(contract_executions.laya_signal_period_seconds, EXCLUDED.laya_signal_period_seconds), "
+    "laya_contract_duration_seconds=COALESCE(contract_executions.laya_contract_duration_seconds, EXCLUDED.laya_contract_duration_seconds), "
+    "laya_signal_signature=COALESCE(contract_executions.laya_signal_signature, EXCLUDED.laya_signal_signature), "
+    "laya_score_call=COALESCE(contract_executions.laya_score_call, EXCLUDED.laya_score_call), "
+    "laya_score_put=COALESCE(contract_executions.laya_score_put, EXCLUDED.laya_score_put), "
+    "laya_p_win_selected=COALESCE(contract_executions.laya_p_win_selected, EXCLUDED.laya_p_win_selected), "
+    "laya_p_win_lower=COALESCE(contract_executions.laya_p_win_lower, EXCLUDED.laya_p_win_lower), "
+    "laya_calibration_id=COALESCE(contract_executions.laya_calibration_id, EXCLUDED.laya_calibration_id), "
+    "laya_execution_mode=COALESCE(contract_executions.laya_execution_mode, EXCLUDED.laya_execution_mode), "
+    "laya_study_id=COALESCE(contract_executions.laya_study_id, EXCLUDED.laya_study_id), "
     "proposal_id=COALESCE(EXCLUDED.proposal_id, contract_executions.proposal_id), "
     "contract_type=COALESCE(EXCLUDED.contract_type, contract_executions.contract_type), "
     "barrier=COALESCE(EXCLUDED.barrier, contract_executions.barrier), "

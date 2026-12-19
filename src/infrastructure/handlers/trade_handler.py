@@ -10,6 +10,11 @@ from websockets.exceptions import ConnectionClosed
 from src.domain.models.trade import Contract, TradeDirection, TradeStatus
 from src.infrastructure.api.deriv_protocol import DerivProtocolError, DerivRateLimitError, validate_response
 from src.infrastructure.api.websocket_manager import WebSocketManager
+from src.infrastructure.handlers.laya_study_order import (
+    guard_laya_study_order,
+    laya_order_remaining,
+    resolve_laya_study_quote,
+)
 from src.infrastructure.handlers.stream_reconnect_profit_audit import schedule_profit_table_audit
 from src.infrastructure.handlers.trade_handler_buy_recovery import recover_unknown_contract_proposal
 from src.infrastructure.handlers.trade_handler_errors import PurchaseOutcomeUnknownError, StaleProposalSessionError
@@ -19,7 +24,7 @@ from src.infrastructure.handlers.trade_handler_proposal_quote import (
     resolve_order_proposal,
     validate_adverse_spot_slippage,
 )
-from src.infrastructure.handlers.trade_handler_purchase_audit import record_purchase_audit
+from src.infrastructure.handlers.trade_handler_purchase_audit import persist_study_purchase_audit, record_purchase_audit
 from src.infrastructure.handlers.trade_handler_quote_guard import validate_quote_guard_params
 from src.infrastructure.handlers.trade_handler_quote_observation import record_indicator_quote
 from src.infrastructure.handlers.trade_handler_requests import (
@@ -52,6 +57,7 @@ class TradeHandler:
         self.market_writer = market_writer
         self.trading_transport = "ws"
         self.deriv_account_id = ""
+        self.laya_demo_account_id = ""
         self.latest_payout_rate: float | None = None
         self.logger = logging.getLogger("AETH")
 
@@ -76,9 +82,8 @@ class TradeHandler:
         self, symbol: str, direction: TradeDirection, stake: float, params: dict | None = None
     ) -> Contract:
         """Compra um contrato via proposal/buy (WS) ou bulk-purchase (REST)."""
+        guard_laya_study_order(self, symbol, stake, params or {})
         if str(self.trading_transport).lower() == "rest":
-            if params and "_laya_sizing" in params:
-                raise RuntimeError("LAYA_SIZING exige proposta final WSS verificavel")
             exec_cfg = self.config.get("orchestrator", {}).get("execution", {})
             if bool(exec_cfg.get("require_quote_edge", False)) or (
                 isinstance(params, dict) and "_quote_guard_side_probability" in params
@@ -98,13 +103,16 @@ class TradeHandler:
         timeout = int(self.ws.request_timeout)
         generation = self.ws.generation
         preparation_started = time.monotonic()
-        prop_id, ask_price, payout_val, proposal = await resolve_order_proposal(
-            self, symbol, direction, stake, p_cfg, proposal_req, timeout
-        )
-        validate_adverse_spot_slippage(direction, proposal, p_cfg)
-        if "_laya_sizing" in p_cfg:
-            stake = ask_price
-            proposal_req = dict(proposal_req, amount=stake)
+        study = guard_laya_study_order(self, symbol, stake, p_cfg)
+        if study is not None:
+            prop_id, ask_price, payout_val, proposal = await resolve_laya_study_quote(
+                self, symbol, direction, p_cfg, proposal_req, timeout, resolve_order_proposal
+            )
+        else:
+            prop_id, ask_price, payout_val, proposal = await resolve_order_proposal(
+                self, symbol, direction, stake, p_cfg, proposal_req, timeout
+            )
+            validate_adverse_spot_slippage(direction, proposal, p_cfg)
         if not math.isfinite(ask_price) or ask_price <= 0:
             raise RuntimeError("Cotacao final Rise/Fall sem preco valido; compra bloqueada")
         rate: float | None = None
@@ -125,15 +133,23 @@ class TradeHandler:
             payout_val,
             rate,
         )
-        quote_ev: float | None = None
-
-        await await_current_signal_candle(p_cfg)
+        study_audit = p_cfg.get("_laya_quote_audit", {})
+        if study is None:
+            await await_current_signal_candle(p_cfg)
+        else:
+            laya_order_remaining(p_cfg)
         intent = p_cfg.get("_purchase_intent")
         if intent is not None:
-            await intent.reserve(str(prop_id), ask_price)
+            if study is None:
+                await intent.reserve(str(prop_id), ask_price)
+            else:
+                await intent.reserve(str(prop_id), ask_price, audit=study_audit)
             try:
                 intent.ensure_ready()
-                require_current_signal_candle(p_cfg)
+                if study is None:
+                    require_current_signal_candle(p_cfg)
+                else:
+                    guard_laya_study_order(self, symbol, ask_price, p_cfg)
                 if self.ws.generation != generation:
                     raise StaleProposalSessionError("Cotacao pertence a uma sessao Deriv encerrada")
             except RuntimeError:
@@ -188,13 +204,14 @@ class TradeHandler:
             contract_id = str(b.get("contract_id", ""))
             if not contract_id.isdecimal() or int(contract_id) <= 0:
                 raise PurchaseOutcomeUnknownError("Resposta da compra sem identificacao do contrato")
-        audit_payload = dict(b)
-        if "_laya_sizing" in p_cfg:
-            audit_payload.update(
-                model_version=p_cfg.get("_indicator_model_version"), signal_prob=p_cfg["_laya_sizing"]["probability"]
+        audit_payload = dict(b, **study_audit)
+        if study is None:
+            await self._record_purchase_audit(audit_payload, symbol, direction, request_epoch_ms, ack_epoch_ms)
+        else:
+            await persist_study_purchase_audit(
+                self.market_writer, audit_payload, symbol, direction.name, request_epoch_ms, ack_epoch_ms
             )
-        await self._record_purchase_audit(audit_payload, symbol, direction, request_epoch_ms, ack_epoch_ms)
-        expiry = int(proposal.get("date_expiry") or b.get("date_expiry") or 0)
+        expiry = int(b.get("date_expiry") or proposal.get("date_expiry") or 0)
         if expiry <= 0:
             expiry = int(time.time()) + _contract_duration_seconds(proposal_req)
         return Contract(
@@ -212,7 +229,7 @@ class TradeHandler:
             entry_time=b.get("entry_tick_time") or b.get("entry_spot_time"),
             quote_price=None if direct_parameters else ask_price,
             quote_payout=None if direct_parameters else payout_val,
-            quote_ev=None if direct_parameters else quote_ev,
+            quote_ev=None if direct_parameters else study_audit.get("quote_ev"),
         )
 
     async def _buy_via_bulk_purchase(

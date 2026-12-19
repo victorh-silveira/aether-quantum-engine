@@ -13,6 +13,7 @@ from src.application.services.orchestrator.orchestrator_state_restore import (
     session_hash_payload,
     sync_market_signature,
 )
+from src.domain.services.virtual_loss_gate import VirtualLossState
 
 
 logger = logging.getLogger("AETH")
@@ -21,10 +22,17 @@ logger = logging.getLogger("AETH")
 async def persist_full_state_unlocked(orch: Any) -> None:
     """Persiste snapshot completo assumindo lock atomico ja adquirido."""
     s = await orch.state.get_state()
+    vl_state = getattr(orch, "_virtual_loss_state", None)
     s.update(
         {
             "total_session_profit": orch.risk_manager.total_session_profit,
             "risk": orch.risk_manager.get_state(),
+            **({"virtual_loss": vl_state.to_dict()} if isinstance(vl_state, VirtualLossState) else {}),
+            **(
+                {"virtual_loss_processed_epoch": orch._virtual_loss_processed_epoch}
+                if "_virtual_loss_processed_epoch" in vars(orch)
+                else {}
+            ),
         }
     )
     sig = get_data_state_signature(orch)

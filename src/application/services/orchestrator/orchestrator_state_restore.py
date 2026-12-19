@@ -10,6 +10,8 @@ from src.application.services.orchestrator.orchestrator_state_session import (
     restore_session_hash,
 )
 from src.application.services.orchestrator.session_target_bootstrap import restore_current_session_targets
+from src.domain.models.laya_execution import laya_cycle_granularity
+from src.domain.services.virtual_loss_gate import VirtualLossState
 from src.infrastructure.state.redis_ephemeral_ttl import REDIS_EPHEMERAL_SIG_TTL_SECONDS
 
 
@@ -31,6 +33,13 @@ async def restore_orchestrator_state(orch: Any) -> None:
         profit = snapshot.get("total_session_profit")
         if profit is not None and not getattr(orch, "_session_targets_bootstrapped", False):
             orch.risk_manager.total_session_profit = float(profit)
+        if "virtual_loss" in snapshot:
+            restored = VirtualLossState.from_dict(snapshot.get("virtual_loss"))
+            if restored.period_seconds == laya_cycle_granularity(getattr(orch, "config", None) or {}):
+                orch._virtual_loss_state = restored
+                epoch = snapshot.get("virtual_loss_processed_epoch", 0)
+                if type(epoch) is int and epoch > 0:
+                    orch._virtual_loss_processed_epoch = epoch
     await restore_session_hash(orch, store)
     await restore_current_session_targets(orch)
     await restore_market_signatures(orch, store)
@@ -62,7 +71,7 @@ async def bar_epoch_already_processed(orch: Any, symbol: str, epoch: int) -> boo
     infra = getattr(orch, "infra", None)
     if store is None or infra is None or not infra.enabled:
         return False
-    stored = await store.get_string(f"bar_sig:{symbol}")
+    stored = await store.get_string(_bar_signature_key(orch, symbol))
     if not stored:
         return False
     with contextlib.suppress(ValueError):
@@ -76,10 +85,16 @@ async def mark_bar_processed(orch: Any, symbol: str, epoch: int) -> None:
     if store is None:
         return
     await store.set_string(
-        f"bar_sig:{symbol}",
+        _bar_signature_key(orch, symbol),
         str(int(epoch)),
         ttl_seconds=REDIS_EPHEMERAL_SIG_TTL_SECONDS,
     )
+
+
+def _bar_signature_key(orch: Any, symbol: str) -> str:
+    """Resolve a chave persistida do marcador por ativo e período."""
+    period = laya_cycle_granularity(getattr(orch, "config", None) or {})
+    return f"bar_sig:{symbol}" if period == 300 else f"bar_sig:{symbol}:{period}"
 
 
 async def sync_market_signature(orch: Any, signature: str) -> None:

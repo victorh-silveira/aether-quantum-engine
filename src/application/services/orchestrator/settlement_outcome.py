@@ -6,6 +6,8 @@ import logging
 import math
 from typing import Any
 
+from src.presentation.terminal.log_context import bind_log_context, get_log_context, restore_log_context
+
 
 logger = logging.getLogger("AETH")
 
@@ -95,15 +97,21 @@ def sync_state_manager_session(orch: Any, target: float = 0.0, *, increment_trad
             tgt = float(state_mgr.state.daily_stop_win_target)
             prog = min(100.0, max(0.0, (pnl / tgt) * 100.0)) if tgt > 0.0 else 0.0
             pending = float(getattr(getattr(orch, "risk_manager", None), "pending_loss", 0.0) or 0.0)
-            orch.logger.info(
-                "SESSION_STATS | W=%d L=%d WR=%.2f%% | PnL=%+.2f | meta=%.2f%% | pending=$%.2f",
-                wins,
-                losses,
-                wr,
-                pnl,
-                prog,
-                pending,
-            )
+            prev_cid, prev_sym = get_log_context()
+            cid = int(getattr(orch, "_last_result_cycle_id", 0) or getattr(orch, "_active_cycle_id", 0) or 0)
+            bind_log_context(cycle_id=cid, symbol=str(getattr(orch, "anchor", "R_10")))
+            try:
+                orch.logger.info(
+                    "SESSION_STATS | W=%d L=%d WR=%.2f%% | PnL=%+.2f | meta=%.2f%% | pending=$%.2f",
+                    wins,
+                    losses,
+                    wr,
+                    pnl,
+                    prog,
+                    pending,
+                )
+            finally:
+                restore_log_context(prev_cid, prev_sym)
     return triggered
 
 

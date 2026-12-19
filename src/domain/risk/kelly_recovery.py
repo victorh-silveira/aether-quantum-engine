@@ -6,6 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from src.domain.risk.laya_edge import has_positive_edge
+
 
 @dataclass(frozen=True, slots=True)
 class StakeSizing:
@@ -50,6 +52,7 @@ def size_kelly_recovery(
     paroli_step: int = 0,
     paroli_last_stake: float = 0.0,
     paroli_last_profit: float = 0.0,
+    recover_with_profit: bool = False,
 ) -> StakeSizing:
     """Aplica Kelly seletivo ou piso continuo e amortiza perdas sem multiplicacao geometrica."""
     eff_base_pct = max_pct if max_base_pct is None else max_base_pct
@@ -96,21 +99,41 @@ def size_kelly_recovery(
         raise ValueError("Saldo insuficiente para piso e teto simultaneamente")
     edge = probability * (1 + payout_rate) - 1
     raw = edge / payout_rate
-    kelly = max(0.0, raw) * fraction * balance
     configured_base = bankroll_base_stake(balance, base_pct)
+    if not has_positive_edge(probability, payout_rate, min_edge) or cap == 0.0:
+        return StakeSizing(
+            0.0,
+            0.0,
+            raw,
+            payout_rate,
+            edge,
+            pending_loss,
+            0.0,
+            1,
+            capped=False,
+            source="SKIP",
+            minimum_stake=configured_base,
+            fixed_initial=initial and base_pct > 0,
+        )
+    kelly = max(0.0, raw) * fraction * balance
     if base_pct > 0.0:
         target_base = configured_base if initial else max(configured_base, math.floor(kelly * 100 + 1e-9) / 100)
         candidate = min(base_cap, target_base)
-        base = candidate if edge > min_edge and candidate >= max(stake_min, configured_base) else 0.0
+        base = candidate if candidate >= max(stake_min, configured_base) else 0.0
     elif floor_enabled:
         base = min(base_cap, max(floor, math.floor(kelly * 100 + 1e-9) / 100))
-    elif edge <= min_edge or kelly < stake_min:
+    elif kelly < stake_min:
         base = 0.0
     else:
         cand = min(base_cap, math.floor(kelly * 100 + 1e-9) / 100)
         base = 0.0 if cand < stake_min else cand
-    steps = max(1, math.ceil(pending_loss / (payout_rate * cap))) if recovery_enabled else 1
-    portion = pending_loss / steps if recovery_enabled else 0.0
+    recovery_target = (
+        (pending_loss + (base * payout_rate))
+        if (recovery_enabled and pending_loss > 0.0 and recover_with_profit)
+        else pending_loss
+    )
+    steps = max(1, math.ceil(recovery_target / (payout_rate * cap))) if recovery_enabled else 1
+    portion = recovery_target / steps if recovery_enabled else 0.0
     paroli_active = (
         paroli_enabled and not recovery_enabled and base > 0.0 and paroli_step > 0 and paroli_last_stake > 0.0
     )
@@ -166,6 +189,7 @@ def sizing_from_config(
     kelly_cfg = config.get("kelly", {})
     raw_base_cap = kelly_cfg.get("max_base_pct")
     floor_enabled = bool(kelly_cfg.get("floor_enabled", kelly_cfg.get("mode") != "kelly_selective"))
+    recovery_cfg = config.get("recovery", {})
     return size_kelly_recovery(
         balance,
         probability,
@@ -176,7 +200,7 @@ def sizing_from_config(
         max_pct=float(params.get("max_stake_pct", 0.05)),
         fraction=float(kelly_cfg.get("fraction", 0.25)),
         max_base_pct=None if raw_base_cap is None else float(raw_base_cap),
-        recovery_enabled=bool(config.get("recovery", {}).get("enabled", True)),
+        recovery_enabled=bool(recovery_cfg.get("enabled", True)),
         floor_enabled=floor_enabled,
         base_pct=float(kelly_cfg.get("base_pct", 0.0)),
         initial=initial,
@@ -185,4 +209,5 @@ def sizing_from_config(
         paroli_step=paroli_step,
         paroli_last_stake=paroli_last_stake,
         paroli_last_profit=paroli_last_profit,
+        recover_with_profit=str(recovery_cfg.get("method", "")) == "loss_plus_win",
     )

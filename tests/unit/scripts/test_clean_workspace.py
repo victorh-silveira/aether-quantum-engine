@@ -73,6 +73,28 @@ def test_stage_clean_light_preserves_app_data(tmp_path: Path, monkeypatch):
     assert not logs_dir.exists()
 
 
+def test_limpeza_remove_caches_e_espelhos_sem_remover_config(tmp_path: Path):
+    """Cobre caches novos, espelhos de sessão e arquivos de configuração."""
+    transient = (
+        ".cache/replay.json",
+        ".hypothesis/examples",
+        "src/__pycache__/model.pyc",
+        "coverage.json",
+        "data/state.json",
+        "data/session_state.json",
+    )
+    for relative in (*transient, ".env", "config/settings.json", "data/deriv/historico.json"):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.touch()
+    remove, _ = build_safe_remove(tmp_path)
+    clean_workspace.clean_workspace_artifacts(tmp_path, tmp_path, remove, light=True)
+    assert not any((tmp_path / relative).exists() for relative in transient)
+    assert all(
+        (tmp_path / relative).exists() for relative in (".env", "config/settings.json", "data/deriv/historico.json")
+    )
+
+
 def test_build_safe_remove_skips_git_internal_paths(tmp_path: Path):
     git_obj = tmp_path / ".git" / "objects" / "ab" / "cdef1234"
     git_obj.parent.mkdir(parents=True)

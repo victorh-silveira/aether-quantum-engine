@@ -1,10 +1,11 @@
-"""Traducao causal dos indicadores e velas M5 para narrativa tecnica Laya."""
+"""Traducao causal dos indicadores e velas fechadas para narrativa tecnica Laya."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from src.domain.indicators.technical_indicators import resolve_indicator_config
+from src.domain.models.laya_execution import laya_cycle_granularity
 
 
 def build_technical_narrative(
@@ -13,8 +14,9 @@ def build_technical_narrative(
     candles: list[Any],
     config: dict[str, Any] | None = None,
 ) -> str:
-    """Converte indicadores M5 e ultimas velas em prosa tecnica com hierarquia de +5m."""
+    """Converte indicadores e últimas velas em evidências para o próximo fechamento."""
     cfg = resolve_indicator_config(config)
+    timeframe = f"M{laya_cycle_granularity(config or {}) // 60}"
     close = float(indicators.get("close", 0.0))
     ema9 = float(indicators.get("ema_9", close))
     ema5 = float(indicators.get("ema_5", 0.0)) or ema9
@@ -125,13 +127,13 @@ def build_technical_narrative(
     exh_txt = f" Range position: {'; '.join(exh)}." if exh else " Range position: inside extension thresholds."
 
     seq = ", ".join(
-        f"{'FLAT' if bar.close == bar.open else ('UP' if bar.close > bar.open else 'DOWN')}({bar.close - bar.open:+.2f})"
+        f"{'FLAT' if bar.close == bar.open else ('UP' if bar.close > bar.open else 'DOWN')}({bar.close - bar.open:+.3f})"
         for bar in candles
     )
     tail = candles[-4:]
-    changes = ", ".join(f"{cur.close - prev.close:+.2f}" for prev, cur in zip(tail[:-1], tail[1:], strict=True))
+    changes = ", ".join(f"{cur.close - prev.close:+.3f}" for prev, cur in zip(tail[:-1], tail[1:], strict=True))
     return (
-        f"{symbol} M5 latest completed close={close:.2f}. Close-to-close changes (oldest first): [{changes}]. "
+        f"{symbol} {timeframe} latest completed close={close:.3f}. Close-to-close changes (oldest first): [{changes}]. "
         f"Trend evidence: {macro}, spread={spread:+.2f}ATR, ADX{cfg.adx_fast}={adx14:.1f}, "
         f"dDI{cfg.adx_fast}={di_diff:+.1f}. "
         f"Immediate trigger: {fast_bias}, {bar_q} (CLV={clv:+.2f}, body={body_atr:.2f}ATR, "

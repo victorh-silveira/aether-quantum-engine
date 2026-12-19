@@ -32,6 +32,7 @@ from src.application.services.orchestrator.settlement_backfill import reconcile_
 from src.application.services.orchestrator.trading_cycle_entry import run_trading_cycle_if_ready
 from src.application.services.orchestrator.trading_cycle_entry_guards import trading_cycle_entry_allowed
 from src.application.services.quant_metrics_collector import QuantMetricsCollector
+from src.domain.models.laya_execution import validate_laya_execution_settings
 from src.domain.risk.risk_manager import RiskManager
 from src.infrastructure.api.websocket_manager import WebSocketManager
 from src.infrastructure.factories.infra_factory import create_infra_services
@@ -39,7 +40,6 @@ from src.infrastructure.handlers.stream_handler import StreamHandler
 from src.infrastructure.handlers.trade_handler import TradeHandler
 from src.infrastructure.inference.laya_decision_adapter import LayaDecisionAdapter
 from src.infrastructure.state.json_state_store import JsonStateStore
-from src.infrastructure.state.persistence_manager import PersistenceManager
 from src.infrastructure.state.state_manager import StateManager
 from src.infrastructure.state.trading_state import TradingState
 from src.infrastructure.telemetry.metrics_server import MetricsServer
@@ -48,10 +48,11 @@ from src.infrastructure.telemetry.otel_business_instrumentor import BusinessMetr
 
 
 class Orchestrator:
-    """Coordena WebSocket Deriv, stream M5, motor Laya e liquidacao continua."""
+    """Coordena WebSocket Deriv, velas M1, motor Laya e liquidação contínua."""
 
     def __init__(self, config: dict[str, Any], auth: AuthManager | None = None, laya: Any | None = None):
         """Inicializa dependencias, estado, infraestrutura e motor Laya."""
+        validate_laya_execution_settings(config)
         self.config = config
         self.infra = create_infra_services(config)
         self.state_store = self.infra.state_store
@@ -78,6 +79,7 @@ class Orchestrator:
         else:
             self.laya = LayaDecisionAdapter(
                 model_id=str(laya_cfg.get("model_id", "convaiinnovations/laya")),
+                revision=laya_cfg.get("model_revision"),
                 device=str(laya_cfg.get("device", "auto")),
                 context_candles=int(laya_cfg.get("context_candles", 6)),
             )
@@ -85,8 +87,8 @@ class Orchestrator:
         self.deriv_account_id = ""
         self.risk_manager = RiskManager(config.get("risk_management"), logger=logging.getLogger("AETH"))
         self.state = TradingState()
-        self.persistence = JsonStateStore() if not self.infra.enabled else PersistenceManager()
-        self.state_mgr = StateManager()
+        self.persistence = JsonStateStore() if not self.infra.enabled else None
+        self.state_mgr = StateManager(persist_local=not self.infra.enabled)
         self.logger = logging.getLogger("AETH")
         self.executor = ExecutionManager(self)
         self.tick_count, self.running, self.is_trading, self.lock = 0, False, False, None
@@ -197,8 +199,8 @@ class Orchestrator:
             log("WATCHDOG: ciclo ocioso ha %.2fs | motivo=%s", now - last_attempt, reason)
             if reason == "reconciliacao_pendente" and self.ws.is_running:
                 self.trade_handler.schedule_profit_table_audit(self, reason="ciclo_ocioso")
-            elif reason in {"historico_m5_incompleto", "vela_m5_ausente"}:
-                spawn_background(self, self.stream.reconnect_stream(self), name="idle-m5-resync")
+            elif reason in {"historico_m5_incompleto", "vela_m5_ausente", "historico_m1_incompleto", "vela_m1_ausente"}:
+                spawn_background(self, self.stream.reconnect_stream(self), name="idle-candle-resync")
 
     async def _tick_interval_cycle_if_due(self) -> None:
         """Reavalia entrada continua por cadencia de vela fechada."""

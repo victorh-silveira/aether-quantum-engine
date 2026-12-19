@@ -12,10 +12,13 @@ import warnings
 from typing import Any
 
 from src.domain.models.laya_decision import LayaDecision
+from src.domain.models.laya_execution import laya_contract_duration_seconds, laya_cycle_granularity
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
 from src.infrastructure.inference.laya_context import encode_laya_context, rubric_version, validate_laya_usage
+from src.infrastructure.inference.laya_fingerprint import laya_model_version
 from src.infrastructure.inference.laya_narrative import build_technical_narrative
+from src.infrastructure.inference.laya_rubric import laya_questions
 
 
 _SENSITIVE_KEYS = frozenset({"token", "api_token", "pat", "secret", "password", "dsn", "key", "app_id"})
@@ -44,16 +47,7 @@ def _finite_probability(value: Any, default: float = 0.5) -> float:
     return number
 
 
-_LAYA_QUESTIONS = {
-    "direction": {
-        "type": "choice",
-        "instructions": "Use `analysis` to compare the next R_10 M5 close with the latest completed close. Is the next close higher (CALL) or lower (PUT)? Weigh continuation against reversal.",
-        "criteria": {
-            "CALL": "The next close is higher than the latest close: sustained upward pressure or a confirmed rebound.",
-            "PUT": "The next close is lower than the latest close: sustained downward pressure or a confirmed decline.",
-        },
-    }
-}
+_LAYA_QUESTIONS = laya_questions(60)
 
 
 def sanitize_settings_context(config: dict[str, Any]) -> dict[str, Any]:
@@ -75,9 +69,9 @@ def sanitize_settings_context(config: dict[str, Any]) -> dict[str, Any]:
 def _compact_trading_settings(config: dict[str, Any]) -> dict[str, Any]:
     """Mantem apenas parametros minimos de trading no contexto Laya."""
     cfg = sanitize_settings_context({k: v for k, v in (config or {}).items() if k not in _INFRA_SETTINGS_KEYS})
-    params = cfg.get("risk_management", {}).get("params", {})
     return {
-        "duration_m": int(params.get("duration", 5) or 5),
+        "duration_m": laya_contract_duration_seconds(cfg) // 60,
+        "signal_period_seconds": laya_cycle_granularity(config),
     }
 
 
@@ -88,10 +82,10 @@ def _format_candles_summary(candles: list[Candle], limit: int = 8) -> list[dict[
     return [
         {
             "t": f"t-{total - 1 - idx}" if idx < total - 1 else "t0",
-            "c": round(bar.close, 2),
-            "d": round(bar.close - bar.open, 2),
-            "u": round(bar.high - max(bar.open, bar.close), 2),
-            "l": round(min(bar.open, bar.close) - bar.low, 2),
+            "c": round(bar.close, 3),
+            "d": round(bar.close - bar.open, 3),
+            "u": round(bar.high - max(bar.open, bar.close), 3),
+            "l": round(min(bar.open, bar.close) - bar.low, 3),
             "clv": round(((bar.close - bar.low) - (bar.high - bar.close)) / (bar.high - bar.low), 2)
             if (bar.high - bar.low) > 1e-12
             else 0.0,
@@ -197,8 +191,10 @@ class LayaDecisionAdapter:
         device: str = "auto",
         context_candles: int = 8,
         agent: Any | None = None,
+        revision: str | None = None,
     ) -> None:
         self.model_id = model_id
+        self.revision = revision
         self.device = device
         self.context_candles = max(1, int(context_candles))
         self._agent = agent
@@ -220,7 +216,8 @@ class LayaDecisionAdapter:
 
         resolved_device = ("cuda" if torch.cuda.is_available() else "cpu") if self.device == "auto" else self.device
         self.model_version = self.model_id
-        self._agent = laya.load(self.model_id, device=resolved_device, vegaml=False)
+        revision_kwargs = {"revision": self.revision} if self.revision else {}
+        self._agent = laya.load(self.model_id, device=resolved_device, vegaml=False, **revision_kwargs)
         return self._agent
 
     def _predict_sync(
@@ -233,24 +230,28 @@ class LayaDecisionAdapter:
         """Executa inferencia simetrica (CALL/PUT + PUT/CALL) para eliminar vies posicional."""
         agent = self._ensure_agent()
         state = build_laya_state(symbol, candles, indicators, settings_context, self.context_candles)
-        context, max_len_cp, signature = encode_laya_context(agent, state, _LAYA_QUESTIONS)
-        _, max_len_pc, _ = encode_laya_context(agent, state, _LAYA_QUESTIONS_REVERSED)
+        period = laya_cycle_granularity(settings_context)
+        questions = laya_questions(period)
+        reversed_questions = reverse_direction_questions(questions)
+        rubric = rubric_version(questions, reversed_questions)
+        context, max_len_cp, signature = encode_laya_context(agent, state, questions)
+        self.model_version = laya_model_version(self.model_id, self.revision, settings_context, rubric)
+        _, max_len_pc, _ = encode_laya_context(agent, state, reversed_questions)
         max_len = max(max_len_cp, max_len_pc)
         t0 = time.perf_counter()
-        raw_cp = agent.system_one(context, _LAYA_QUESTIONS, max_len=max_len)
-        raw_pc = agent.system_one(context, _LAYA_QUESTIONS_REVERSED, max_len=max_len)
+        raw_cp = agent.system_one(context, questions, max_len=max_len)
+        raw_pc = agent.system_one(context, reversed_questions, max_len=max_len)
         latency_ms = (time.perf_counter() - t0) * 1000.0
         usage = validate_laya_usage(raw_cp)
         validate_laya_usage(raw_pc)
         self.last_context_tokens = int(usage.get("state_tokens") or 0)
         self.last_context_dropped = int(usage.get("state_tokens_dropped", 0) or 0)
         logging.getLogger("AETH").info(
-            "LAYA_CONTEXT | %s g=300s bars=%d epoch=%d sig=%s rubric=%s tokens=%s dropped=%s max_len=%d",
-            symbol,
-            len(candles),
-            candles[-1].epoch,
-            signature,
-            LAYA_RUBRIC_VERSION,
+            "LAYA_CONTEXT | %s g=%ds bars=%d epoch=%d", symbol, period, len(candles), candles[-1].epoch
+        )
+        logging.getLogger("AETH").info("LAYA_CONTEXT | sig=%s rubric=%s", signature, rubric)
+        logging.getLogger("AETH").info(
+            "LAYA_CONTEXT | tokens=%s dropped=%s max_len=%d",
             usage.get("state_tokens"),
             usage.get("state_tokens_dropped", 0),
             max_len,
@@ -267,6 +268,7 @@ class LayaDecisionAdapter:
             latency_ms=latency_ms,
             indicators=dict(indicators),
             model_version=self.model_version,
+            signal_signature=signature,
         )
 
     async def decide(
@@ -279,16 +281,17 @@ class LayaDecisionAdapter:
         """Executa decisao do Laya fora do event loop asyncio."""
         return await asyncio.to_thread(self._predict_sync, symbol, candles, indicators, settings_context)
 
-    def _warmup_sync(self) -> None:
+    def _warmup_sync(self, settings: dict[str, Any] | None = None) -> None:
         """Carrega e aquece o modelo Laya em shape realista para evitar pico de latencia no ciclo 1."""
         agent = self._ensure_agent()
+        period = laya_cycle_granularity(settings or {"data_handler": {"micro_granularity": 60}})
         warmup_payload = json.dumps(
-            {"warmup": True, "analysis": "R_10 M5 trend momentum oscillators volatility " * 25},
+            {"warmup": True, "analysis": f"R_10 M{period // 60} trend momentum oscillators volatility " * 25},
             ensure_ascii=False,
             separators=(",", ":"),
         )
-        agent.system_one(warmup_payload, _LAYA_QUESTIONS, max_len=740)
+        agent.system_one(warmup_payload, laya_questions(period), max_len=740)
 
-    async def warmup(self) -> None:
+    async def warmup(self, settings: dict[str, Any] | None = None) -> None:
         """Executa warmup assincrono do modelo Laya sem bloquear o event loop."""
-        await asyncio.to_thread(self._warmup_sync)
+        await asyncio.to_thread(self._warmup_sync, settings)

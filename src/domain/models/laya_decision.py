@@ -9,7 +9,7 @@ from src.domain.models.trade import TradeDirection
 
 @dataclass(frozen=True, slots=True)
 class LayaDecision:
-    """Decisao binaria calibrada (CALL ou PUT) sem SKIP produzida pelo Laya."""
+    """Decisão binária com escores do Laya, antes da calibração contratual."""
 
     symbol: str
     direction: TradeDirection
@@ -20,6 +20,7 @@ class LayaDecision:
     latency_ms: float
     indicators: dict[str, float]
     model_version: str = "convaiinnovations/laya"
+    signal_signature: str = ""
 
     def __post_init__(self) -> None:
         """Valida que a direcao e estritamente binaria (CALL ou PUT)."""

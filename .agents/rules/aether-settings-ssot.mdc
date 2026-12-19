@@ -12,6 +12,8 @@ Regra inviolavel de governanca de configuracoes do **Aether Quantum Engine**. O 
 - **Tipagem Estrita:** Carregar parametros exclusivamente atraves de `dataclasses` fortemente tipadas, nunca como dicionarios soltos.
 - **Imutabilidade em Runtime:** Configuracoes carregadas nao podem ser mutadas em memoria para contornar gates ou regras de seguranca.
 
+O SSOT fixa `laya.model_revision`, `laya.execution_mode: demo_probe`, `laya.entry_window_seconds: 15` e granularidade e duração de 60 s. `demo-live` admite conta demo USD sem manifesto. O estudo formal exige `laya.study_manifest` M1 e US$ 1.
+
 ## 2. Hard Gates e Validacao de Doutrina
 - **Fail-Closed Defensivo:** Todo knob deve possuir fallback defensivo e fail-closed caso a chave esteja ausente ou corrompida.
 - **Retrocompatibilidade Controlada (`kelly.base_pct`):** A stake inicial seletiva utiliza `risk_management.kelly.base_pct` e a escala posterior utiliza o Kelly fracionado; na ausencia dessa chave, preservar a politica legada.
@@ -25,3 +27,5 @@ Regra inviolavel de governanca de configuracoes do **Aether Quantum Engine**. O 
 - Consulte `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md` e `docs/binary-senior-playbook.md`. Registre a chave exata, a dataclass, a hipótese técnica e, para mudanças em decisão ou risco, o contexto de `LAYA_CONTEXT` e a versão de `rubric`.
 - Preserve o teto absoluto de 5% por ordem. Altere os parâmetros de Kelly, modelo, filtros, janela e slippage pelo SSOT com valores tipados, limites defensivos e testes. Um knob novo exige leitura tipada, padrão defensivo, docstrings completas e respeito ao teto estrutural.
 - Use `test-driven-development` e `verification-before-completion`. Rode `test_doctrine_settings_ssot.py`, a suíte `test_doctrine*.py`, `make app-lint`, `make app-test` e a matriz de agentes. Sincronize os artefatos mapeados em `aether-surface-sync.mdc`.
+
+No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.

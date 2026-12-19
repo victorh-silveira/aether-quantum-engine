@@ -8,7 +8,7 @@ import time
 from typing import Any
 
 from src.domain.models.trade import TradeDirection
-from src.infrastructure.handlers.trade_handler_errors import SpotSlippageVetoError
+from src.infrastructure.handlers.trade_handler_errors import AdverseTickError, SpotSlippageVetoError
 from src.infrastructure.handlers.trade_handler_requests import build_proposal_request
 
 
@@ -21,16 +21,18 @@ def validate_adverse_spot_slippage(direction: TradeDirection, proposal: dict[str
     atr_14 = float(guard.get("atr_14", 0.0) or 0.0)
     close_t = guard.get("candle_close")
     raw_spot = proposal.get("spot")
-    if max_slip <= 0.0 or atr_14 <= 0.0 or close_t is None or raw_spot is None:
-        return
-    spot = float(raw_spot)
-    close_val = float(close_t)
-    if not (math.isfinite(spot) and math.isfinite(close_val)):
-        return
+    try:
+        spot = float(raw_spot)
+        close_val = float(close_t)
+    except (ValueError, TypeError) as exc:
+        raise SpotSlippageVetoError("Cotação Laya sem spot ou fechamento válidos") from exc
+    if not all(math.isfinite(value) and value > 0.0 for value in (spot, close_val, atr_14, max_slip)):
+        raise SpotSlippageVetoError("Cotação Laya sem spot, fechamento ou ATR válidos")
+    guard["proposal_spot"] = spot
     sign = 1.0 if direction == TradeDirection.CALL else -1.0
     adverse_atr = ((spot - close_val) * sign) / atr_14
     if adverse_atr > max_slip:
-        raise SpotSlippageVetoError(f"spot_slippage({adverse_atr:.2f}ATR>{max_slip:.2f}ATR)")
+        raise AdverseTickError(f"spot_slippage({adverse_atr:.2f}ATR>{max_slip:.2f}ATR)")
 
 
 def contract_profit_rate(payout: float, buy_price: float) -> float | None:

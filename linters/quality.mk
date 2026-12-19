@@ -5,7 +5,7 @@ QUALITY_CLEAN_AREA ?= python
 .PHONY: app-clean clean-workspace quality-python-version quality-parity app-gate app-ci $(addprefix app-,$(QUALITY_STAGES))
 
 app-clean:
-	$(CI_WORKSPACE) --area "$(QUALITY_CLEAN_AREA)" --stage clean $(QUALITY_CLEAN_OPTIONS)
+	$(CI_PYTHON) -B scripts/operations/clean_workspace.py --area "$(QUALITY_CLEAN_AREA)" --stage clean $(QUALITY_CLEAN_OPTIONS)
 
 quality-python-version:
 	$(CI_PYTHON) -c 'import platform, pathlib, sys; expected = pathlib.Path("$(QUALITY_PYTHON_PIN)").read_text().strip(); actual = platform.python_version(); sys.exit(0 if actual == expected else f"Python esperado: {expected}. Python encontrado: {actual}.")'

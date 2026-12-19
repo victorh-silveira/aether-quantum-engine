@@ -8,7 +8,7 @@ MACRO_D1_GRANULARITY = 86400
 
 
 def min_bars_for_granularity(granularity: int) -> int:
-    """Piso meta-ready: micro M5=5000; macro D1 (>=86400)=365."""
+    """Exige 5.000 barras no período intradiário e 365 no diário ou superior."""
     if int(granularity) >= MACRO_D1_GRANULARITY:
         return MIN_BARS_MACRO_D1
     return MIN_BARS_MICRO

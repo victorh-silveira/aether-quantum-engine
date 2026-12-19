@@ -28,7 +28,7 @@ Motor assíncrono de inferência Laya, com execução no host e serviços de dad
 
 ## Operação e infraestrutura
 
-- [Orquestrador e ciclo M5](engineering-orchestrator.md)
+- [Orquestrador e ciclo M1](engineering-orchestrator.md)
 - [Liquidação de contratos](engineering-settlement.md)
 - [Ambiente Docker](infra-docker.md)
 - [DevOps e CloudOps](engineering-devops-cloudops-senior.md)
@@ -44,7 +44,6 @@ Motor assíncrono de inferência Laya, com execução no host e serviços de dad
 - [Diretrizes de negociação e inferência](llm-trading-doctrine.md)
 - [Arquitetura Medallion](medallion.md)
 - [Tamanho de amostra e lei dos grandes números](sample-size-lln.md)
-- [Pesquisa sobre frequência da estratégia](strategy-frequency-research.md)
 - [Validação da rubrica Laya](validacao-rubrica-laya.md)
 
 ## Histórico

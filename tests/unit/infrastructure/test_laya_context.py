@@ -57,7 +57,7 @@ def test_context_budget_preserves_full_state_and_changes_signature():
 
 def test_frozen_rubric_identifies_both_ordered_passes():
     """Ancora a versao comparada no replay e distingue mudancas na ordem ou no texto."""
-    assert LAYA_RUBRIC_VERSION == "5b425d1a1da12296"
+    assert LAYA_RUBRIC_VERSION == "05818d1990d572f5"
     assert rubric_version(_LAYA_QUESTIONS_REVERSED, _LAYA_QUESTIONS) != LAYA_RUBRIC_VERSION
     changed = deepcopy(_LAYA_QUESTIONS)
     changed["direction"]["criteria"]["PUT"] += "!"

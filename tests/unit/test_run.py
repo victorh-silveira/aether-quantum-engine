@@ -19,6 +19,27 @@ _MIN_CONFIG = {
 }
 
 
+@pytest.mark.asyncio
+async def test_shadow_m1_sobrescreve_apenas_o_processo():
+    """A opção de leitura impede iniciar o perfil demo de compra."""
+    config = {
+        "trading": {"mode": "demo"},
+        "laya": {"execution_mode": "demo_probe"},
+        "data_handler": {"micro_granularity": 60},
+    }
+    with (
+        patch("run.load_engine_config", return_value=(config, MagicMock())),
+        patch("run.create_authenticated_auth", return_value=None) as auth,
+    ):
+        assert await run.main(shadow_m1=True) == 1
+        assert auth.call_args.args[0]["laya"]["execution_mode"] == "shadow"
+        assert config["laya"]["execution_mode"] == "demo_probe"
+        config["trading"]["mode"] = "real"
+        with pytest.raises(ValueError):
+            await run.main(shadow_m1=True)
+        auth.assert_called_once()
+
+
 def test_emit_fatal_startup_error_skips_closed_stderr():
     stderr = MagicMock()
     stderr.closed = True

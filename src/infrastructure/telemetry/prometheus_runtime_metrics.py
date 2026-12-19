@@ -12,6 +12,7 @@ class RuntimeTelemetryState:
     last_cycle_duration_seconds: float | None = None
     last_history_sync_seconds: float | None = None
     stop_win_reached: bool = False
+    laya_signal_period_seconds: int | None = None
     laya_inference_latency_ms: float | None = None
     laya_context_tokens: int | None = None
     laya_context_dropped_total: int = 0
@@ -35,9 +36,17 @@ class RuntimeTelemetryState:
         self.last_cycle_duration_seconds = max(0.0, float(duration_seconds))
 
     def record_laya_inference(
-        self, latency_ms: float, tokens: int = 0, dropped: int = 0, *, trace_id: str | None = None
+        self,
+        latency_ms: float,
+        tokens: int = 0,
+        dropped: int = 0,
+        *,
+        trace_id: str | None = None,
+        period_seconds: int | None = None,
     ) -> None:
         """Registra latencia da inferencia Laya CUDA, tokens do contexto e trace_id."""
+        if period_seconds is not None:
+            self.laya_signal_period_seconds = period_seconds
         self.laya_inference_latency_ms = max(0.0, float(latency_ms))
         self.laya_context_tokens = max(0, int(tokens))
         self.laya_context_dropped_total += max(0, int(dropped))
@@ -91,6 +100,9 @@ class RuntimeTelemetryState:
     def _render_sre_lines(self) -> list[str]:
         """Serializa metricas SRE, Laya CUDA e execucao."""
         lines: list[str] = []
+        if self.laya_signal_period_seconds is not None:
+            lines.append("# TYPE aether_laya_signal_period_seconds gauge")
+            lines.append(f"aether_laya_signal_period_seconds {self.laya_signal_period_seconds}")
         if self.laya_inference_latency_ms is not None:
             lines.append("# TYPE aether_laya_inference_latency_ms gauge")
             lines.append(f"aether_laya_inference_latency_ms {self.laya_inference_latency_ms:.3f}")

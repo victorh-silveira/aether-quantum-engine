@@ -25,7 +25,7 @@ async def recover_unknown_contract_proposal(
         return response, False
     now = time.time()
     if (
-        period_seconds not in (300, 900, 3600)
+        period_seconds not in (60, 300, 900, 3600)
         or expected_candle_epoch != int(now // period_seconds) * period_seconds - period_seconds
         or now % period_seconds > entry_window_seconds
     ):

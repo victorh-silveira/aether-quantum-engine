@@ -73,7 +73,9 @@ def settlement_seen(orch: Any) -> set[int]:
     if not isinstance(seen, set):
         seen = set()
         orch._settled_contract_ids = seen
-    seen.update(getattr(getattr(orch, "risk_manager", None), "settled_contract_ids", set()))
+    pending = vars(orch).get("_settlement_persistence_pending", ())
+    risk_settled = getattr(getattr(orch, "risk_manager", None), "settled_contract_ids", set())
+    seen.update(set(risk_settled).difference(pending))
     return seen
 
 

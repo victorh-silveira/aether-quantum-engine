@@ -96,6 +96,8 @@ services:
       - ./sql/009_contract_label_audit_m5.sql:/docker-entrypoint-initdb.d/009_contract_label_audit_m5.sql:ro
       - ./sql/010_m15_observability_lifecycle.sql:/docker-entrypoint-initdb.d/010_m15_observability_lifecycle.sql:ro
       - ./sql/011_laya_v6_audit_and_cleanup.sql:/docker-entrypoint-initdb.d/011_laya_v6_audit_and_cleanup.sql:ro
+      - ./sql/012_laya_contract_labels.sql:/docker-entrypoint-initdb.d/012_laya_contract_labels.sql:ro
+      - ./sql/013_laya_m1_contract_audit.sql:/docker-entrypoint-initdb.d/013_laya_m1_contract_audit.sql:ro
       - ./sql/004_timescale-lifecycle.sql:/docker-scripts/004_timescale-lifecycle.sql:ro
       - ./sql/005_timescale_crags.sql:/docker-scripts/005_timescale_crags.sql:ro
       - ./sql/006_contract_executions.sql:/docker-scripts/006_contract_executions.sql:ro
@@ -104,6 +106,8 @@ services:
       - ./sql/009_contract_label_audit_m5.sql:/docker-scripts/009_contract_label_audit_m5.sql:ro
       - ./sql/010_m15_observability_lifecycle.sql:/docker-scripts/010_m15_observability_lifecycle.sql:ro
       - ./sql/011_laya_v6_audit_and_cleanup.sql:/docker-scripts/011_laya_v6_audit_and_cleanup.sql:ro
+      - ./sql/012_laya_contract_labels.sql:/docker-scripts/012_laya_contract_labels.sql:ro
+      - ./sql/013_laya_m1_contract_audit.sql:/docker-scripts/013_laya_m1_contract_audit.sql:ro
     mem_limit: 1g
     mem_swappiness: 0
     cpus: 1.0

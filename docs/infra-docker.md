@@ -7,10 +7,10 @@ Stack local **hibrida**: motor no host (Conda/WSL, Python 3.13, CUDA local) com 
 | Servico | Porta (localhost) | Profile | Limite tipico | Uso |
 |---------|-------------------|---------|---------------|-----|
 | Redis (`aether-core-cache-redis`) | `127.0.0.1:6379` | `core` | 256m | Estado, risco, `settlement:queue:priority` (AOF everysec, `maxmemory`/`noeviction`) |
-| TimescaleDB (`aether-core-data-timescaledb`) | `127.0.0.1:5432` | `core` | 1g | Ticks + OHLC macro **86400 s** (D1) / micro **300 s** (M5); chunk 1d; CRAG `candle_m5` para analytics |
+| TimescaleDB (`aether-core-data-timescaledb`) | `127.0.0.1:5432` | `core` | 1g | Ticks + OHLC macro **86400 s** (D1) / micro **60 s** (M1); chunk 1d; CRAG histórico `candle_m5` |
 | MinIO (`aether-core-storage-minio`) | `127.0.0.1:9000` / `9001` | `core` | 512m | Object storage S3 local; bucket `dl-models` |
 | Prometheus (`aether-observe-metrics-prometheus`) | `127.0.0.1:9090` | `telemetry` | 512m | Coleta de metricas (`/metrics`) e Exemplars (`/metrics/exemplars`) |
-| Grafana (`aether-observe-dashboards-grafana`) | `127.0.0.1:3000` | `telemetry` | 256m | Dashboards Laya (`R_10` M5), TimescaleDB e SRE/Tempo |
+| Grafana (`aether-observe-dashboards-grafana`) | `127.0.0.1:3000` | `telemetry` | 256m | Dashboards Laya (`R_10` M1), TimescaleDB e SRE/Tempo |
 | Tempo (`aether-observe-traces-tempo`) | `127.0.0.1:3200` / `4318` | `telemetry` | 256m | Traces e ingestão OTLP HTTP. Imagem local `aether-observe-traces-tempo:2.7.2` |
 
 Hardening: `restart: unless-stopped`, log rotate 10m×3, binds em **127.0.0.1**, `mem_swappiness: 0`, `no-new-privileges`, `depends_on: service_healthy` onde aplicavel.

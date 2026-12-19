@@ -108,6 +108,30 @@ async def test_execute_stream_reconnect_fallback_open_trading_session():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("account_id", ["demo-original", "demo-outra"])
+async def test_reconexao_m1_revalida_conta_demo(account_id):
+    """Renova metadados da sessão e veta troca de conta antes de retomar o ciclo."""
+    orch, stream = _build_reconnect_mocks()
+    orch.config["laya"] = {"execution_mode": "demo_probe"}
+    orch.deriv_account_id = "demo-original"
+    stream.micro_granularity = 60
+    handshake = AsyncMock(return_value=MagicMock(account_id=account_id))
+    with (
+        _reconnect_patches(),
+        patch("src.infrastructure.handlers.stream_reconnect.open_broker_handshake", handshake),
+    ):
+        assert await execute_stream_reconnect(orch, stream) is (account_id == "demo-original")
+    handshake.assert_awaited_once_with(orch)
+    orch.auth.refresh_otp_ws_url.assert_not_awaited()
+    if account_id == "demo-original":
+        stream.get_closed_candles.assert_called_once_with("R_10", 60)
+    else:
+        assert orch.trade_handler.laya_demo_account_id == ""
+        assert orch.ws.close.await_count == 2
+        stream.start_candle_stream.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_execute_stream_reconnect_rest_transport_uses_public_ws():
     orch, stream = _build_reconnect_mocks()
     orch.trading_transport = "rest"

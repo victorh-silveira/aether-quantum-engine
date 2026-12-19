@@ -88,7 +88,7 @@ def test_contract_audit_view_excludes_other_option_types():
     assert "c.settlement_source='broker'" in sql
 
 
-def test_contract_audit_m5_migration_matches_active_horizon():
+def test_contract_audit_m5_migration_preserves_legacy_labels():
     sql = _resolve_infra_file("sql", "009_contract_label_audit_m5.sql").read_text(encoding="utf-8")
     lifecycle = _resolve_infra_file("sh", "timescale-lifecycle.sh").read_text(encoding="utf-8")
     assert "granularity=300" in sql
@@ -103,13 +103,39 @@ def test_contract_audit_m5_migration_matches_active_horizon():
     assert "observed_duration_seconds" in sql
 
 
-def test_docker_hydrate_uses_configured_anchor_m5_d1():
+def test_laya_contract_labels_migration_installed_for_new_and_existing_databases():
+    """Integra a migração aditiva aos fluxos de inicialização e manutenção."""
+    filename = "012_laya_contract_labels.sql"
+    sql = _resolve_infra_file("sql", filename).read_text(encoding="utf-8")
+    lifecycle = _resolve_infra_file("sh", "timescale-lifecycle.sh").read_text(encoding="utf-8")
+    compose = _resolve_infra_file("docker-compose.yml").read_text(encoding="utf-8")
+    assert f"/docker-entrypoint-initdb.d/{filename}:ro" in compose
+    assert f"/docker-scripts/{filename}:ro" in compose
+    assert f"/docker-scripts/{filename}" in lifecycle
+    assert "CREATE OR REPLACE VIEW contract_label_audit" in sql
+    assert "WHEN 'PUT' THEN c.laya_score_put" in sql
+    assert "broker_brier_calibrated" in sql
+    assert "legado_encurtado" in sql
+
+    m1_filename = "013_laya_m1_contract_audit.sql"
+    m1_sql = _resolve_infra_file("sql", m1_filename).read_text(encoding="utf-8")
+    assert f"/docker-entrypoint-initdb.d/{m1_filename}:ro" in compose
+    assert f"/docker-scripts/{m1_filename}:ro" in compose
+    assert f"/docker-scripts/{m1_filename}" in lifecycle
+    assert "laya_signal_period_seconds" in m1_sql
+    assert "laya_contract_duration_seconds" in m1_sql
+    assert "granularity=60 AND epoch=c.laya_signal_epoch" in m1_sql
+    assert "granularity=300" in m1_sql
+    assert "legado_encurtado" in m1_sql
+
+
+def test_docker_hydrate_uses_configured_anchor_and_granularities():
     script = _resolve_infra_file("sh", "docker-hydrate.sh").read_text(encoding="utf-8")
     assert "config/settings.json" in script
     assert "AETHER_HYDRATE_SYMBOL" in script
     assert "1HZ75V" not in script
-    assert "300" in script
-    assert "86400" in script
+    assert '["data_handler"]["micro_granularity"]' in script
+    assert '["data_handler"]["granularity"]' in script
     assert "R_10" not in script
     assert "7200" not in script
     assert "granularity=60" not in script
@@ -198,6 +224,9 @@ def test_infra_docker_files_organized_by_extension_family():
         "008_contract_model_attribution.sql",
         "009_contract_label_audit_m5.sql",
         "010_m15_observability_lifecycle.sql",
+        "011_laya_v6_audit_and_cleanup.sql",
+        "012_laya_contract_labels.sql",
+        "013_laya_m1_contract_audit.sql",
     ]
     for name in sql_files:
         assert repo_path("infra", "docker", "sql", name).is_file()

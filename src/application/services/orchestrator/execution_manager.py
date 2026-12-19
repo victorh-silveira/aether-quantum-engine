@@ -16,7 +16,9 @@ from src.application.services.orchestrator.execution_settlement import (
 from src.application.services.orchestrator.graceful_shutdown import graceful_shutdown
 from src.application.services.orchestrator.orchestrator_persistence import save_full_state
 from src.domain.models.laya_decision import LayaDecision
+from src.domain.models.laya_execution import laya_contract_duration_seconds
 from src.domain.models.trade import Contract, TradeDirection
+from src.infrastructure.inference.laya_study_evidence import LayaStudyEvidence
 from src.presentation.terminal.log_context import get_log_context, restore_log_context
 
 
@@ -43,19 +45,31 @@ class ExecutionManager:
         self.orch._pending_result_logs = []
         self.orch._buffer_result_logs = False
 
-    async def execute_laya_order(self, decision: LayaDecision, stake: float, candle_epoch: int) -> bool:
+    async def execute_laya_order(
+        self,
+        decision: LayaDecision,
+        stake: float,
+        candle_epoch: int,
+        *,
+        evidence: LayaStudyEvidence | None = None,
+        original: LayaDecision | None = None,
+    ) -> bool:
         """Envia contrato Rise/Fall 5m decidido pelo Laya e inicia watch de liquidacao."""
         self._start_result_buffer()
+        original = original or decision
+        order_dur = laya_contract_duration_seconds(self.orch.config or {}) // 60
         try:
             contract = await self._place_order(
                 decision.symbol,
                 decision.direction,
                 float(stake),
-                duration=5,
+                duration=order_dur,
                 metrics={
                     "laya_probability": decision.probability,
                     "laya_prob_call": decision.prob_call,
                     "laya_prob_put": decision.prob_put,
+                    "laya_signal_signature": original.signal_signature,
+                    "study_evidence": evidence,
                     "laya_confidence": decision.confidence,
                     "laya_latency_ms": decision.latency_ms,
                     "laya_model_version": decision.model_version,

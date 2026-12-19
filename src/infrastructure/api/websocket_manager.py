@@ -61,7 +61,9 @@ class WebSocketManager:
 
             delay = max(0.5, float(retry_delay))
             last_err: BaseException | None = None
-            for attempt in range(1, attempts + 1):
+            attempt = 0
+            while True:
+                attempt += 1
                 self.is_running = False
                 if attempt > 1 and uri_factory is not None:
                     self.uri = await uri_factory()

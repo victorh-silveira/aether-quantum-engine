@@ -203,11 +203,6 @@ else
   printf "%s\n\n%s\n" "$HEADER" "$WRAPPED_BODY" > "$TMP_MSG"
 fi
 
-# Pre-popula .git/COMMIT_EDITMSG para validacao antecipada no commitlint-early
-if [ -d ".git" ]; then
-  cp "$TMP_MSG" ".git/COMMIT_EDITMSG"
-fi
-
 echo "========================================================================"
 echo "Mensagem de commit formatada e validada:"
 echo "------------------------------------------------------------------------"

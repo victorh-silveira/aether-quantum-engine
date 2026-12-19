@@ -1,4 +1,4 @@
-"""Logger obrigatorio dos indicadores M5, decisao e probabilidades do Laya."""
+"""Logger obrigatorio dos indicadores do ciclo, decisao e probabilidades do Laya."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any
 from src.domain.indicators.indicator_config import resolve_indicator_config
 from src.domain.indicators.technical_indicators import IndicatorSnapshot
 from src.domain.models.laya_decision import LayaDecision
+from src.domain.models.laya_execution import laya_cycle_granularity
 from src.presentation.terminal.log_context import bind_log_context, get_log_context, restore_log_context
 
 
@@ -17,15 +18,15 @@ def log_laya_cycle_decision(
 ) -> None:
     """Emite no logger AETH todos os indicadores, direcao e probabilidades antes da cotacao."""
     cfg = resolve_indicator_config(getattr(orch, "config", None))
+    tf = f"M{max(1, laya_cycle_granularity(getattr(orch, 'config', None) or {}) // 60)}"
     prev_cid, prev_sym = get_log_context()
     bind_log_context(cycle_id=int(getattr(orch, "_active_cycle_id", 0) or 0), symbol=decision.symbol)
     try:
         orch.logger.info("")
         orch.logger.info("------------------------------------------------------------------------")
-        orch.logger.info("INDICATORS | %s M5 | close=%.2f", decision.symbol, snapshot.close)
+        orch.logger.info("INDICATORS | %s %s | close=%.2f", decision.symbol, tf, snapshot.close)
         orch.logger.info(
-            "  TENDENCIA    | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | "
-            "spread=%.2fATR | sl%d=%.2f | sl%d=%.2f | sl%d=%.2f",
+            "  TENDENCIA    | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f | EMA%d=%.2f",
             cfg.ema_ultra_fast,
             snapshot.ema_5,
             cfg.ema_fast,
@@ -36,6 +37,9 @@ def log_laya_cycle_decision(
             snapshot.ema_21,
             cfg.ema_slow,
             snapshot.ema_50,
+        )
+        orch.logger.info(
+            "  INCLINACAO   | spread=%.2fATR | sl%d=%.2f | sl%d=%.2f | sl%d=%.2f",
             snapshot.ema_spread_atr,
             cfg.ema_fast,
             snapshot.ema9_slope,
@@ -56,12 +60,15 @@ def log_laya_cycle_decision(
             snapshot.macd_hist_delta,
         )
         orch.logger.info(
-            "  DIRECAO      | ADX%d=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f) | ADX%d=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f)",
+            "  DIRECAO      | ADX%d=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f)",
             cfg.adx_fast,
             snapshot.adx_14,
             snapshot.plus_di_14,
             snapshot.minus_di_14,
             snapshot.di_diff_14,
+        )
+        orch.logger.info(
+            "  DIRECAO      | ADX%d=%.2f (+DI=%.2f -DI=%.2f dDI=%+.2f)",
             cfg.adx_slow,
             snapshot.adx_20,
             snapshot.plus_di_20,
@@ -69,7 +76,7 @@ def log_laya_cycle_decision(
             snapshot.di_diff_20,
         )
         orch.logger.info(
-            "  OSCILADORES  | CCI%d=%.2f | CMO%d=%.2f | Stoch=%.2f/%.2f | WR%d=%.2f | ROC%d=%.2f | ROC%d=%.2f",
+            "  OSCILADORES  | CCI%d=%.2f | CMO%d=%.2f | Stoch=%.2f/%.2f | WR%d=%.2f",
             cfg.cci_period,
             snapshot.cci_14,
             cfg.cmo_period,
@@ -78,16 +85,22 @@ def log_laya_cycle_decision(
             snapshot.stoch_d,
             cfg.williams_r_period,
             snapshot.williams_r_14,
+        )
+        orch.logger.info(
+            "  VARIACAO     | ROC%d=%.2f | ROC%d=%.2f",
             cfg.roc_fast_period,
             snapshot.roc_3,
             cfg.roc_period,
             snapshot.roc_14,
         )
         orch.logger.info(
-            "  VOLATILIDADE | BB%%B=%.2f | BBw=%.2f%% | KC%%B=%.2f | ATR%d=%.2f | ATR%d=%.2f | ratio=%.2f | sqz=%.0f",
+            "  VOLATILIDADE | BB%%B=%.2f | BBw=%.2f%% | KC%%B=%.2f",
             snapshot.bollinger_pct_b,
             snapshot.bollinger_width * 100.0,
             snapshot.keltner_pct_b,
+        )
+        orch.logger.info(
+            "  AMPLITUDE    | ATR%d=%.2f | ATR%d=%.2f | ratio=%.2f | sqz=%.0f",
             cfg.atr_fast,
             snapshot.atr_14,
             cfg.atr_slow,
@@ -96,14 +109,18 @@ def log_laya_cycle_decision(
             snapshot.squeeze,
         )
         orch.logger.info(
-            "  ESTRUTURA    | Hurst%d=%.2f | ER%d=%.2f | Z%d=%.2f | dEMA20=%+.2fATR | CLV=%+.2f | body=%.2fATR | wick=%.2f/%.2f | dir=%+.2f | streak=%+.2f",
+            "  ESTRUTURA    | Hurst%d=%.2f | ER%d=%.2f | Z%d=%.2f | dEMA%d=%+.2fATR",
             cfg.hurst_window,
             snapshot.hurst_14,
             cfg.er_period,
             snapshot.efficiency_ratio,
             cfg.zscore_window,
             snapshot.session_zscore,
+            cfg.ema_mid,
             snapshot.ema20_dist_atr,
+        )
+        orch.logger.info(
+            "  VELA         | CLV=%+.2f | body=%.2fATR | wick=%.2f/%.2f | dir=%+.2f | streak=%+.2f",
             snapshot.clv,
             snapshot.body_atr,
             snapshot.upper_wick_atr,
@@ -112,8 +129,9 @@ def log_laya_cycle_decision(
             snapshot.streak,
         )
         orch.logger.info(
-            "LAYA_DECISION | %s M5 | dir=%s | P(CALL)=%.2f%% | P(PUT)=%.2f%% | prob=%.2f | conf=%.2f",
+            "LAYA_DECISION | %s %s | dir=%s | P(CALL)=%.2f%% | P(PUT)=%.2f%% | prob=%.2f | conf=%.2f",
             decision.symbol,
+            tf,
             decision.direction.name,
             decision.prob_call * 100.0,
             decision.prob_put * 100.0,
@@ -127,10 +145,14 @@ def log_laya_cycle_decision(
 def log_laya_cycle_sizing(orch: Any, decision: LayaDecision, stake: float, stake_pct: float, balance: float) -> None:
     """Registra o dimensionamento assim que a política ou a cotação termina."""
     orch.logger.info(
-        "  MODELO       | lat=%.2fms | stake=$%.2f (%.2f%%) | banca=$%.2f | model=%s",
+        "  MODELO       | lat=%.2fms | stake=$%.2f (%.2f%%) | banca=$%.2f",
         decision.latency_ms,
         stake,
         stake_pct * 100.0,
         balance,
-        getattr(decision, "model_version", "convaiinnovations/laya"),
     )
+    model, _, revision_fingerprint = getattr(decision, "model_version", "convaiinnovations/laya").partition("@")
+    revision, _, fingerprint = revision_fingerprint.partition(":")
+    orch.logger.info("  MODELO       | model=%s", model)
+    orch.logger.info("  MODELO       | revision=%s", revision)
+    orch.logger.info("  MODELO       | fingerprint=%s", fingerprint)

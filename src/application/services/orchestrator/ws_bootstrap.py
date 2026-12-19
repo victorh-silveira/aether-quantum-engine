@@ -11,6 +11,8 @@ from src.application.services.infra_timing_config import resolve_orchestrator_ti
 from src.application.services.orchestrator.orchestrator_state_restore import restore_orchestrator_state
 from src.application.services.orchestrator.session_target_bootstrap import bootstrap_active_session_targets
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
+from src.application.services.orchestrator.ws_study_account import reset_empty_demo_balance, update_study_account
+from src.domain.models.laya_execution import laya_cycle_granularity
 from src.infrastructure.api.deriv_rest_client import DerivRestError, select_account
 from src.infrastructure.factories.infra_factory import validate_infra_services
 
@@ -48,19 +50,9 @@ def ws_connect_options(orch: Orchestrator) -> dict[str, float | int]:
 
 async def _broker_pat_websocket_handshake(orch: Orchestrator) -> DerivTradingSession:
     """Abre sessao PAT/OTP e conecta o WebSocketManager da corretora."""
+    update_study_account(orch)
     session = await orch.auth.open_trading_session()
-    if getattr(orch, "_is_initial_boot", True) and orch.auth.mode == "demo" and session.balance <= 0.0:
-        orch.logger.warning("AUTH: Saldo da conta demo e 0.0. Tentando resetar saldo...")
-        try:
-            client = orch.auth.rest_client()
-            path = f"/trading/v1/options/accounts/{session.account_id}/reset-demo-balance"
-            res = await asyncio.to_thread(client._request, "POST", path)
-            new_bal = float(res.get("data", {}).get("balance", 0.0))
-            if new_bal > 0.0:
-                orch.logger.info("AUTH: Saldo demo resetado com sucesso para $%.2f", new_bal)
-                session = await orch.auth.open_trading_session()
-        except Exception as reset_err:
-            orch.logger.error("AUTH: Falha ao resetar saldo demo: %s", reset_err)
+    session = await reset_empty_demo_balance(orch, session)
     opts = ws_connect_options(orch)
     holder: dict[str, DerivTradingSession] = {"session": session}
 
@@ -69,10 +61,12 @@ async def _broker_pat_websocket_handshake(orch: Orchestrator) -> DerivTradingSes
         refreshed = await orch.auth.open_trading_session()
         if str(refreshed.account_id) != str(session.account_id):
             raise ConnectionError("AUTH: identidade da conta alterada na renovacao de OTP")
+        update_study_account(orch, refreshed)
         holder["session"] = refreshed
         return refreshed.ws_url
 
     await orch.ws.connect(session.ws_url, **opts, uri_factory=_fresh_otp_uri)
+    update_study_account(orch, holder["session"])
     return holder["session"]
 
 
@@ -235,7 +229,8 @@ async def start_orchestrator_streams(orch: Orchestrator) -> bool:
     retries = 2
     delay = 1.0
     try:
-        for attempt in range(1, retries + 1):
+        attempt = 1
+        while True:
             orch.logger.debug("STRM: sincronizando velas...")
             try:
                 dh = orch.config.get("data_handler") or {}
@@ -243,7 +238,8 @@ async def start_orchestrator_streams(orch: Orchestrator) -> bool:
                 orch.stream.config["_startup_fetch_count"] = bars
                 reconnect_quiet = bool(getattr(orch, "_streams_ever_started", False))
                 boot_log = orch.logger.debug if reconnect_quiet else orch.logger.info
-                boot_log("DATA: Startup Laya M5 | %d ativo(s) | %d velas", len(orch.symbols), bars)
+                tf = f"M{max(1, laya_cycle_granularity(orch.config) // 60)}"
+                boot_log("DATA: Startup Laya %s | %d ativo(s) | %d velas", tf, len(orch.symbols), bars)
                 await orch.stream.start_candle_stream(orch._on_candle)
                 orch.stream.config.pop("_startup_fetch_count", None)
                 orch.stream.config.pop("_startup_quiet", None)
@@ -265,6 +261,7 @@ async def start_orchestrator_streams(orch: Orchestrator) -> bool:
                     else:
                         session = await open_broker_handshake(orch)
                         orch.state.balance = session.balance
+                attempt += 1
     except Exception as e:
         detalhe = str(e).strip() or repr(e)
         orch.logger.error("STRM: Falha [%s]: %s", type(e).__name__, detalhe, exc_info=True)

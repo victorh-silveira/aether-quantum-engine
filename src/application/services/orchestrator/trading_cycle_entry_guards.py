@@ -6,17 +6,58 @@ import time
 from typing import Any
 
 from src.application.services.orchestrator.api_maintenance_guard import api_maintenance_blocks_trading_cycle
+from src.application.services.orchestrator.laya_study_cycle import record_study_cycle
 from src.application.services.orchestrator.orchestrator_data_signature import (
     get_data_state_signature,
     m5_boundary_epoch,
     resolve_signature_boundary_seconds,
 )
+from src.application.services.orchestrator.purchase_intent import pending_purchase_blocks_cycle
 from src.application.services.orchestrator.session_persistence_barrier import session_persistence_blocks_trading_cycle
+from src.domain.models.laya_execution import laya_cycle_granularity, laya_entry_window_seconds
+
+
+def prepare_orchestrator_run_loop(orch: Any) -> None:
+    """Inicializa o loop contínuo após conexão e sincronia de velas."""
+    orch._last_cluster_cycle_end = 0.0
+    orch._cooldown_until = 0.0
+    orch._api_maintenance_until = 0.0
+    orch._api_maintenance_logged_until = 0.0
+    orch._session_persistence_write_active = False
+    orch._stream_warmed_up_at = 0.0
+    orch._warm_up_logged_until = 0.0
+    orch._settlement_wait_logged = False
+    orch.running = True
+    laya = (getattr(orch, "config", None) or {}).get("laya", {})
+    skip_policy = laya.get("skip_policy", {})
+    gran = laya_cycle_granularity(getattr(orch, "config", None) or {})
+    orch.logger.info(
+        "INIT: Laya System 1 ativo | simbolo=%s | timeframe=M%d (%ds) | skip_policy=%s | corte=%.2f%% | invert_demo=%s | minoria_demo=%.2fpp | bollinger_demo=%s | consenso_bb_demo=%s",
+        orch.anchor,
+        gran // 60,
+        gran,
+        "ativo" if skip_policy.get("enabled", False) else "desativado",
+        float(skip_policy.get("min_probability", 0.0) or 0.0) * 100.0,
+        bool(laya.get("invert_direction_demo", False)),
+        float(laya.get("minority_margin_demo_pp", 0.0)),
+        laya.get("minority_bollinger_demo_max"),
+        laya.get("bollinger_consensus_demo_x") if orch.config.get("trading", {}).get("mode") == "demo" else None,
+    )
 
 
 def cycle_cadence_seconds(orch: Any) -> int:
     """Retorna granularidade do ciclo M5 (300s) a partir da configuracao."""
     return int(resolve_signature_boundary_seconds(orch))
+
+
+def closed_cycle_candles(orch: Any, symbol: str) -> list[Any]:
+    """Extrai a sequência contígua mais recente de velas fechadas."""
+    period = laya_cycle_granularity(getattr(orch, "config", None) or {})
+    candles = list(orch.stream.get_closed_candles(symbol, period))
+    for index in range(len(candles) - 1, 0, -1):
+        if candles[index].epoch - candles[index - 1].epoch != period:
+            return candles[index:]
+    return candles
 
 
 def mark_cycle_attempt_complete(orch: Any) -> None:
@@ -27,6 +68,20 @@ def mark_cycle_attempt_complete(orch: Any) -> None:
 def mark_boundary_cycle_evaluated(orch: Any) -> None:
     """Registra epoch de fronteira M5 avaliado para evitar reentrada na mesma vela."""
     orch._last_evaluated_boundary_epoch = m5_boundary_epoch(orch)
+
+
+def close_expired_laya_cycle(orch: Any) -> bool:
+    """Fecha uma janela vencida uma única vez sem tentar inferência ou compra."""
+    boundary = m5_boundary_epoch(orch)
+    if boundary <= 0 or time.time() - boundary < laya_entry_window_seconds(orch.config):
+        return False
+    if not getattr(orch, "is_trading", False) and getattr(orch, "_last_evaluated_boundary_epoch", 0) != boundary:
+        orch._last_evaluated_boundary_epoch = boundary
+        orch.logger.info(
+            "SKIP | %s | epoch=%s | motivo=atraso_vela", orch.anchor, boundary - cycle_cadence_seconds(orch)
+        )
+        record_study_cycle(orch, boundary, "skipped")
+    return True
 
 
 def commit_trading_cycle_data_signature(orch: Any) -> None:
@@ -70,3 +125,15 @@ def trading_cycle_entry_allowed(orch: Any) -> bool:
     """Libera entrada quando nenhuma guarda está ativa."""
     orch._cycle_block_reason = trading_cycle_block_reason(orch)
     return orch._cycle_block_reason is None
+
+
+async def laya_cycle_entry_ready(orch: Any) -> bool:
+    """Reconcilia compras persistidas e aplica as guardas sem consumir o sinal."""
+    if close_expired_laya_cycle(orch):
+        return False
+    if not trading_cycle_entry_allowed(orch):
+        return False
+    if await pending_purchase_blocks_cycle(orch):
+        orch._cycle_block_reason = "compra_incerta"
+        return False
+    return not close_expired_laya_cycle(orch) and trading_cycle_entry_allowed(orch)

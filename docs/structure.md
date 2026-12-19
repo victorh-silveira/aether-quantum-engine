@@ -12,18 +12,17 @@ aether-quantum-engine/
 ├── linters/                    # Commitlint, semantic-release (releaserc.json) e git-hooks
 ├── native/aether_core/         # Extensao nativa Rust (PyO3 / maturin)
 ├── scripts/
-│   ├── analysis/               # Analises estatisticas (frequency_stats.py)
 │   ├── operations/             # QA e manutencao (clean_workspace.py, qa/, ensure_timescale.py)
 │   ├── qa/                     # Sincronizacao de docs (sync_docs.py)
 │   └── wsl/                    # Automacoes WSL (commit.sh, setup.sh, clean_env.sh)
 ├── src/
 │   ├── domain/                 # Nucleo puro DDD (indicators/, models/, risk/, services/, symbols/)
-│   ├── application/            # Portas outbound e orquestracao do ciclo M5 (services/orchestrator/)
+│   ├── application/            # Portas outbound e orquestracao do ciclo M1 (services/orchestrator/)
 │   ├── infrastructure/         # Deriv API/WSS, inferencia base Laya, Rust bridge, Redis, Timescale, OTel (otel_auto)
 │   ├── presentation/           # Loggers estruturados em terminal e arquivo (sem emojis)
 │   └── shared/                 # Utilidades compartilhadas (asyncio_runner, paths, settings_io)
 ├── tests/                      # Suites unitarias, integracao e gates DDD (100.00% cobertura em src/)
-├── tools/                      # Probes e utilitarios Laya/Deriv (laya_cuda_check, laya_skip_replay, etc.)
+├── tools/                      # Probes operacionais de CUDA, Deriv e Prometheus
 ├── AGENTS.md                   # Ponto de entrada soberano para agentes e desenvolvedores
 ├── Makefile                    # Comandos padronizados (App, CI/CD, Docker)
 ├── pyproject.toml              # Metadados v6.0.0, Ruff, Pytest, Interrogate e Vulture

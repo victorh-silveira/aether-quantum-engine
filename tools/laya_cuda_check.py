@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from src.domain.indicators.technical_indicators import compute_indicators
+from src.domain.models.laya_execution import laya_cycle_granularity
 from src.domain.models.market_data import Candle
 from src.infrastructure.inference.laya_decision_adapter import LayaDecisionAdapter
 
@@ -32,11 +33,11 @@ def runtime_check(torch) -> dict:
     }
 
 
-def sample_bars() -> list[Candle]:
+def sample_bars(period: int = 60, count: int = 250) -> list[Candle]:
     """Gera OHLC deterministico exclusivo do teste, nunca enviado a corretora."""
     bars = []
-    for index in range(120):
-        epoch = 1764000000 + index * 300
+    for index in range(count):
+        epoch = 1764000000 + index * period
         opening = 4800 + index + math.sin(index) * 2
         close = opening + 0.5
         bars.append(
@@ -51,6 +52,8 @@ async def check_laya(settings: dict, torch) -> dict:
     adapter = LayaDecisionAdapter(
         model_id=config.get("model_id", "convaiinnovations/laya"),
         device=config.get("device", "auto"),
+        context_candles=config.get("context_candles", 6),
+        revision=config.get("model_revision"),
     )
     agent = adapter._ensure_agent()
     forwards = []
@@ -64,7 +67,7 @@ async def check_laya(settings: dict, torch) -> dict:
 
     hook = agent.model.register_forward_pre_hook(assert_cuda, with_kwargs=True)
     try:
-        bars = sample_bars()
+        bars = sample_bars(laya_cycle_granularity(settings), config.get("indicators", {}).get("bars_window", 250))
         indicators = compute_indicators(bars, settings).to_dict()
         decision = await adapter.decide("R_10", bars, indicators, settings)
         return {

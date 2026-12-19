@@ -24,4 +24,4 @@ def session_persistence_write_active(orch: Any) -> bool:
 
 def session_persistence_blocks_trading_cycle(orch: Any) -> bool:
     """True quando o ciclo deve aguardar liberacao da barreira de persistencia."""
-    return session_persistence_write_active(orch)
+    return session_persistence_write_active(orch) or bool(vars(orch).get("_settlement_persistence_pending"))

@@ -92,8 +92,7 @@ def _prune_stale_risk_contract_ids(orch: Any) -> None:
             orch.state.active_contracts,
         )
         orch.risk_manager.active_contract_ids = kept
-        if orphans:
-            clear_contract_metadata(orphans, orch.risk_manager)
+        clear_contract_metadata(orphans, orch.risk_manager)
 
 
 def schedule_trading_cycle_after_settlement(orch: Any) -> None:

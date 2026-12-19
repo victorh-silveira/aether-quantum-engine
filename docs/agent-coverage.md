@@ -35,7 +35,7 @@ A comparação direcional entre fechamentos está documentada no [protocolo de v
 
 A recotação conservadora do Kelly tem regressões no módulo `test_laya_final_quote.py` e o contrato está descrito no [guia do orquestrador](engineering-orchestrator.md).
 
-A validação de filtros inclui o [Keltner isolado em sombra](validacao-rubrica-laya.md#keltner-isolado-em-sombra), com cobertura no módulo `test_laya_shadow.py`.
+O histórico do [Keltner isolado em sombra](validacao-rubrica-laya.md#keltner-isolado-em-sombra) documenta a comparação de pesquisa.
 
 A regra de stake inicial e sua revalidação estão cobertas nos testes de Kelly e de proposta final.
 

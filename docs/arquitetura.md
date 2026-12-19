@@ -1,4 +1,4 @@
-# Arquitetura do Aether Quantum Engine (Laya Continuo R_10 M5)
+# Arquitetura do Aether Quantum Engine (Laya Continuo R_10 M1)
 
 O motor segue **DDD (Domain-Driven Design)** e **Arquitetura Hexagonal (Ports & Adapters)** em **Python 3.13** com **asyncio** no host e stack de dados/telemetria em Docker (`Redis`, `TimescaleDB`, `MinIO`, `Prometheus`, `Grafana`, `Tempo`).
 
@@ -19,10 +19,10 @@ flowchart TB
   - `services/`: `laya_skip_policy.py` (`evaluate_laya_skip` configuravel via `laya.skip_policy`).
 - **Application (`src/application/`)**:
   - `ports/outbound.py`: contratos `Protocol` (`MarketCandlePort`, `SettlementQueuePort`, `LayaDecisionPort`).
-  - `services/orchestrator/`: ciclo M5 continuo no `R_10`, warmup de velas fechadas, avaliacao de `SKIP` antes de cotar proposta, log obrigatorio `INDICATORS | ...` e `LAYA_DECISION | ...`, envio de ordens Rise/Fall 5m e reconciliacao de liquidacao.
+  - `services/orchestrator/`: ciclo M1 contínuo no `R_10`, warmup de velas fechadas, avaliacao de `SKIP` antes de cotar proposta, log obrigatorio `INDICATORS | ...` e `LAYA_DECISION | ...`, envio de ordens Rise/Fall de 1 minuto e reconciliacao de liquidacao.
 - **Infrastructure (`src/infrastructure/`)**:
   - `inference/`: `laya_decision_adapter.py` (adapter de `LayaDecisionPort` usando `laya==0.5.5`, modelo base `convaiinnovations/laya`, `vegaml=False` e passadas simetricas), `laya_narrative.py` (narrativa tecnica em 3 estados) e `laya_context.py` (orcamento exato sem truncamento).
-  - `api/` e `handlers/`: WebSocket/REST Deriv, stream M5 (`R_10`), buffer de ticks, cotacao/revalidacao de proposta (`laya_quote_sizing.py`) com sincronia de saldo real.
+  - `api/` e `handlers/`: WebSocket/REST Deriv, stream M1 (`R_10`), buffer de ticks, cotacao/revalidacao de proposta (`laya_study_order.py`) com sincronia de saldo real.
   - `state/`, `market/`, `telemetry/`: `StateManager` (Stop-Win isolado por `realized_session_pnl`), Redis ZSET para liquidacao, TimescaleDB para contratos/velas e Prometheus/OTel (`prometheus_business_format.py`).
 - **Presentation (`src/presentation/`)**: logging estruturado em terminal e arquivo sem emojis.
 - **Tools (`tools/`)**: checagem CUDA (`tools/laya_cuda_check.py`), replay (`tools/laya_skip_replay.py`) e probe de inferencia (`tools/laya_inference_probe.py`).

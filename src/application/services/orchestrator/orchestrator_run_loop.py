@@ -82,7 +82,7 @@ async def run_orchestrator_main_loop(orch: Any) -> None:
         return
     prepare_orchestrator_run_loop(orch)
     if hasattr(getattr(orch, "laya", None), "warmup"):
-        await orch.laya.warmup()
+        await orch.laya.warmup(orch.config)
     await await_stream_warm_up_gate(orch)
     await start_settlement_worker(orch)
     await start_ingestion_watchdog(orch)

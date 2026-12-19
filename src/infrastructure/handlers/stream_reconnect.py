@@ -10,10 +10,13 @@ from src.application.services.orchestrator.engine_mode import training_enabled
 from src.application.services.orchestrator.reconnect_cycle_release import release_trading_cycle_after_reconnect
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
 from src.application.services.orchestrator.ws_bootstrap import (
+    open_broker_handshake,
     resolve_public_ws_url,
     subscribe_account_transactions,
     ws_connect_options,
 )
+from src.application.services.orchestrator.ws_study_account import update_study_account
+from src.domain.models.laya_execution import laya_execution_mode
 
 
 if TYPE_CHECKING:
@@ -69,8 +72,15 @@ async def execute_stream_reconnect(orch: Any, stream: StreamHandler) -> bool:
         ):
             await market.connect(resolve_public_ws_url(orch.config), **opts)
         else:
-            ws_url = await _fetch_fresh_otp_ws_url(orch)
-            await orch.ws.connect(ws_url, **opts)
+            if laya_execution_mode(orch.config) == "shadow":
+                ws_url = await _fetch_fresh_otp_ws_url(orch)
+                await orch.ws.connect(ws_url, **opts)
+            else:
+                session = await open_broker_handshake(orch)
+                if str(session.account_id) != orch.deriv_account_id:
+                    update_study_account(orch)
+                    await orch.ws.close()
+                    raise ConnectionError("AUTH: identidade da conta alterada na reconexão")
             orch.ws.subscribe("proposal_open_contract", orch._on_contract_update)
             await subscribe_account_transactions(orch)
             for contract_id in tuple(orch.state.active_contracts):
@@ -80,8 +90,9 @@ async def execute_stream_reconnect(orch: Any, stream: StreamHandler) -> bool:
             await stream.start_candle_stream(callback)
         finally:
             stream.config.pop("_refresh_deriv_history", None)
-        if any(len(stream.get_closed_candles(symbol, 300)) < 51 for symbol in stream.symbols):
-            raise ConnectionError("M5 insuficiente apos reconexao")
+        micro_g = stream.micro_granularity
+        if any(len(stream.get_closed_candles(symbol, micro_g)) < 51 for symbol in stream.symbols):
+            raise ConnectionError(f"Histórico de {micro_g} s insuficiente após reconexão")
         stream.tick_buffer.reset_live_accumulators()
         stream.tick_buffer.mark_activity()
         loop = asyncio.get_running_loop()

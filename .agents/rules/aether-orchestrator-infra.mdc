@@ -1,15 +1,17 @@
 ---
-description: "Orquestrador M5, conexao Deriv WSS/PAT, settlement Redis ZSET, stack Docker e logs com 2 casas decimais."
+description: "Orquestrador M1, conexao Deriv WSS/PAT, settlement Redis ZSET, stack Docker e logs com 2 casas decimais."
 alwaysApply: true
 ---
 
 # Regra: Orquestrador, Deriv API, Settlement e Infraestrutura
 
-Regra inviolavel de orquestracao do ciclo M5, execucao segura na Deriv API, liquidacao idempotente e observabilidade do **Aether Quantum Engine**.
+Regra inviolavel de orquestracao do ciclo M1, execucao segura na Deriv API, liquidacao idempotente e observabilidade do **Aether Quantum Engine**.
 
-## 1. Ciclo M5 e Integridade do Buffer
-- **Velas Fechadas Contiguas:** `StreamHandler.get_closed_candles(symbol, 300)` exige exclusivamente velas M5 fechadas e contiguas (janela de `250` barras, warmup minimo de `51`, `history_bars: 250`, **sem fallback diario**).
-- **Auditoria de Decisao:** Todo ciclo M5 deve registrar obrigatoriamente `LAYA_CONTEXT` (`sig`, `rubric` e `dropped=0`), `INDICATORS | ...` e `LAYA_DECISION | ...`.
+## 1. Ciclo M1 e Integridade do Buffer
+- **Velas Fechadas Contiguas:** `StreamHandler.get_closed_candles(symbol, 60)` exige exclusivamente velas M1 fechadas e contiguas (janela de `250` barras, warmup minimo de `51`, `history_bars: 250`, **sem fallback diario**).
+- **Auditoria de Decisao:** Todo ciclo M1 deve registrar obrigatoriamente `LAYA_CONTEXT` (`sig`, `rubric` e `dropped=0`), `INDICATORS | ...` e `LAYA_DECISION | ...`.
+
+A janela de despacho `0 ≤ idade < 15 s` usa a vela fechada. Reavalie a fronteira uma vez após conciliação e persistência. Compras com resultado incerto permanecem reservadas até auditoria.
 
 ## 2. Deriv WSS, Cotacao e Reconciliacao
 - **Seguranca de Credenciais:** Autenticacao via PAT/OTP em ambiente seguro; `config/settings.json` nunca pode conter segredos.
@@ -17,7 +19,7 @@ Regra inviolavel de orquestracao do ciclo M5, execucao segura na Deriv API, liqu
 - **Vetos e Separacao de Stake:**
   - Ciclos vetados pela política técnica antes da cotação devem registrar **stake zero** sem acionar a API de propostas.
   - Após a cotação, registre `sem_edge_kelly` ou `stake_kelly_inviavel` com `payout` líquido, `equilibrio` e `edge` no próprio evento econômico de `SKIP`.
-- **Recotacao Conservadora e Fronteira Temporal:** Apos tres propostas sem convergencia, a recotacao conservadora do Kelly seletivo deve validar a fronteira temporal antes de consultar saldo, antes de cotar e ao receber a proposta. O fluxo tambem deve validar a fronteira no envio da compra.
+- **Proposta final e fronteira temporal:** valide a fronteira antes e depois de aguardar saldo, proposta e reserva da intenção. Se a cotação superar o dimensionamento recalculado, registre veto ou recote dentro da janela.
 
 ## 3. Settlement, Persistencia e Telemetria
 - **Liquidação Idempotente:** Processe liquidações via Redis ZSET (`hiredis`) usando `settlement_poll_seconds` e `settlement_post_expiry_slack_seconds` do SSOT. Valide idempotência em `contract_executions` e a persistência de velas em `ohlc_bars`.
@@ -30,4 +32,8 @@ Na inicialização e após reconexão, confira compras `pending` e resultados `i
 
 ## 5. Operação e diagnóstico
 - Consulte `docs/engineering-orchestrator.md` e `docs/engineering-settlement.md`. No runbook WSL, confira seis serviços saudáveis em `make docker-up`, rode `make app-cuda-runtime-check` e acompanhe `make docker-logs`. Execute `make app-run` em rotinas autorizadas de operação. Para verificar mudanças, use `python-pro` e `systematic-debugging` com cenários de sessão gravados.
-- Na convergência conservadora, registre `KELLY_RECOTACAO`, a quarta tentativa, a stake efetiva e o alvo calculado. Verifique `max_entry_delay_seconds` no SSOT e correlacione `SKIP` e `KELLY_RECOTACAO` por `trace_id`.
+- Correlacione fronteira, latências e motivo de `SKIP` por ciclo e `trace_id`. Separe a granularidade do sinal da duração oficial do contrato.
+
+No modo sombra M1, mantenha o comparador separado da execução, permita apenas propostas demo pareadas e histórico de ticks para a avaliação e teste a ausência de compras.
+
+No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.

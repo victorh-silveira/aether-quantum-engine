@@ -25,6 +25,13 @@ _BAR_SQL = (
 )
 
 
+def _contract_values(row: dict[str, Any]) -> tuple[Any, ...]:
+    """Projeta a auditoria na ordem dos parâmetros da consulta."""
+    return tuple(
+        (row.get(key) or "pending") if key == "settlement_source" else row.get(key) for key in _CONTRACT_FIELDS
+    )
+
+
 class TimescaleMarketWriter:
     """Fila asyncio com batch insert para TimescaleDB."""
 
@@ -96,16 +103,16 @@ class TimescaleMarketWriter:
         """Enfileira dados confirmados de compra/liquidacao sem inventar spots."""
         if self._closed:
             return
-        self._queue.put_nowait(
-            (
-                "contract",
-                tuple(
-                    (row.get(key) or "pending") if key == "settlement_source" else row.get(key)
-                    for key in _CONTRACT_FIELDS
-                ),
-            )
-        )
+        self._queue.put_nowait(("contract", _contract_values(row)))
         self._ensure_worker()
+
+    async def persist_contract_audit(self, row: dict[str, Any]) -> None:
+        """Confirma a gravação antes que uma intenção recuperada seja removida."""
+        if self._closed:
+            raise RuntimeError("captura Timescale encerrada")
+        pool = await self._ensure_pool()
+        async with pool.acquire() as connection:
+            await connection.execute(_CONTRACT_SQL, *_contract_values(row))
 
     async def record_quote_observation(self, row: dict[str, Any]) -> None:
         """Persiste cotacao observada antes de uma eventual compra."""
