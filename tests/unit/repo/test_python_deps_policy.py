@@ -27,7 +27,7 @@ _HOST_PIN_MARKERS = (
     "httpx==0.28.1",
     "numpy==2.5.5",
     "polars==2.1.0",
-    "torch==2.15.0",
+    "torch==2.16.0",
 )
 
 
@@ -74,7 +74,7 @@ def test_host_requirements_keep_senior_pins():
         assert marker in text, f"pin ausente: {marker}"
     cuda = repo_path("requirements-cuda.txt").read_text(encoding="utf-8")
     assert "--index-url https://download.pytorch.org/whl/cu132" in cuda
-    assert "torch==2.15.0+cu132" in cuda
+    assert "torch==2.16.0+cu132" in cuda
 
 
 def test_first_party_has_no_pandas_import():
