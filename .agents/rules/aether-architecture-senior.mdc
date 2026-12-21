@@ -20,3 +20,5 @@ Regra inviolavel de design estrutural, concorrencia e higiene de codigo do **Aet
 - **Modularidade:** Maximo de **300 linhas** por arquivo em `src/**/*.py`.
 - **Documentacao:** **100%** de cobertura de docstrings validada via **Interrogate** (PT-BR).
 - **Higiene:** Zero codigo morto (**Vulture**) e **zero emojis** em codigo-fonte, logs, documentacao ou commits.
+
+O Makefile encaminha `AETHER_NEW_SESSION` pelo WSLENV ao Python do motor. O módulo de aplicação `account_session.py` coordena a troca e o adaptador Redis mantém o histórico por conta.

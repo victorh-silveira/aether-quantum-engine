@@ -46,3 +46,5 @@ Os vetos econômicos distinguem `sem_edge_kelly` de `stake_kelly_inviavel`. O lo
 Correlacionar `KELLY_RECOTACAO` com `PROPOSAL`, `KELLY` e `BUY_TIMING` pelo ciclo ao auditar oscilações nas stakes cotadas.
 
 Os eventos `SHADOW_M1` identificam propostas por fronteira, contagens de treino e teste, lacunas e resultados hipotéticos separados por modelo.
+
+Confira `VIRTUAL_RESTORE` e `VIRTUAL_GATE` para rastrear as perdas e a vela. `RISK_STATUS` registra pico, queda em moeda e dívida de recuperação. Investigue `STOP` com persistência incompleta antes de retomar.

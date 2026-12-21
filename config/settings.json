@@ -12,6 +12,18 @@
     "model_revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
     "execution_mode": "demo_probe",
     "entry_window_seconds": 15,
+    "contract_shadow": {
+      "enabled": true,
+      "protocol": "contract-m1-v1",
+      "device": "cpu",
+      "training_days": 28,
+      "days": 28,
+      "gap_days": 1,
+      "replicas": 2000,
+      "seed": 1729,
+      "min_frequency": 0.9,
+      "min_coverage": 0.9
+    },
     "virtual_loss": {
       "enabled": true,
       "threshold": 2,
@@ -226,6 +238,7 @@
     "recovery": {
       "enabled": true,
       "method": "loss_plus_win",
+      "max_stake_pct": 0.01,
       "reference_commit": "460c4f41"
     },
     "paroli": {

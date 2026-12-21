@@ -44,5 +44,5 @@ def test_log_laya_cycle_decision_and_sizing(caplog):
     assert "TENDENCIA" in caplog.text
     assert "MOMENTUM" in caplog.text
     assert "VOLATILIDADE" in caplog.text
-    assert "LAYA_DECISION | R_10 M5 | dir=PUT | P(CALL)=36.18% | P(PUT)=63.82%" in caplog.text
-    assert "MODELO       | lat=451.60ms | stake=$72.41 (0.87%) | banca=$8306.67" in caplog.text
+    assert "LAYA_DECISION | R_10 M5 | dir=PUT | score_call=36.18% | score_put=63.82%" in caplog.text
+    assert "MODELO       | lat=451.60ms | stake_estimada=$72.41 (0.87%) | banca=$8306.67" in caplog.text

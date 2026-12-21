@@ -15,8 +15,8 @@ def test_gate_e_recuperacao() -> None:
     assert book.step(480, 100, "PUT", 0.6, 1, won=False) == -5
     assert book.step(540, 100, "CALL", 0.6, 1, won=True) == 0
     assert book.step(600, 99, "CALL", 0.6, 1, won=True) == 0
-    assert book.step(660, 98, "CALL", 0.6, 1, won=True) == 14.95
-    assert (book.trades, book.wins, book.balance, book.drawdown) == (2, 1, 1009.95, 0.005)
+    assert book.step(660, 98, "CALL", 0.6, 1, won=True) == 9.95
+    assert (book.trades, book.wins, book.balance, book.drawdown) == (2, 1, 1004.95, 0.005)
 
 
 def test_teto() -> None:
@@ -27,5 +27,7 @@ def test_teto() -> None:
     book = ShadowBook(config, 1000)
     assert book.step(-60, 100, "CALL", 0.6, 0, won=True) == 0
     for t in range(0, 1200, 60):
-        cap = book.balance * 0.05
+        cap = book.balance * 0.01
         assert 0 < -book.step(t, 100, "CALL", 0.75, 0.9, won=False) <= cap + 1e-9
+    assert book.balance < 980
+    assert book.trades == 20

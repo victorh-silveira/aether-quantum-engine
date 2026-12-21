@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 from typing import Any
 
+from src.application.services.orchestrator.account_session import resume_snapshot
 from src.application.services.orchestrator.orchestrator_state_session import (
     restore_market_signatures,
     restore_session_hash,
@@ -42,6 +43,8 @@ async def restore_orchestrator_state(orch: Any) -> None:
                     orch._virtual_loss_processed_epoch = epoch
     await restore_session_hash(orch, store)
     await restore_current_session_targets(orch)
+    if isinstance(snapshot, dict) and "_session_commands" in vars(orch):
+        resume_snapshot(orch, snapshot)
     await restore_market_signatures(orch, store)
 
 

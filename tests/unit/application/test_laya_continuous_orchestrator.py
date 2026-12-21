@@ -271,8 +271,8 @@ async def test_continuous_laya_cycle_never_skips_and_logs(monkeypatch, scenario)
     assert any("VELA" in line and "streak=" in line for line in logged)
     assert any("MODELO" in line and "fingerprint=" in line for line in logged)
     decision_log = next(line for line in logged if "LAYA_DECISION |" in line)
-    assert "P(CALL)=75.00%" in decision_log
-    assert "prob=0.75 | conf=0.75" in decision_log
+    assert "score_call=75.00%" in decision_log
+    assert "score_lado=0.75 | conf=0.75" in decision_log
 
     snap = compute_indicators(candles)
     log_laya_cycle_decision(orch, snap, decision)
@@ -468,4 +468,7 @@ def test_corte_virtual_aceita_exatamente_o_score_minimo():
             "laya": {"virtual_loss": {"enabled": True, "threshold": 2, "demo_min_probability": 0.51}},
         },
     )
-    assert not laya_study_cycle.virtual_loss_blocks_order(orch, SimpleNamespace(probability=0.51), None)
+    orch.logger = MagicMock()
+    decision = SimpleNamespace(probability=0.51, symbol="R_10")
+    assert not laya_study_cycle.virtual_loss_blocks_order(orch, decision, SimpleNamespace(epoch=120))
+    assert orch.logger.info.call_args.args[1:] == ("R_10", 2, 2, 120)

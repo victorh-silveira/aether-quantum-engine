@@ -1,0 +1,45 @@
+"""Entrada causal usada na observação contratual."""
+
+from dataclasses import dataclass
+
+from src.domain.models.market_data import Candle
+
+
+@dataclass(frozen=True, slots=True)
+class Signal:
+    """Retrato causal sem referências mutáveis ao estado operacional."""
+
+    epoch: int
+    cycle: int
+    candles: tuple[Candle, ...]
+    indicators: tuple[tuple[str, float], ...]
+    scores: tuple[float, float]
+    direction: str
+    signature: str
+    balance: float
+    deadline: float
+    reference_veto: str | None = None
+    demo_losses: int | None = None
+    demo_sizing: tuple[float, float, bool] | None = None
+    trace_id: str = ""
+
+
+def _error_detail(exc: BaseException) -> str:
+    """Formata tipo e mensagem curta do erro sem quebras de linha."""
+    name = type(exc).__name__
+    message = " ".join(str(exc).split())
+    return f"{name}: {message[:120]}" if message else name
+
+
+def _virtual_start(quote: dict[str, float], boundary: int, now: float) -> int:
+    """Aceita o início da corretora um segundo à frente sem sair da janela M1."""
+    local = int(now)
+    broker = int(quote["start"])
+    start = max(local, broker)
+    if not (
+        broker <= local + 1
+        and boundary <= quote["spot_time"] <= broker <= start <= quote["spot_time"] + 2
+        and start < boundary + 15
+    ):
+        raise ValueError("Proposta defasada")
+    return start

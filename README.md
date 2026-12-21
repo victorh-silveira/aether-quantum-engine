@@ -135,3 +135,11 @@ A pergunta direcional do Laya compara o próximo fechamento M1 com o último fec
 O estudo histórico de Keltner comparou a mesma proposta demo e a mesma sequência de ticks com e sem o veto. [Protocolo](docs/validacao-rubrica-laya.md#keltner-isolado-em-sombra)
 
 O teto absoluto é 5% da banca, arredondado para baixo ao centavo. Os indicadores usam velas M1 e preservam as fórmulas e janelas em barras da configuração M5. O protocolo de triagem, coleta e confirmação está na [validação da rubrica](docs/validacao-rubrica-laya.md).
+
+## Continuidade e retomada da conta demo
+
+Em M1, o Recovery permanece ativo com teto de 1% do saldo por ordem de recuperação. Perdas acumuladas e queda desde o pico não interrompem compras. A base de 0,5%, o stop win de 2% e o gate 2/2 permanecem ativos.
+
+Use `make app-run` para retomar a sessão existente, inclusive para conciliar pendências. Para abrir uma sessão nova, use uma única vez `AETHER_NEW_SESSION=demo-001 make app-run` no WSL. Escolha um identificador inédito a cada troca intencional. Reutilizar o mesmo valor mantém a sessão atual. O comando inicia o motor demo operacional e pode gerar compras após os gates.
+
+A continuidade depende do volume Redis. Preserve esse volume e confira as [condições de retomada](docs/engineering-orchestrator.md#continuidade-por-conta) antes de atualizar uma instalação antiga.

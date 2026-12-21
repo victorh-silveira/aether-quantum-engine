@@ -68,6 +68,7 @@ def apply_demo_decision_policy(orch, symbol, snapshot, decision, closed_epoch):
             reason,
         )
         if selected is None:
+            orch._laya_veto_reason = reason
             log_shadow_decision(
                 orch.logger,
                 original,

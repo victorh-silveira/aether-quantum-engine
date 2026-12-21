@@ -158,3 +158,5 @@ Nao pinar `coverage` se `pytest-cov` ja esta no requirements-dev.
 | Runtime / treino host | `app/requirements.txt` |
 | Pre-commit / testes | `app/requirements-dev.txt` |
 | Containers meta / loss | `infra/docker/*/requirements.txt` |
+
+O Makefile encaminha `AETHER_NEW_SESSION` pelo WSLENV ao Python do motor. O módulo de aplicação `account_session.py` coordena a troca e o adaptador Redis mantém o histórico por conta. A saída do Python e do Mutmut usa UTF-8 também no Conda do Windows.

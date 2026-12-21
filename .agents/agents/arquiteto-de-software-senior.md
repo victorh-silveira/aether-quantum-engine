@@ -14,3 +14,5 @@ Separe decisão Laya, política de risco e execução. Preserve a configuração
 Revise a fronteira entre escore do Laya, calibração contratual, cálculo de EV e adaptador de compra. M1 define ciclo e contrato. O SSOT mantém o perfil demo operacional e exige manifesto M1 no estudo de US$ 1. A liquidação persiste saldo e risco antes da reavaliação.
 
 No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.
+
+Em M1, o Recovery permanece ativo com teto de 1% do saldo por ordem de recuperação. Perdas acumuladas e queda desde o pico não interrompem compras. A base de 0,5%, o stop win de 2% e o gate 2/2 permanecem ativos.

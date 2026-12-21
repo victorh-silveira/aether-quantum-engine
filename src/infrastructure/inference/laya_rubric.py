@@ -19,3 +19,44 @@ def laya_questions(period_seconds: int) -> dict[str, Any]:
             },
         }
     }
+
+
+def contract_questions() -> dict[str, Any]:
+    """Compara entrada e saída contratuais, preservando a ordem reversível."""
+    return {
+        "direction": {
+            "type": "choice",
+            "instructions": "Use analysis and recent closed candles to estimate an R_10 contract entered now. "
+            "Relative to the entry tick, is the exit tick after 60 seconds higher (CALL) or lower (PUT)? "
+            "Do not target a candle boundary. A tie loses either side.",
+            "criteria": {
+                "CALL": "The exit tick exceeds the entry tick.",
+                "PUT": "The exit tick is below the entry tick.",
+            },
+        }
+    }
+
+
+def neutral_analysis(indicators: dict[str, float]) -> str:
+    """Expõe medidas sem recomendações direcionais na variante contratual."""
+    keys = (
+        "ema_spread_atr",
+        "ema20_slope",
+        "ema50_slope",
+        "rsi_14",
+        "macd_hist",
+        "macd_hist_delta",
+        "adx_14",
+        "di_diff_14",
+        "atr_14",
+        "atr_ratio",
+        "bollinger_pct_b",
+        "keltner_pct_b",
+        "hurst_14",
+        "efficiency_ratio",
+        "session_zscore",
+        "body_atr",
+        "clv",
+        "streak",
+    )
+    return "R_10 M1 | " + " | ".join(f"{key}={indicators[key]:.3f}" for key in keys if key in indicators)

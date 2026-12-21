@@ -216,7 +216,7 @@ def test_aether_formatter_prefixes_context_without_breaking_cluster():
     record = logging.LogRecord("AETH", logging.INFO, "", 0, "[CLUSTER] || M10 || R_10: PUT", (), None)
     out = formatter.format(record)
     clear_log_context()
-    assert "[c3|R_10]" in out
+    assert "[c3|R_10|t=-]" in out
     assert "[CLUSTER]" in out
 
 
@@ -258,3 +258,43 @@ def test_live_monitor_cluster_regex_still_matches_prefixed_line():
     match = cluster_re.search(line)
     assert match is not None
     assert match.group("tf") == "M10"
+
+
+def test_linhas_longas_repetem_horario_ciclo_simbolo_e_trace(monkeypatch):
+    monkeypatch.setattr("src.presentation.terminal.log_context.current_trace_id", lambda: "fe588b44cafebabe")
+    bind_log_context(cycle_id=2, symbol="R_10")
+    try:
+        formatter = AetherFormatter("%(asctime)s | %(levelname)-8s | %(message)s", "%H:%M:%S", width=120)
+        fields = " | ".join(f"campo{i}={i:.2f}" for i in range(20))
+        token = "a" * 180
+        record = logging.LogRecord("AETH", logging.WARNING, "", 0, f"DIAGNOSTICO | {fields}\n{token}", (), None)
+        lines = formatter.format(record).splitlines()
+        prefix = lines[0].split("DIAGNOSTICO")[0]
+        assert "[c2|R_10|t=fe588b44]" in prefix
+        assert all(line.startswith(prefix) and len(line) <= 120 for line in lines)
+        assert all(f"campo{i}={i:.2f}" in "\n".join(lines) for i in range(20))
+        assert sum(line[len(prefix) :].count("a") for line in lines if set(line[len(prefix) :]) == {"a"}) == len(token)
+    finally:
+        clear_log_context()
+
+
+def test_arquivo_preserva_payload_estruturado_e_prefixa_multilinhas():
+    formatter = AetherFormatter("%(levelname)s | %(message)s")
+    payload = '{"id":"' + "x" * 150 + '"}'
+    record = logging.LogRecord("AETH", logging.INFO, "", 0, f"LAYA_STUDY | {payload}\ncontinuação", (), None)
+    first, second = formatter.format(record).splitlines()
+    assert first == f"INFO | [c-|-|t=-] LAYA_STUDY | {payload}"
+    assert second == "INFO | [c-|-|t=-] continuação"
+
+
+def test_trace_do_ciclo_prevalece_sobre_trace_herdado(monkeypatch):
+    monkeypatch.setattr("src.presentation.terminal.log_context.current_trace_id", lambda: "7a28780a")
+    formatter = AetherFormatter("%(levelname)s | %(message)s", width=120)
+    record = logging.LogRecord("AETH", logging.INFO, "", 0, "SHADOW_CONTEXT", (), None)
+    try:
+        bind_log_context(cycle_id=2, symbol="R_10", trace_id="6fdd3124")
+        assert formatter.format(record) == "INFO | [c2|R_10|t=6fdd3124] SHADOW_CONTEXT"
+        bind_log_context(cycle_id=3, trace_id="")
+        assert formatter.format(record) == "INFO | [c3|R_10|t=-] SHADOW_CONTEXT"
+    finally:
+        clear_log_context()

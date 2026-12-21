@@ -11,8 +11,9 @@ import sys
 import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from textwrap import wrap
 
-from src.presentation.terminal.log_context import format_log_context_prefix
+from src.presentation.terminal.log_context import format_standard_log_prefix
 from src.presentation.terminal.settle_log import extract_settle_channel
 from src.shared.log_levels import LEVEL_FILES
 
@@ -102,18 +103,30 @@ class AetherFormatter(logging.Formatter):
 
     LEVEL_MAP = {"WARNING": "WARN", "FATAL": "CRITICAL"}
 
-    def format(self, record):
-        """Formata o registro de log com nomes de niveis truncados e prefixo de contexto."""
-        if not str(record.getMessage() or "").strip():
+    def __init__(self, fmt: str, datefmt: str | None = None, *, width: int | None = None) -> None:
+        """Define a largura do terminal e preserva registros estruturados no arquivo."""
+        super().__init__(fmt, datefmt)
+        self.width = width
+
+    def format(self, record: logging.LogRecord) -> str:
+        """Repete horário, severidade e contexto em cada linha física."""
+        if not record.getMessage().strip():
             return ""
         record = copy.copy(record)
         record.levelname = self.LEVEL_MAP.get(record.levelname, record.levelname)
-        prefix = format_log_context_prefix()
-        if not prefix:
-            return super().format(record)
-        record.msg = f"{prefix}{record.getMessage()}"
-        record.args = ()
-        return super().format(record)
+        rendered = super().format(record)
+        record.message = ""
+        header = self.formatMessage(record)
+        prefix = header + format_standard_log_prefix()
+        lines = rendered.removeprefix(header).splitlines()
+        if self.width is None:
+            return "\n".join(prefix + line for line in lines)
+        available = max(1, self.width - len(prefix))
+        return "\n".join(
+            prefix + part.removeprefix("| ").removesuffix(" |")
+            for line in lines
+            for part in (wrap(line, available, break_on_hyphens=False) or [""])
+        )
 
 
 def get_logger(name: str = "AETH") -> logging.Logger:
@@ -146,7 +159,7 @@ def setup_logger(
     logger.filters.clear()
     logger.propagate = False
 
-    formatter = AetherFormatter("%(asctime)s | %(levelname)-8s | %(message)s", datefmt="%H:%M:%S")
+    formatter = AetherFormatter("%(asctime)s | %(levelname)-8s | %(message)s", datefmt="%H:%M:%S", width=120)
     stdout_handler = _FlushStreamHandler(sys.stdout)
     stdout_handler.setFormatter(formatter)
     stdout_handler.setLevel(level)

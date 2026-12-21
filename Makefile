@@ -33,7 +33,9 @@ export DOCKER_OFFLINE ?= 0
 export COMPOSE_PROFILES := $(DOCKER_PROFILES)
 export AETHER_METRICS_HOST_IP ?= $(shell ip -4 route show default 2>/dev/null | awk 'NR==1 {print $$3}')
 export OTEL_EXPORTER_OTLP_ENDPOINT ?= http://127.0.0.1:4318
-export WSLENV := $(if $(WSLENV),$(WSLENV):,)OTEL_EXPORTER_OTLP_ENDPOINT
+export PYTHONUTF8 := 1
+export PYTHONIOENCODING := utf-8
+export WSLENV := $(if $(WSLENV),$(WSLENV):,)OTEL_EXPORTER_OTLP_ENDPOINT:AETHER_NEW_SESSION:PYTHONUTF8:PYTHONIOENCODING
 DOCKER_COMPOSE := docker compose -f $(DOCKER_DIR)/docker-compose.yml --project-directory $(DOCKER_DIR) --env-file .env
 DOCKER_LOGS_TAIL ?= 200
 DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb aether-core-storage-minio aether-observe-metrics-prometheus aether-observe-dashboards-grafana aether-observe-traces-tempo

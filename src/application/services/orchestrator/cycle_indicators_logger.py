@@ -129,7 +129,7 @@ def log_laya_cycle_decision(
             snapshot.streak,
         )
         orch.logger.info(
-            "LAYA_DECISION | %s %s | dir=%s | P(CALL)=%.2f%% | P(PUT)=%.2f%% | prob=%.2f | conf=%.2f",
+            "LAYA_DECISION | %s %s | dir=%s | score_call=%.2f%% | score_put=%.2f%% | score_lado=%.2f | conf=%.2f",
             decision.symbol,
             tf,
             decision.direction.name,
@@ -145,7 +145,7 @@ def log_laya_cycle_decision(
 def log_laya_cycle_sizing(orch: Any, decision: LayaDecision, stake: float, stake_pct: float, balance: float) -> None:
     """Registra o dimensionamento assim que a política ou a cotação termina."""
     orch.logger.info(
-        "  MODELO       | lat=%.2fms | stake=$%.2f (%.2f%%) | banca=$%.2f",
+        "  MODELO       | lat=%.2fms | stake_estimada=$%.2f (%.2f%%) | banca=$%.2f",
         decision.latency_ms,
         stake,
         stake_pct * 100.0,

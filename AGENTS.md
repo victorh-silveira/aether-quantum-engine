@@ -131,7 +131,7 @@ A ausência de `laya.execution_mode` usa `shadow`. O SSOT seleciona `demo_probe`
 Todo ciclo M1 deve emitir obrigatoriamente:
 - `INDICATORS | ...`: Todos os indicadores calculados no ciclo.
 - `LAYA_CONTEXT`: Epoch, assinatura do estado (`sig`), versao da rubrica (`rubric`) e consumo de tokens.
-- `LAYA_DECISION | ...`: `dir`, `P(CALL)`, `P(PUT)`, `prob`, `conf`, `lat`, `stake`, `banca`.
+- `LAYA_DECISION | ...`: `dir`, `score_call`, `score_put`, `score_lado` e `conf`. A linha de dimensionamento registra `lat`, `stake_estimada` e `banca`.
 
 **Precisao Numerica:** Exibir indicadores, probabilidades, confianca, latencia, duracoes e valores monetarios com **2 casas decimais** nos logs Python. Preservar precisao integral nos calculos internos, dados de inferencia, metricas Prometheus, IDs, epochs e contagens tecnicas.
 
@@ -169,3 +169,5 @@ Ao receber qualquer tarefa de codigo ou configuracao, execute na ordem:
 5. **Sincronizacao e Commit:** Atualize arquivos `.md`/`.mdc` afetados (`aether-surface-sync.mdc`) e, quando o commit fizer parte da entrega, finalize via `make app-commit` (Conventional Commits em PT-BR).
 
 No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras. O contexto do Laya preserva três casas decimais nos preços, corpos, pavios e variações das velas do R_10. Os logs de indicadores continuam com duas casas. Os scores direcionais não são probabilidades calibradas de vitória.
+
+Em M1, o Recovery permanece ativo com teto de 1% do saldo por ordem de recuperação. Perdas acumuladas e queda desde o pico não interrompem compras. A base de 0,5%, o stop win de 2% e o gate 2/2 permanecem ativos.

@@ -24,6 +24,7 @@ from src.domain.models.laya_execution import (
 )
 from src.domain.models.trade import TradeDirection
 from src.domain.risk.laya_edge import has_positive_edge
+from src.domain.services.virtual_loss_gate import VirtualLossState
 from src.infrastructure.inference.laya_fingerprint import laya_model_version
 from src.infrastructure.inference.laya_study_evidence import STUDY_SECONDS, laya_study_evidence, laya_study_id
 from src.infrastructure.inference.laya_study_protocol import study_profile
@@ -261,6 +262,30 @@ def test_virtual_loss_cycle_blocks_and_settles():
     assert orch._virtual_loss_state.losses == 2
 
 
+def test_record_study_cycle_binds_contract_observer(monkeypatch):
+    """Vincula contrato demo-live confirmado ao observador paralelo sem bloquear."""
+    from src.application.services.orchestrator.laya_study_cycle import record_study_cycle
+
+    observer = SimpleNamespace(bind=MagicMock(return_value="coro"))
+    spawned = []
+    monkeypatch.setattr(
+        "src.application.services.orchestrator.laya_study_cycle.spawn_background",
+        lambda orch, coro, name: spawned.append((coro, name)),
+    )
+    orch = SimpleNamespace(
+        config={
+            "laya": {"execution_mode": "demo_probe"},
+            "data_handler": {"micro_granularity": 60},
+            "risk_management": {"params": {"duration": 1}},
+        },
+        logger=MagicMock(),
+        _contract_observer=observer,
+    )
+    record_study_cycle(orch, 1260, "filled", 777, study_id="demo-live")
+    observer.bind.assert_called_once_with(1260, 777)
+    assert spawned == [("coro", "shadow-link")]
+
+
 def test_virtual_loss_demo_corte_leve():
     """Bloqueia entrada Demo abaixo de demo_min_probability preservando losses."""
     weak = LayaDecision("R_10", TradeDirection.CALL, 0.505, 0.505, 0.495, 0.505, 1.0, {}, "laya@rev", "sig")
@@ -280,3 +305,11 @@ def test_virtual_loss_demo_corte_leve():
     assert virtual_loss_blocks_order(orch, weak, SimpleNamespace(epoch=120, close=99.0)) is True
     assert orch._virtual_loss_state.losses == 1 and orch._virtual_loss_state.pending is None
     assert virtual_loss_blocks_order(orch, strong, SimpleNamespace(epoch=120, close=99.0)) is False
+    bm = MagicMock()
+    orch.business_instrumentor = bm
+    orch._virtual_loss_state = VirtualLossState(losses=0, period_seconds=60)
+    assert virtual_loss_blocks_order(orch, weak, SimpleNamespace(epoch=180, close=99.0)) is True
+    bm.record_cycle.assert_called_with("R_10", is_execution=False, reason="gate_virtual_2_2")
+    orch._virtual_loss_state = VirtualLossState(losses=1, period_seconds=60)
+    assert virtual_loss_blocks_order(orch, weak, SimpleNamespace(epoch=180, close=99.0)) is True
+    bm.record_cycle.assert_called_with("R_10", is_execution=False, reason="demo_corte_leve")

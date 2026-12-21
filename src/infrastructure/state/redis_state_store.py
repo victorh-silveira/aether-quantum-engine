@@ -34,6 +34,19 @@ class RedisStateStore:
         self._pending_snapshot: dict[str, Any] | None = None
         self.logger = logging.getLogger("AETH")
 
+    def bind_account(self, account_id: str) -> None:
+        """Isola os dados financeiros e os marcadores pelo titular da sessão."""
+        if getattr(self, "_account", account_id) != account_id:
+            raise ValueError("Conta divergente na restauração da sessão")
+        if not hasattr(self, "_account"):
+            self._account = account_id
+            self._prefix += f":account:{account_id}"
+
+    async def purchase_pending(self, account_id: str) -> bool:
+        """Consulta a reserva global sem alterar o ciclo de conciliação."""
+        client = await self._redis()
+        return bool(await client.get(f"aether:deriv:purchase-intent:{account_id}"))
+
     def _full_key(self, suffix: str) -> str:
         """Monta chave Redis com prefixo configurado."""
         return f"{self._prefix}:{suffix}"
@@ -112,8 +125,12 @@ class RedisStateStore:
             return None
         try:
             data = fast_json.loads(raw)
-            return data if isinstance(data, dict) else None
+            if not isinstance(data, dict):
+                raise ValueError("Snapshot inválido")
+            return data
         except Exception:
+            if hasattr(self, "_account"):
+                raise
             return None
 
     async def set_hash(self, key: str, mapping: dict[str, Any]) -> None:

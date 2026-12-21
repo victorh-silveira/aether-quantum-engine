@@ -60,3 +60,35 @@ def validate_laya_usage(raw: Any) -> dict:
     if usage["truncated"] or usage.get("state_tokens_dropped", 0):
         raise ValueError("LAYA_CONTEXT inferencia truncada; decisao invalida")
     return usage
+
+
+_SENSITIVE_KEYS = frozenset({"token", "api_token", "pat", "secret", "password", "dsn", "key", "app_id"})
+
+
+def sanitize_settings_context(config: dict[str, Any]) -> dict[str, Any]:
+    """Remove credenciais e campos sensiveis do settings.json antes de enviar ao Laya."""
+
+    def _clean(obj: Any) -> Any:
+        """Percorre dicionarios e listas removendo chaves sensiveis."""
+        if isinstance(obj, dict):
+            return {
+                k: _clean(v) for k, v in obj.items() if not any(secret in str(k).lower() for secret in _SENSITIVE_KEYS)
+            }
+        if isinstance(obj, list):
+            return [_clean(item) for item in obj]
+        return obj
+
+    return _clean(config)
+
+
+_INFRA_SETTINGS_KEYS = frozenset(
+    {
+        "infra",
+        "api_config",
+        "logging",
+        "telemetry",
+        "orchestrator",
+        "orchestrator_timing_config",
+        "data_handler",
+    }
+)

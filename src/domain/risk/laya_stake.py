@@ -4,7 +4,7 @@ from math import ceil, floor, isfinite
 from typing import Any
 
 from src.domain.models.laya_execution import LayaExecutionMode
-from src.domain.risk.kelly_recovery import StakeSizing, bankroll_base_stake, sizing_from_config
+from src.domain.risk.kelly_recovery import StakeSizing, bankroll_base_stake, exposure_pct, sizing_from_config
 from src.domain.risk.laya_edge import has_positive_edge
 
 
@@ -27,7 +27,7 @@ def demo_stake_sizing(
     admissible_payout = (
         isfinite(payout_rate) and payout_rate > 0.0 and payout_rate >= float(params.get("min_payout_rate", 0.0))
     )
-    raw_cap = balance * min(float(params.get("max_stake_pct", 0.05)), 0.05)
+    raw_cap = balance * min(exposure_pct(pending_loss, config), 0.05)
     cap = floor(raw_cap * 100 + 1e-9) / 100 if isfinite(raw_cap) else 0.0
     if not (admissible_payout and 0.0 < minimum <= cap) or (formal_study and minimum > 1.0):
         return StakeSizing(0.0, 0.0, 0.0, payout_rate, 0.0, pending_loss, 0.0, 1, capped=True, source="SKIP")

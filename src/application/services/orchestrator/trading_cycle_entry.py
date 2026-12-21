@@ -6,7 +6,7 @@ import asyncio
 import time
 from typing import Any
 
-from src.application.services.orchestrator import laya_cycle_audit, laya_study_cycle, m1_shadow
+from src.application.services.orchestrator import contract_observer, laya_cycle_audit, laya_study_cycle, m1_shadow
 from src.application.services.orchestrator.cycle_indicators_logger import log_laya_cycle_decision, log_laya_cycle_sizing
 from src.application.services.orchestrator.laya_sizing import PreliminaryQuoteUnavailableError, quote_laya_sizing
 from src.application.services.orchestrator.laya_study_cycle import record_study_cycle, study_evidence
@@ -46,27 +46,30 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     seconds = laya_execution.laya_entry_window_seconds(orch.config)
     window = laya_execution.LayaEntryWindow(candles[-1].epoch, seconds, gran)
     closed_at = window.closed_at
+    orch._laya_veto_reason = None
     started_age = time.time() - closed_at
     if not 0 <= started_age < window.seconds:
         reason = "atraso_vela"
         orch.logger.info("SKIP | %s %s | motivo=%s", symbol, tf, reason)
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
             inst.record_cycle(symbol, is_execution=False, reason=reason)
-        return False
+        return laya_study_cycle.veto(orch, reason)
     inference_started = time.monotonic()
     snapshot = compute_indicators(candles, orch.config)
     try:
         decision = await orch.laya.decide(symbol, candles, snapshot.to_dict(), orch.config)
     except ValueError as exc:
         orch.logger.warning("SKIP | %s %s | motivo=inferencia_invalida | detalhe=%s", symbol, tf, exc)
-        return False
+        return laya_study_cycle.veto(orch, "inferencia_invalida")
     inference_seconds = time.monotonic() - inference_started
     original = decision
     decision, threshold = laya_cycle_audit.apply_demo_decision_policy(
         orch, symbol, snapshot, decision, candles[-1].epoch
     )
     if decision is None:
-        return False
+        reason = orch._laya_veto_reason or "politica_direcional"
+        contract_observer.submit(orch, candles, snapshot.to_dict(), original, reference_veto=reason)
+        return laya_study_cycle.veto(orch, reason)
     log_laya_cycle_decision(orch, snapshot, decision)
     laya_cycle_audit.record_inference(orch, decision, symbol, gran)
     orch._last_candle_close = getattr(candles[-1], "close", None)
@@ -74,6 +77,9 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     balance = float(getattr(orch.state, "balance", 0.0) or 0.0)
     entry_delay = max(0.0, time.time() - closed_at)
     verdict = evaluate_laya_skip(decision, snapshot, orch.config, entry_delay_seconds=entry_delay)
+    contract_observer.submit(
+        orch, candles, snapshot.to_dict(), decision, reference_veto=verdict.reason if verdict.should_skip else None
+    )
     if threshold is not None:
         laya_cycle_audit.log_shadow_decision(
             orch.logger,
@@ -95,23 +101,23 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         )
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
             inst.record_cycle(str(symbol), is_execution=False, reason=verdict.reason)
-        return False
+        return laya_study_cycle.veto(orch, verdict.reason)
     if (mode := laya_execution.laya_execution_mode(orch.config)) == "shadow":
         if gran == 60 and symbol == "R_10":
             await m1_shadow.capture(orch, closed_at, snapshot, decision, balance)
         log_laya_cycle_sizing(orch, decision, 0.0, 0.0, balance)
         orch.logger.info("SKIP | %s %s | motivo=execucao_sombra", symbol, tf)
-        return False
+        return laya_study_cycle.veto(orch, "execucao_sombra")
     previous_virtual_loss = vars(orch).get("_virtual_loss_state")
     if laya_study_cycle.virtual_loss_blocks_order(orch, decision, candles[-1]):
         await laya_study_cycle.persist_virtual_loss_transition(
             orch, previous_virtual_loss, processed_epoch=candles[-1].epoch
         )
-        return False
+        return laya_study_cycle.veto(orch, vars(orch).get("_laya_veto_reason", "gate_virtual_2_2"))
     evidence = study_evidence(orch, decision, window)
     if evidence is None:
         orch.logger.info("SKIP | %s %s | motivo=evidencia_contratual_indisponivel", symbol, tf)
-        return False
+        return laya_study_cycle.veto(orch, "evidencia_contratual_indisponivel")
     budget = window.remaining(time.time())
     quote_started = time.monotonic()
     try:
@@ -130,7 +136,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         orch.logger.info("SKIP | %s %s | dir=%s | motivo=%s", symbol, tf, decision.direction.name, reason)
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
             inst.record_cycle(symbol, is_execution=False, reason=reason)
-        return False
+        return laya_study_cycle.veto(orch, reason)
     finally:
         laya_cycle_audit.log_cycle_timing(
             orch, symbol, closed_at, started_age, inference_seconds, time.monotonic() - quote_started, budget
@@ -138,12 +144,15 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     stake = sizing.stake
     stake_pct = (stake / balance) if balance > 0.0 else 0.0
     if (inst := getattr(orch, "business_instrumentor", None)) is not None:
+        edge_val = float(getattr(sizing, "edge", 0.0) or 0.0)
+        if hasattr(inst, "runtime") and sizing.payout_rate > 0.0:
+            inst.runtime.record_quote_payout(str(symbol), 1.0, 1.0 + float(sizing.payout_rate))
         inst.record_inference_radar(
             str(symbol),
             prob=float(decision.probability),
-            metrics={"raw_prob": float(decision.probability), "calibrated_prob": evidence.prob_win},
+            metrics={"raw_prob": float(decision.probability), "calibrated_prob": evidence.prob_win, "edge": edge_val},
             margin=abs(float(decision.prob_call) - float(decision.prob_put)),
-            edge=float(getattr(sizing, "edge", 0.0) or 0.0),
+            edge=edge_val,
             conviction=float(decision.confidence),
             direction=decision.direction.name,
             stake_usd=float(stake),
@@ -162,7 +171,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         )
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
             inst.record_cycle(str(symbol), is_execution=False, reason="payout_baixo")
-        return False
+        return laya_study_cycle.veto(orch, "payout_baixo")
     if stake <= 0.0:
         reason = "sem_edge_kelly" if sizing.edge <= 0.0 else "stake_kelly_inviavel"
         orch.logger.info(
@@ -178,12 +187,12 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         )
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
             inst.record_cycle(str(symbol), is_execution=False, reason=reason)
-        return False
+        return laya_study_cycle.veto(orch, reason)
     if window.remaining(time.time()) <= 0.0:
         orch.logger.info("%s_WINDOW | janela expirada antes da ordem | epoch=%d", tf, candles[-1].epoch)
-        return False
+        return laya_study_cycle.veto(orch, "atraso_vela")
     if session_persistence_blocks_trading_cycle(orch):
-        return False
+        return laya_study_cycle.veto(orch, "persistencia_pendente")
     try:
         executed = await orch.executor.execute_laya_order(
             decision, stake, candles[-1].epoch, evidence=evidence, original=original
@@ -192,13 +201,13 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         orch.logger.info("SKIP | %s %s | motivo=%s | %s", symbol, tf, exc.reason, exc)
         if (inst := getattr(orch, "business_instrumentor", None)) is not None:
             inst.record_cycle(symbol, is_execution=False, reason=exc.reason)
-        return False
+        return laya_study_cycle.veto(orch, exc.reason)
     except Exception as exc:
         orch.logger.error(
             "[C%04d] EXEC_ERR | %s %s: %s", orch._active_cycle_id, decision.symbol, decision.direction.name, exc
         )
-        return False
-    return bool(executed)
+        return laya_study_cycle.veto(orch, "erro_execucao")
+    return bool(executed) or laya_study_cycle.veto(orch, vars(orch).get("_laya_veto_reason") or "executor_sem_entrada")
 
 
 async def run_trading_cycle_if_ready(orch: Any) -> bool:
@@ -259,12 +268,13 @@ async def run_trading_cycle_if_ready(orch: Any) -> bool:
             },
             new_root=True,
         ):
+            orch._laya_veto_reason = "persistencia_virtual_pendente"
             previous_virtual_loss = vars(orch).get("_virtual_loss_state")
             laya_study_cycle.settle_pending_virtual_loss(orch, candles[-1])
             if await laya_study_cycle.persist_virtual_loss_transition(orch, previous_virtual_loss):
                 executed = await _execute_laya_cycle(orch, candles)
         if not executed:
-            record_study_cycle(orch, candles[-1].epoch + gran, "skipped")
+            record_study_cycle(orch, candles[-1].epoch + gran, "skipped", reason=orch._laya_veto_reason)
         commit_trading_cycle_data_signature(orch)
         await mark_bar_processed(orch, orch.anchor, candles[-1].epoch)
         orch._last_processed_epoch = candles[-1].epoch

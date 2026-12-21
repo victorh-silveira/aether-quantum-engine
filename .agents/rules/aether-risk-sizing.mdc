@@ -32,3 +32,5 @@ O modo `demo_probe` usa conta demo USD autenticada. O perfil `demo-live` aplica 
 ## 5. Regras de stake e cotação
 - Confira saldo, payout e derrapagem na proposta final. Na confirmação do estudo, exija edge estritamente positivo.
 - Use `domain-driven-design` e `python-pro` para manter o cálculo no domínio e a consulta de proposta na fronteira de aplicação.
+
+Em M1, o Recovery permanece ativo com teto de 1% do saldo por ordem de recuperação. Perdas acumuladas e queda desde o pico não interrompem compras. A base de 0,5%, o stop win de 2% e o gate 2/2 permanecem ativos.

@@ -37,3 +37,5 @@ Na inicialização e após reconexão, confira compras `pending` e resultados `i
 No modo sombra M1, mantenha o comparador separado da execução, permita apenas propostas demo pareadas e histórico de ticks para a avaliação e teste a ausência de compras.
 
 No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.
+
+Ao encerrar, retente os snapshots pendentes antes de desconectar o Redis. Na retomada, restaure o pico, o gate M1, os contratos ativos e a dívida da conta. A reserva de compra incerta continua em `aether:deriv:purchase-intent:<conta>` mesmo durante a troca de sessão.

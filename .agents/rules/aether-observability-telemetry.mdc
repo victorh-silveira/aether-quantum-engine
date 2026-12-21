@@ -17,6 +17,7 @@ Regra inviolavel de metricas, tracing distribuido, dashboards provisionados e au
 - **Formatacao e SSOT:** Exibir indicadores, probabilidades, confiança, latência e valores monetários com **2 casas decimais** nos logs Python, com rotulos estritamente sincronizados com `resolve_indicator_config`.
 - **Auditoria de `LAYA_CONTEXT`:** Correlacionar a assinatura `sig` do estado e o identificador `rubric` no evento `LAYA_CONTEXT` para distinguir entradas e versoes das perguntas.
 - **Vetos Economicos Pos-Cotacao:** Auditar `sem_edge_kelly` e `stake_kelly_inviavel` separadamente, consultando `payout` e `equilibrio` registrados no mesmo evento.
+- **Escores e stake estimada:** `LAYA_DECISION` apresenta `score_call`, `score_put` e `score_lado` como saídas direcionais. Use `EXEC` para a stake comprada e o relatório contratual para comparar ticks virtuais e oficiais por contrato conciliado.
 
 ## 4. Dashboards Grafana Provisionados
 - **Provisionamento e Qualidade:** Manter dashboards JSON versionados sob `infra/docker/grafana/provisioning/dashboards/` com design de grid limpo, alta legibilidade tipografica e zero paineis quebrados ou metricas legadas.
@@ -29,3 +30,29 @@ Regra inviolavel de metricas, tracing distribuido, dashboards provisionados e au
 4. Consulte `aether-laya-decision.mdc` para ferramentas offline e replay. Use `code-review` e `systematic-debugging` para a auditoria. Registre o resultado em PT-BR e sincronize a documentação conforme `aether-surface-sync.mdc`.
 
 Separe os eventos SHADOW_M1 das liquidações oficiais. Nunca registre o identificador da conta ou da proposta no comparador.
+
+Confira `VIRTUAL_RESTORE` e `VIRTUAL_GATE` para rastrear as perdas e a vela. `RISK_STATUS` registra pico, queda em moeda e dívida de recuperação. Investigue `STOP` com persistência incompleta antes de retomar.
+
+Registre as lacunas do shadow pela fronteira. Inclua a referência simulada desde a fase de coleta e mantenha a avaliação do candidato separada até o início das janelas confirmatórias.
+
+Para lacunas de captura, persista a classe da exceção e a função de origem por fronteira. Preserve mensagens brutas fora do arquivo de paridade.
+
+Grave o motivo do veto do demo por fronteira M1. Preserve compras pendentes e mantenha divergências de decisão, stake e ticks visíveis na paridade.
+
+Na paridade, compare a referência com o estado do gate capturado na fronteira e mantenha separados o resultado da janela virtual e o replay pelos ticks oficiais.
+
+No replay M1, preserve a causa específica da recotação vencida e o motivo de rejeição de cada lado do shadow.
+
+Para diagnosticar o dimensionamento, preserve o saldo e o estado de Recovery que a referência recebeu na fronteira. O replay no relógio oficial deve manter visível o desvio dos ticks virtuais.
+
+Distinga estouro de prazo, erro de insumo e par de propostas inválido. Guarde o código da validação de cotação sem persistir a resposta da corretora.
+
+Na auditoria M1, separe a validade dos scores da validade dos ticks contratuais. Rótulos com cronologia inválida ficam inconclusivos no replay.
+
+Use o calendário M1 como denominador de cobertura. Mantenha fronteiras ausentes separadas dos vetos, publique a quantidade de latências observadas e valide o encerramento de cada janela de forma independente.
+
+Consultas antecipadas do shadow são de leitura. Revalide a frescura e o prazo após liquidar o ciclo anterior e descarte a consulta quando a fronteira for abandonada.
+
+Use o formatador central para manter o prefixo de ciclo, símbolo e trace em cada linha física. No terminal, respeite o limite de 120 caracteres. Preserve registros estruturados de arquivo em uma linha.
+
+Na fila do Shadow, preserve o trace do sinal para que o worker não reutilize o trace do seu primeiro ciclo. Remova identificadores de conta dos logs de autenticação.

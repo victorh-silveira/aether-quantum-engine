@@ -11,9 +11,18 @@ class PreliminaryQuoteUnavailableError(RuntimeError):
     """A Deriv não retornou uma cotação utilizável para o sinal."""
 
 
-def _is_initial_laya_order(orch: Any) -> bool:
+def is_initial_laya_order(orch: Any) -> bool:
     """Identifica a primeira entrada, antes de qualquer liquidacao da sessao."""
+    count = getattr(getattr(orch, "risk_manager", None), "session_trade_count", None)
+    if isinstance(count, int):
+        return count == 0
     return not (getattr(orch, "_session_wins", 0) or getattr(orch, "_session_losses", 0))
+
+
+def snapshot_demo_sizing(orch: Any) -> tuple[float, float, bool]:
+    """Captura saldo, saldo a recuperar e condição inicial da sessão demo."""
+    risk = getattr(orch, "risk_manager", None)
+    return float(orch.state.balance), float(getattr(risk, "pending_loss", 0.0) or 0.0), is_initial_laya_order(orch)
 
 
 async def quote_laya_sizing(
@@ -44,6 +53,6 @@ async def quote_laya_sizing(
         eff_prob,
         minimum,
         pending_loss=pending,
-        initial=_is_initial_laya_order(orch),
+        initial=is_initial_laya_order(orch),
         formal_study=formal_study,
     )

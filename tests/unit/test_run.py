@@ -255,3 +255,20 @@ def test_load_engine_config_guards_bollinger_experiment(mode, bollinger, global_
         pytest.raises(ValueError, match=error),
     ):
         load_engine_config()
+
+
+@pytest.mark.asyncio
+async def test_protege_encerramento_cli():
+    """Preserva a limpeza do motor contra interrupções repetidas."""
+    orch = MagicMock()
+    orch.run = AsyncMock(side_effect=asyncio.CancelledError())
+    orch.stop = AsyncMock()
+    with (
+        patch("run.load_engine_config", return_value=({}, MagicMock())),
+        patch("run.create_authenticated_auth", return_value=MagicMock()),
+        patch("run.Orchestrator", return_value=orch),
+        patch("run.signal.signal") as protect,
+    ):
+        assert await run.main(cli=True) == 130
+        protect.assert_called_once_with(run.signal.SIGINT, run.signal.SIG_IGN)
+    orch.stop.assert_awaited_once()
