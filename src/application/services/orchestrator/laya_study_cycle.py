@@ -1,9 +1,10 @@
-"""Eventos do estudo e autorização de uma decisão Laya para uma fronteira M5."""
+"""Eventos do estudo e autorização de uma decisão Laya para uma fronteira M1."""
 
 import json
 import time
 from typing import Any
 
+from src.application.services.orchestrator.engine_supervisor import spawn_background
 from src.application.services.orchestrator.orchestrator_persistence import save_full_state
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.laya_execution import (
@@ -38,6 +39,12 @@ def study_evidence(orch: Any, decision: LayaDecision, window: LayaEntryWindow) -
     return None
 
 
+def veto(orch: Any, reason: str) -> bool:
+    """Registra a causa normalizada no ciclo atual e devolve o veto."""
+    orch._laya_veto_reason = reason
+    return False
+
+
 def record_study_cycle(
     orch: Any,
     epoch: int,
@@ -48,12 +55,18 @@ def record_study_cycle(
     study_id: str | None = None,
     signal_period_seconds: int | None = None,
     duration_seconds: int | None = None,
+    reason: str | None = None,
 ) -> None:
     """Registra o desfecho de compra do ciclo, inclusive pausas operacionais."""
     if laya_execution_mode(orch.config) == "shadow" and not recovered:
         return
+    observer = vars(orch).get("_contract_observer")
+    if observer is not None and contract_id and study_id == "demo-live":
+        spawn_background(orch, observer.bind(epoch, contract_id), name="shadow-link")
     if not recovered and epoch <= getattr(orch, "_laya_study_logged_epoch", 0):
         return
+    if observer is not None and status in {"skipped", "pending"} and study_id in {None, "demo-live"}:
+        spawn_background(orch, observer.record_demo_cycle(epoch, status, reason), name="shadow-demo-cycle")
     period = laya_cycle_granularity(orch.config) if signal_period_seconds is None else signal_period_seconds
     duration = laya_contract_duration_seconds(orch.config) if duration_seconds is None else duration_seconds
     identity = study_id or laya_study_id(
@@ -155,6 +168,9 @@ def virtual_loss_blocks_order(orch: Any, decision: LayaDecision, candle: Any) ->
     state = _virtual_loss_state(orch, gran)
     threshold = int(vl_cfg.get("threshold", 4) or 4)
     if should_trade_demo(state.losses, threshold):
+        orch.logger.info(
+            "VIRTUAL_GATE | %s | losses=%d/%d | epoch=%d", decision.symbol, state.losses, threshold, candle.epoch
+        )
         demo_min_prob = float(vl_cfg.get("demo_min_probability", 0.0) or 0.0)
         if demo_min_prob > 0.0 and float(decision.probability) < demo_min_prob:
             tf = f"M{max(1, gran // 60)}"
@@ -167,6 +183,9 @@ def virtual_loss_blocks_order(orch: Any, decision: LayaDecision, candle: Any) ->
                 decision.probability * 100.0,
                 demo_min_prob * 100.0,
             )
+            veto(orch, "demo_corte_leve")
+            if (inst := getattr(orch, "business_instrumentor", None)) is not None:
+                inst.record_cycle(decision.symbol, is_execution=False, reason="demo_corte_leve")
             return True
         return False
     orch._virtual_loss_state = VirtualLossState(
@@ -182,4 +201,7 @@ def virtual_loss_blocks_order(orch: Any, decision: LayaDecision, candle: Any) ->
         threshold,
         float(candle.close),
     )
+    veto(orch, "gate_virtual_2_2")
+    if (inst := getattr(orch, "business_instrumentor", None)) is not None:
+        inst.record_cycle(decision.symbol, is_execution=False, reason="gate_virtual_2_2")
     return True

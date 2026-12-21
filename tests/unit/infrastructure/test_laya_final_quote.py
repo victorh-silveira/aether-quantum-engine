@@ -651,3 +651,37 @@ async def test_recotacao_demo_no_tick_seguinte(study_quote, monkeypatch, case):
             await call()
     assert resolver.await_count == (1 if case in ("atraso", "desligado", "sem_tempo") else 2)
     params["_purchase_intent"].reserve.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_expira_durante_espera_spot(study_quote, monkeypatch):
+    """Impede recotar após o relógio UTC alcançar a fronteira mais 15 s."""
+    handler, _, params, _, clock = study_quote
+
+    async def esperar(_delay):
+        clock[0] = 915
+
+    monkeypatch.setattr("asyncio.sleep", esperar)
+    resolver = AsyncMock(side_effect=[("a", 1, 1.8, {"spot_time": 899})])
+    with pytest.raises(SignalExpiredError, match="expirado"):
+        await resolve_fresh_laya_quote(handler, "R_10", TradeDirection.PUT, 1, params, {}, 5, resolver)
+    assert resolver.await_count == 1
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_contador_persistido_define_primeira_ordem(count):
+    """O reinício da aplicação preserva o contador de negócios da sessão."""
+    from src.application.services.orchestrator.laya_sizing import is_initial_laya_order
+
+    orch = SimpleNamespace(risk_manager=SimpleNamespace(session_trade_count=count))
+    assert is_initial_laya_order(orch) == (count == 0)
+
+
+@pytest.mark.asyncio
+async def test_timeout_saldo_final_antes_da_intencao(study_quote):
+    """Distingue a indisponibilidade de saldo da espera por spot."""
+    handler, _, params, _, _ = study_quote
+    handler.ws.send.side_effect = TimeoutError
+    with pytest.raises(SignalExpiredError, match="saldo"):
+        await handler.buy_with_parameters("R_10", TradeDirection.PUT, 1, params)
+    params["_purchase_intent"].reserve.assert_not_awaited()

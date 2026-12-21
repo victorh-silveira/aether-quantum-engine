@@ -34,3 +34,5 @@ O evento `KELLY_RECOTACAO` identifica a aceitação de uma proposta conservadora
 O evento `KELLY` identifica `source=BASE` quando o valor final vem da base percentual, inclusive na primeira ordem elegível da sessão.
 
 `SHADOW_M1` registra a fronteira e o retorno bruto CALL/PUT em USD por dólar cotado. O resumo por modelo informa operações hipotéticas, vitórias, lucro e estado da comparação.
+
+Confira `VIRTUAL_RESTORE` e `VIRTUAL_GATE` para rastrear as perdas e a vela. `RISK_STATUS` registra pico, queda em moeda e dívida de recuperação. Investigue `STOP` com persistência incompleta antes de retomar.

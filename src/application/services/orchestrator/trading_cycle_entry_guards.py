@@ -80,7 +80,7 @@ def close_expired_laya_cycle(orch: Any) -> bool:
         orch.logger.info(
             "SKIP | %s | epoch=%s | motivo=atraso_vela", orch.anchor, boundary - cycle_cadence_seconds(orch)
         )
-        record_study_cycle(orch, boundary, "skipped")
+        record_study_cycle(orch, boundary, "skipped", reason="atraso_vela")
     return True
 
 

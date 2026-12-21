@@ -29,3 +29,5 @@ O SSOT fixa `laya.model_revision`, `laya.execution_mode: demo_probe`, `laya.entr
 - Use `test-driven-development` e `verification-before-completion`. Rode `test_doctrine_settings_ssot.py`, a suíte `test_doctrine*.py`, `make app-lint`, `make app-test` e a matriz de agentes. Sincronize os artefatos mapeados em `aether-surface-sync.mdc`.
 
 No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.
+
+Em `risk_management`, `recovery.max_stake_pct=0.01` limita a ordem inteira durante a recuperação. A queda desde o pico é apenas informativa. Não há stop loss de sessão.

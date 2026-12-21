@@ -47,7 +47,8 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     assert settings["orchestrator"]["execution"]["retry_slippage_once"] is True
     assert settings["orchestrator"]["execution"]["max_adverse_spot_slippage_atr"] == 0.15
     assert risk["recovery"]["method"] == "loss_plus_win"
-    assert "stop_loss_pct" not in params
+    assert "stop_loss_pct" not in params and "max_drawdown_pct" not in params
+    assert risk["recovery"]["max_stake_pct"] == 0.01
     assert 0 < kelly["base_pct"] <= kelly["max_base_pct"] <= params["max_stake_pct"] <= 0.05
     first = sizing_from_config(10_000, 0.65, 0.78, 0, risk, initial=True)
     assert first.stake == round(10_000 * kelly["base_pct"], 2)

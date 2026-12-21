@@ -172,6 +172,18 @@ def size_kelly_recovery(
     )
 
 
+def exposure_pct(pending: float, config: dict[str, Any]) -> float:
+    """Resolve o menor percentual antes de calcular as parcelas."""
+    recovery = config.get("recovery", {})
+    limit = float(config.get("params", {}).get("max_stake_pct", 0.05))
+    if pending > 0 and recovery.get("enabled", True):
+        pct = float(recovery.get("max_stake_pct", 0.05))
+        if not 0 < pct <= 0.05:
+            raise ValueError("Teto do Recovery inválido")
+        limit = min(limit, pct)
+    return limit
+
+
 def sizing_from_config(
     balance: float,
     probability: float,
@@ -190,6 +202,7 @@ def sizing_from_config(
     raw_base_cap = kelly_cfg.get("max_base_pct")
     floor_enabled = bool(kelly_cfg.get("floor_enabled", kelly_cfg.get("mode") != "kelly_selective"))
     recovery_cfg = config.get("recovery", {})
+    cap = exposure_pct(pending, config)
     return size_kelly_recovery(
         balance,
         probability,
@@ -197,9 +210,9 @@ def sizing_from_config(
         pending,
         stake_min=float(params.get("stake_min", 1.0)),
         min_pct=float(params.get("min_stake_pct", 0.01 if floor_enabled else 0.0)),
-        max_pct=float(params.get("max_stake_pct", 0.05)),
+        max_pct=cap,
         fraction=float(kelly_cfg.get("fraction", 0.25)),
-        max_base_pct=None if raw_base_cap is None else float(raw_base_cap),
+        max_base_pct=None if raw_base_cap is None else min(cap, float(raw_base_cap)),
         recovery_enabled=bool(recovery_cfg.get("enabled", True)),
         floor_enabled=floor_enabled,
         base_pct=float(kelly_cfg.get("base_pct", 0.0)),

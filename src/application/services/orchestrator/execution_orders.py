@@ -1,4 +1,4 @@
-"""Envio continuo de ordens Rise/Fall 5m e inscricao de liquidacao."""
+"""Envio continuo de ordens Rise/Fall M1 e inscricao de liquidacao."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from src.application.services.orchestrator.execution_proposal import (
     proposal_retry_scales,
     proposal_stake_attempts,
 )
+from src.application.services.orchestrator.laya_sizing import is_initial_laya_order
 from src.application.services.orchestrator.laya_study_cycle import record_study_cycle
 from src.application.services.orchestrator.purchase_intent import PurchaseIntent
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
@@ -49,7 +50,7 @@ async def place_order(
     duration: int = 5,
     metrics: dict[str, Any] | None = None,
 ) -> Contract | None:
-    """Envia proposta e compra Rise/Fall 5m via Deriv e agenda liquidacao."""
+    """Envia proposta e compra Rise/Fall M1 via Deriv e agenda liquidacao."""
     logger = logging.getLogger("AETH")
     cid = f"C{int(getattr(executor.orch, '_active_cycle_id', 1)):04d}"
     exec_cfg = executor.orch.config.get("orchestrator", {}).get("execution", {})
@@ -89,9 +90,7 @@ async def place_order(
             laya_score_call=metrics["laya_prob_call"],
             laya_score_put=metrics["laya_prob_put"],
             _laya_pending_loss=float(getattr(getattr(executor.orch, "risk_manager", None), "pending_loss", 0.0) or 0.0),
-            _laya_initial=not (
-                getattr(executor.orch, "_session_wins", 0) or getattr(executor.orch, "_session_losses", 0)
-            ),
+            _laya_initial=is_initial_laya_order(executor.orch),
             _laya_spot_guard={
                 "candle_close": metrics.get("candle_close"),
                 "atr_14": metrics.get("atr_14"),
@@ -126,6 +125,7 @@ async def place_order(
                 ):
                     inst.runtime.record_spot_slippage(0.0, vetoed=True)
                 tf = f"M{max(1, laya_cycle_granularity(getattr(executor.orch, 'config', None)) // 60)}"
+                executor.orch._laya_veto_reason = "derrapagem_adversa"
                 logger.info("SKIP | %s %s | motivo=%s", symbol, tf, exc)
                 return None
             except PurchaseOutcomeUnknownError:

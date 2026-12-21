@@ -60,3 +60,5 @@ Settings app: `infra.redis.url`, `infra.timescale.dsn`, `infra.minio` — sempre
 Com `infra.enabled: true`, startup valida Redis/Timescale/MinIO (fail-fast). Mensagem operacional: `make docker-up`. Detalhe de software: [`arquitetura.md`](arquitetura.md). Use as skills globais `docker-management` e `postgres-ops`.
 
 O script infra/docker/sh/docker-smoke.sh aplica os mesmos perfis do Compose quando executado diretamente.
+
+Preserve o volume Redis entre execuções para reter o Recovery e o histórico por conta. A variável de troca explícita `AETHER_NEW_SESSION` é pontual e não deve ser fixada em serviços ou arquivos de ambiente.

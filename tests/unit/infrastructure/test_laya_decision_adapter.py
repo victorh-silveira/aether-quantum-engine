@@ -418,3 +418,10 @@ def test_contexto_preserva_milesimos_do_indice():
     state = build_laya_state("R_10", bars, {"close": 100.001}, {"data_handler": {"micro_granularity": 60}})
     assert state["recent_candles"][0]["d"] == 0.001
     assert "close=100.001" in state["analysis"] and "UP(+0.001)" in state["analysis"]
+
+
+@pytest.mark.parametrize("lado", ["CALL", "PUT"])
+def test_score_booleano_nao_e_score_direcional(lado):
+    scores = {"CALL": 0.6, "PUT": 0.4, lado: True}
+    with pytest.raises(ValueError, match="score booleano"):
+        _extract_choice_probs({"probabilities": {"direction": scores}}, {})

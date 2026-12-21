@@ -8,6 +8,7 @@ import urllib.error
 from typing import TYPE_CHECKING
 
 from src.application.services.infra_timing_config import resolve_orchestrator_timing_config
+from src.application.services.orchestrator.account_session import bind_account, start_requested_session
 from src.application.services.orchestrator.orchestrator_state_restore import restore_orchestrator_state
 from src.application.services.orchestrator.session_target_bootstrap import bootstrap_active_session_targets
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
@@ -141,7 +142,7 @@ def _setup_trading_session_failure(orch: Orchestrator, exc: BaseException) -> bo
         detalhe = str(exc).strip() or repr(exc)
         orch.logger.warning("INIT: broker indisponivel [%s]: %s", type(exc).__name__, detalhe)
     elif isinstance(exc, RuntimeError):
-        orch.logger.error("INIT: sanity TorchScript falhou: %s", exc)
+        orch.logger.error("INIT: falha na inicialização: %s", exc)
     else:
         detalhe = str(exc).strip() or repr(exc)
         orch.logger.error("INIT: Erro no setup [%s]: %s", type(exc).__name__, detalhe, exc_info=True)
@@ -187,13 +188,14 @@ async def setup_trading_session(orch: Orchestrator) -> bool:
     """Conecta mercado publico e estabelece uma sessao autenticada para ordens."""
     try:
         await validate_infra_services(orch.infra, orch.config)
-        await restore_orchestrator_state(orch)
         market = vars(orch).get("market_ws", orch.ws)
         if market is not orch.ws:
             await open_public_market_handshake(orch)
         if orch.ws.ws:
             await orch.ws.close()
         account_id, balance = await _resolve_rest_account_balance(orch)
+        bind_account(orch, account_id)
+        await restore_orchestrator_state(orch)
         orch.deriv_account_id = account_id
         orch.trade_handler.deriv_account_id = account_id
         if not orch.state.active_contracts:
@@ -214,6 +216,7 @@ async def setup_trading_session(orch: Orchestrator) -> bool:
                 account_id,
                 orch.state.balance,
             )
+        await start_requested_session(orch)
         await bootstrap_active_session_targets(orch, float(orch.state.balance))
         if orch.risk_manager.initial_bankroll <= 0.0:
             orch.risk_manager.set_initial_bankroll(orch.state.balance)
@@ -291,4 +294,4 @@ async def reconnect_broker(orch: Orchestrator) -> None:
     if orch.state.active_contracts or getattr(orch, "_reconciliation_pending", False):
         orch.trade_handler.schedule_profit_table_audit(orch, reason="broker_reconnect")
     log = orch.logger.debug if getattr(orch, "_streams_ever_started", False) else orch.logger.info
-    log("AUTH: sessao WSS autenticada | conta=%s", orch.deriv_account_id)
+    log("AUTH: sessao WSS autenticada")

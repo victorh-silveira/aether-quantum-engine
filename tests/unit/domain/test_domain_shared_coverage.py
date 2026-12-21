@@ -71,6 +71,7 @@ def test_risk_manager_open_settle_and_restore_branches():
     exported = rm.get_state()
     assert exported == {
         "initial_bankroll": 500.0,
+        "session_trade_count": 1,
         "total_session_profit": 9.5,
         "peak_session_profit": 9.5,
         "pending_loss": 0.0,

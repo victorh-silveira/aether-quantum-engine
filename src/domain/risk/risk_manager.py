@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 
@@ -21,6 +22,7 @@ class RiskManager:
         self.cluster_results: dict[int, float] = {}
         self.expected_cluster_settlements: int = 0
         self.logger = logger
+        self.session_trade_count = 0
         self.pending_loss = 0.0
         self.recovery_losses = 0
         self.paroli_step: int = 0
@@ -37,6 +39,7 @@ class RiskManager:
         self.initial_bankroll = float(bankroll)
         self.total_session_profit = 0.0
         self.peak_session_profit = 0.0
+        self.session_trade_count = 0
         self.pending_loss = 0.0
         self.recovery_losses = 0
         self.paroli_step = 0
@@ -65,7 +68,8 @@ class RiskManager:
             return 0.0
         self.settled_contract_ids.add(cid)
         settled_stake = float(self.contract_stakes.get(cid, 0.0))
-        self.pending_loss = max(0.0, self.pending_loss - pnl)
+        self.session_trade_count += 1
+        self.pending_loss = max(0.0, float(Decimal(str(self.pending_loss)) - Decimal(str(pnl))))
         self.recovery_losses = self.recovery_losses + 1 if pnl < 0 else self.recovery_losses
         if self.pending_loss == 0:
             self.recovery_losses = 0
@@ -83,9 +87,16 @@ class RiskManager:
         self.contract_to_symbol.pop(cid, None)
         self.contract_stakes.pop(cid, None)
         self.contract_requested_stakes.pop(cid, None)
-        self.total_session_profit += pnl
+        self.total_session_profit = float(Decimal(str(self.total_session_profit)) + Decimal(str(pnl)))
         self.peak_session_profit = max(self.peak_session_profit, self.total_session_profit)
         if symbol and self.logger is not None:
+            self.logger.info(
+                "RISK_STATUS | %s pico=%.2f queda=%.2f pendente=%.2f",
+                symbol,
+                self.initial_bankroll + self.peak_session_profit,
+                self.peak_session_profit - self.total_session_profit,
+                self.pending_loss,
+            )
             self.logger.debug(
                 "RISK_SETTLED | %s cid=%s pnl=%+.2f total=%+.2f", symbol, cid, pnl, self.total_session_profit
             )
@@ -94,6 +105,7 @@ class RiskManager:
     def get_state(self) -> dict[str, Any]:
         """Serializa estado financeiro minimo para persistencia de sessao."""
         return {
+            "session_trade_count": self.session_trade_count,
             "initial_bankroll": self.initial_bankroll,
             "total_session_profit": self.total_session_profit,
             "peak_session_profit": self.peak_session_profit,
@@ -118,3 +130,5 @@ class RiskManager:
         self.paroli_last_stake = max(0.0, float(payload.get("paroli_last_stake", 0.0) or 0.0))
         self.paroli_last_profit = max(0.0, float(payload.get("paroli_last_profit", 0.0) or 0.0))
         self.settled_contract_ids = {int(cid) for cid in payload.get("settled_contract_ids", [])}
+        self.session_trade_count = int(payload.get("session_trade_count", len(self.settled_contract_ids)))
+        self.peak_session_profit = max(0.0, self.total_session_profit, self.peak_session_profit)

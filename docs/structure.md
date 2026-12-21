@@ -29,3 +29,5 @@ aether-quantum-engine/
 ├── README.md                   # Visao geral executiva e arquitetura
 └── run.py                      # Ponto de entrada principal (make app-run)
 ```
+
+O Makefile encaminha `AETHER_NEW_SESSION` pelo WSLENV ao Python do motor. O módulo de aplicação `account_session.py` coordena a troca e o adaptador Redis mantém o histórico por conta.

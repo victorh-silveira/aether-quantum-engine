@@ -39,6 +39,9 @@ def laya_order_window(params: dict) -> LayaEntryWindow:
 def laya_order_remaining(params: dict) -> float:
     """Impede operações pré-envio a partir do fim da janela."""
     seconds = laya_order_window(params).remaining(time.time())
+    clock = asyncio.get_running_loop().time()
+    deadline = params.setdefault("_laya_deadline", clock + seconds)
+    seconds = min(seconds, deadline - clock)
     if seconds <= 0:
         raise SignalExpiredError("Prazo de despacho da ordem Laya expirado")
     return seconds
@@ -50,7 +53,9 @@ async def resolve_fresh_laya_quote(handler, symbol, direction, stake, params, re
     try:
         async with asyncio.timeout(laya_order_remaining(params)):
             while True:
+                laya_order_remaining(params)
                 quote = await resolve(handler, symbol, direction, stake, {}, request, timeout)
+                laya_order_remaining(params)
                 spot_time = guard_spot_time(quote[3])
                 now = time.time()
                 if window.closed_at <= spot_time <= now:
@@ -60,7 +65,7 @@ async def resolve_fresh_laya_quote(handler, symbol, direction, stake, params, re
                         f"Horário do spot Laya incompatível com a janela | spot={spot_time:.2f} | "
                         f"agora={now:.2f} | fronteira={window.closed_at}"
                     )
-                await asyncio.sleep(0.25)
+                await asyncio.sleep(min(0.25, laya_order_remaining(params)))
     except TimeoutError as exc:
         raise SignalExpiredError("Prazo encerrado sem spot Laya atualizado") from exc
 
@@ -110,8 +115,11 @@ async def check_laya_study_quote(handler, symbol, direction, params, request, ti
     formal_study = evidence.study_id != "demo-live"
     stake = float(request.get("amount", 1.0) or 1.0)
     with_window = laya_order_remaining(params)
-    async with asyncio.timeout(with_window):
-        balance = parse_balance(await handler.ws.send({"balance": 1}, timeout=timeout))
+    try:
+        async with asyncio.timeout(with_window):
+            balance = parse_balance(await handler.ws.send({"balance": 1}, timeout=timeout))
+    except TimeoutError as exc:
+        raise SignalExpiredError("Prazo encerrado aguardando saldo final") from exc
     quote = await resolve_fresh_laya_quote(handler, symbol, direction, stake, params, request, timeout, resolve)
     laya_order_remaining(params)
     proposal_id, ask, payout, proposal = quote

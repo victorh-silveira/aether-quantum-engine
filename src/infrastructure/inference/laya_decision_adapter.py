@@ -15,24 +15,16 @@ from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.laya_execution import laya_contract_duration_seconds, laya_cycle_granularity
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
-from src.infrastructure.inference.laya_context import encode_laya_context, rubric_version, validate_laya_usage
+from src.infrastructure.inference.laya_context import (
+    _INFRA_SETTINGS_KEYS,
+    encode_laya_context,
+    rubric_version,
+    sanitize_settings_context,
+    validate_laya_usage,
+)
 from src.infrastructure.inference.laya_fingerprint import laya_model_version
 from src.infrastructure.inference.laya_narrative import build_technical_narrative
-from src.infrastructure.inference.laya_rubric import laya_questions
-
-
-_SENSITIVE_KEYS = frozenset({"token", "api_token", "pat", "secret", "password", "dsn", "key", "app_id"})
-_INFRA_SETTINGS_KEYS = frozenset(
-    {
-        "infra",
-        "api_config",
-        "logging",
-        "telemetry",
-        "orchestrator",
-        "orchestrator_timing_config",
-        "data_handler",
-    }
-)
+from src.infrastructure.inference.laya_rubric import contract_questions, laya_questions, neutral_analysis
 
 
 def _finite_probability(value: Any, default: float = 0.5) -> float:
@@ -48,22 +40,6 @@ def _finite_probability(value: Any, default: float = 0.5) -> float:
 
 
 _LAYA_QUESTIONS = laya_questions(60)
-
-
-def sanitize_settings_context(config: dict[str, Any]) -> dict[str, Any]:
-    """Remove credenciais e campos sensiveis do settings.json antes de enviar ao Laya."""
-
-    def _clean(obj: Any) -> Any:
-        """Percorre dicionarios e listas removendo chaves sensiveis."""
-        if isinstance(obj, dict):
-            return {
-                k: _clean(v) for k, v in obj.items() if not any(secret in str(k).lower() for secret in _SENSITIVE_KEYS)
-            }
-        if isinstance(obj, list):
-            return [_clean(item) for item in obj]
-        return obj
-
-    return _clean(config)
 
 
 def _compact_trading_settings(config: dict[str, Any]) -> dict[str, Any]:
@@ -94,11 +70,15 @@ def _format_candles_summary(candles: list[Candle], limit: int = 8) -> list[dict[
     ]
 
 
-def build_laya_state(symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 8) -> dict:
+def build_laya_state(
+    symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 8, *, contract: bool = False
+) -> dict:
     """Monta a entrada causal comum ao dataset e ao motor de execucao."""
     tail = candles[-max(1, limit) :]
     return {
-        "analysis": build_technical_narrative(symbol, indicators, tail, config=settings),
+        "analysis": neutral_analysis(indicators)
+        if contract
+        else build_technical_narrative(symbol, indicators, tail, config=settings),
         "recent_candles": _format_candles_summary(candles, limit),
         "settings": _compact_trading_settings(settings),
     }
@@ -121,6 +101,8 @@ def _extract_choice_probs(
         p_put = float(dir_probs["PUT"])
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("LAYA_RESPONSE par CALL/PUT ausente ou invalido") from exc
+    if isinstance(dir_probs["CALL"], bool) or isinstance(dir_probs["PUT"], bool):
+        raise ValueError("LAYA_RESPONSE score booleano em CALL/PUT")
     total = p_call + p_put
     if not (0.0 <= p_call <= 1.0 and 0.0 <= p_put <= 1.0 and total > 1e-12):
         raise ValueError("LAYA_RESPONSE par CALL/PUT invalido")
@@ -148,8 +130,12 @@ def reverse_direction_questions(questions: dict[str, Any]) -> dict[str, Any]:
             crit_items = list(q_body["criteria"].items())
             updated = {**q_body, "criteria": dict(reversed(crit_items))}
             instr = updated.get("instructions")
-            if isinstance(instr, str) and "higher (CALL) or lower (PUT)" in instr:
-                updated["instructions"] = instr.replace("higher (CALL) or lower (PUT)", "lower (PUT) or higher (CALL)")
+            if isinstance(instr, str):
+                forward, backward = "higher (CALL) or lower (PUT)", "lower (PUT) or higher (CALL)"
+                if forward in instr:
+                    updated["instructions"] = instr.replace(forward, backward)
+                elif backward in instr:
+                    updated["instructions"] = instr.replace(backward, forward)
             reversed_q[q_name] = updated
         else:
             reversed_q[q_name] = q_body
@@ -226,16 +212,18 @@ class LayaDecisionAdapter:
         candles: list[Candle],
         indicators: dict[str, float],
         settings_context: dict[str, Any],
+        *,
+        contract: bool = False,
     ) -> LayaDecision:
         """Executa inferencia simetrica (CALL/PUT + PUT/CALL) para eliminar vies posicional."""
         agent = self._ensure_agent()
-        state = build_laya_state(symbol, candles, indicators, settings_context, self.context_candles)
+        state = build_laya_state(symbol, candles, indicators, settings_context, self.context_candles, contract=contract)
         period = laya_cycle_granularity(settings_context)
-        questions = laya_questions(period)
+        questions = contract_questions() if contract else laya_questions(period)
         reversed_questions = reverse_direction_questions(questions)
         rubric = rubric_version(questions, reversed_questions)
         context, max_len_cp, signature = encode_laya_context(agent, state, questions)
-        self.model_version = laya_model_version(self.model_id, self.revision, settings_context, rubric)
+        version = laya_model_version(self.model_id, self.revision, settings_context, rubric)
         _, max_len_pc, _ = encode_laya_context(agent, state, reversed_questions)
         max_len = max(max_len_cp, max_len_pc)
         t0 = time.perf_counter()
@@ -244,14 +232,21 @@ class LayaDecisionAdapter:
         latency_ms = (time.perf_counter() - t0) * 1000.0
         usage = validate_laya_usage(raw_cp)
         validate_laya_usage(raw_pc)
-        self.last_context_tokens = int(usage.get("state_tokens") or 0)
-        self.last_context_dropped = int(usage.get("state_tokens_dropped", 0) or 0)
+        if contract:
+            gap = abs(_extract_choice_probs(raw_cp, indicators)[1] - _extract_choice_probs(raw_pc, indicators)[1])
+            indicators = {**indicators, "order_gap": gap}
+        else:
+            self.model_version = version
+            self.last_context_tokens = int(usage.get("state_tokens") or 0)
+            self.last_context_dropped = int(usage.get("state_tokens_dropped", 0) or 0)
+        event = "SHADOW_CONTEXT" if contract else "LAYA_CONTEXT"
         logging.getLogger("AETH").info(
-            "LAYA_CONTEXT | %s g=%ds bars=%d epoch=%d", symbol, period, len(candles), candles[-1].epoch
+            "%s | %s g=%ds bars=%d epoch=%d", event, symbol, period, len(candles), candles[-1].epoch
         )
-        logging.getLogger("AETH").info("LAYA_CONTEXT | sig=%s rubric=%s", signature, rubric)
+        logging.getLogger("AETH").info("%s | sig=%s rubric=%s", event, signature, rubric)
         logging.getLogger("AETH").info(
-            "LAYA_CONTEXT | tokens=%s dropped=%s max_len=%d",
+            "%s | tokens=%s dropped=%s max_len=%d",
+            event,
             usage.get("state_tokens"),
             usage.get("state_tokens_dropped", 0),
             max_len,
@@ -267,9 +262,15 @@ class LayaDecisionAdapter:
             confidence=conf,
             latency_ms=latency_ms,
             indicators=dict(indicators),
-            model_version=self.model_version,
+            model_version=version,
             signal_signature=signature,
         )
+
+    async def decide_contract(
+        self, symbol: str, candles: list[Candle], indicators: dict[str, float], settings_context: dict[str, Any]
+    ) -> LayaDecision:
+        """Avalia a rubrica contratual fora do caminho de compras."""
+        return await asyncio.to_thread(self._predict_sync, symbol, candles, indicators, settings_context, contract=True)
 
     async def decide(
         self,

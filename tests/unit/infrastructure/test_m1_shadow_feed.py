@@ -56,8 +56,10 @@ async def test_proposta_invalida(change: dict[str, object]) -> None:
     """Recusa pares inconsistentes."""
     ws = AsyncMock()
     ws.send.side_effect = [{"proposal": QUOTE}, {"proposal": QUOTE | change}]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as exc_info:
         await observe(ws, 120)
+    if change == {"spot": 5001}:
+        assert "Propostas divergentes: spot=5000.0/5001.0" in str(exc_info.value)
 
 
 @pytest.mark.asyncio
@@ -86,3 +88,15 @@ async def test_historico_invalido(response: dict[str, object]) -> None:
     ws.send.return_value = response
     with pytest.raises(ValueError):
         await ticks(ws, 120, 122)
+
+
+@pytest.mark.asyncio
+async def test_primeira_proposta_fora_da_janela():
+    from src.infrastructure.m1_shadow_feed import ShadowQuoteDataError
+
+    ws = AsyncMock()
+    ws.send.side_effect = [{"proposal": QUOTE | {"date_expiry": 182}}, {"proposal": QUOTE}]
+    with pytest.raises(ShadowQuoteDataError) as exc:
+        await observe(ws, 120)
+    assert exc.value.code == "janela_da_proposta"
+    assert ws.send.await_count == 2

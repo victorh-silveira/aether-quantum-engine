@@ -35,6 +35,15 @@ def _section(response: dict[str, Any], key: str) -> dict[str, Any]:
     return data
 
 
+class ShadowQuoteDataError(ValueError):
+    """Identifica uma resposta de proposta inválida sem expor o payload."""
+
+    def __init__(self, code: str, detail: str = "") -> None:
+        """Separa o código persistível do detalhe para diagnóstico."""
+        self.code = code
+        super().__init__(detail or code)
+
+
 async def _quote(ws: WebSocketManager, direction: TradeDirection, boundary: int) -> dict[str, float]:
     """Extrai preço e tempos observados da proposta."""
     request = build_proposal_request("R_10", direction, 1.0, {"duration": 1, "duration_unit": "m"})
@@ -45,9 +54,9 @@ async def _quote(ws: WebSocketManager, direction: TradeDirection, boundary: int)
     expiry = _epoch(data.get("date_expiry"))
     spot_time = _epoch(data.get("spot_time"))
     if ask != 1 or payout <= ask:
-        raise ValueError("Preço ou retorno inválido")
+        raise ShadowQuoteDataError("preco_ou_retorno")
     if not boundary <= start < boundary + 60 or expiry != start + 60 or not 0 <= start - spot_time <= 2:
-        raise ValueError("Proposta fora da janela M1")
+        raise ShadowQuoteDataError("janela_da_proposta")
     return {
         "ask": ask,
         "payout": payout,
@@ -61,10 +70,15 @@ async def _quote(ws: WebSocketManager, direction: TradeDirection, boundary: int)
 async def observe(ws: WebSocketManager, boundary: int) -> dict[str, dict[str, float]]:
     """Obtém propostas simultâneas para o mesmo instante e spot."""
     call, put = await asyncio.gather(
-        _quote(ws, TradeDirection.CALL, boundary), _quote(ws, TradeDirection.PUT, boundary)
+        _quote(ws, TradeDirection.CALL, boundary), _quote(ws, TradeDirection.PUT, boundary), return_exceptions=True
     )
-    if any(call[key] != put[key] for key in ("spot", "spot_time", "start")):
-        raise ValueError("Propostas divergentes")
+    if isinstance(call, BaseException):
+        raise call
+    if isinstance(put, BaseException):
+        raise put
+    diffs = [f"{key}={call[key]}/{put[key]}" for key in ("spot", "spot_time", "start") if call[key] != put[key]]
+    if diffs:
+        raise ShadowQuoteDataError("par_divergente", f"Propostas divergentes: {', '.join(diffs)}")
     return {"call": call, "put": put}
 
 

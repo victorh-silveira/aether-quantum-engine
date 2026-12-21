@@ -7,8 +7,8 @@ Liquidacao assincrona pos-contrato. Codigo: `orchestrator/settlement_*`, `settle
 1. Ordem preenchida → contrato enfileirado
 2. Worker polla Redis ate expiry + tolerancia
 3. Resolve P&L via stream / `profit_table` se estagnado
-4. Atualiza risco (`pending_loss`, linear) e limpa estado
-5. `post_settlement` libera proximo ciclo
+4. Atualiza a perda pendente, o pico e o resultado por conta e persiste a liquidação.
+5. Após confirmar a gravação, libera a avaliação do próximo ciclo.
 
 ## Reconexão do broker
 
@@ -75,3 +75,5 @@ A coorte `m1` exige sinal M1, duração solicitada de 60 segundos e duração de
 O Brier bruto usa o escore explícito do lado comprado. O Brier calibrado usa a probabilidade desse lado e exige o ID do calibrador. O empate estrito vale derrota em ambos os lados. Reembolsos mantêm o P&L oficial e ficam fora do Brier. Compras pendentes atribuídas aparecem com o rótulo indisponível, e linhas legadas sem escores preservam as métricas correspondentes nulas.
 
 As carteiras do comparador M1 são independentes da liquidação financeira. Um desfecho por ticks em sombra nunca altera o saldo da conta, o Recovery operacional ou os contratos conciliados.
+
+Ao encerrar, retente os snapshots pendentes antes de desconectar o Redis. Na retomada, restaure o pico, o gate M1, os contratos ativos e a dívida da conta. A reserva de compra incerta continua em `aether:deriv:purchase-intent:<conta>` mesmo durante a troca de sessão.

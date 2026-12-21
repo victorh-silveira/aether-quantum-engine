@@ -35,6 +35,7 @@ async def persist_full_state_unlocked(orch: Any) -> None:
             ),
         }
     )
+    s["session_commands"] = vars(orch).get("_session_commands", [])
     sig = get_data_state_signature(orch)
     session = session_hash_payload(orch)
     start_bal = float(getattr(orch.risk_manager, "initial_bankroll", 0.0) or 0.0)

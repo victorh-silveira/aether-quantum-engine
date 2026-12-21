@@ -44,3 +44,5 @@ A rubrica direcional compara dois fechamentos M1 consecutivos. A extensao e evid
 O dimensionamento de stake variável é exclusivo do demo operacional. Os artefatos de calibração formais identificam separadamente o período do sinal e a duração do contrato.
 
 No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.
+
+Em `risk_management`, `recovery.max_stake_pct=0.01` limita a ordem inteira durante a recuperação. A queda desde o pico é apenas informativa. Não há stop loss de sessão.

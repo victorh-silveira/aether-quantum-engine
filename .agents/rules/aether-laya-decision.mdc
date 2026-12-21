@@ -39,3 +39,5 @@ O score do Laya é separado da frequência de vitória do contrato. Fixe a revis
 - Para revisão de sessão, use `code-review` e `systematic-debugging`. Consulte também `aether-observability-telemetry.mdc` e separe a comparação por fechamento M1 da liquidação por ticks. Valide com `aether-testing-git.mdc` e sincronize os documentos conforme `aether-surface-sync.mdc`.
 
 O contexto do Laya preserva três casas decimais nos preços, corpos, pavios e variações das velas do R_10. Os logs de indicadores continuam com duas casas. Os scores direcionais não são probabilidades calibradas de vitória.
+
+As duas passadas preservam o contexto causal e a associação de cada score ao lado correspondente. A inversão da rubrica deve ser reversível no texto e na ordem das opções.

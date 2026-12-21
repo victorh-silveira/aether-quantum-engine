@@ -66,3 +66,5 @@ O hook de pre-commit executa `make ci-quality` em todo commit. O hook de commit-
 O gate Python exige 100% de cobertura de linhas. A medição adicional de branches em 9 de dezembro de 2026 encontrou 157 caminhos sem cobertura de 2.566 e resultado combinado de 98,57%.
 
 O CI valida os commits e o título do PR com a configuração de Commitlint do repositório. Editar o título dispara uma nova verificação. O título precisa atender às regras de assunto, tipo e escopo. O corpo continua sujeito às regras próprias dos commits.
+
+A validação da sessão M1 cobre retomada por conta, arquivamento e continuidade do Recovery. Confira os testes `test_account_session.py`, `test_shutdown_retry.py` e `test_rise_fall_replay.py` ao revisar mudanças nesses contratos.

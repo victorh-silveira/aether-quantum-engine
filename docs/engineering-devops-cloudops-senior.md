@@ -93,3 +93,5 @@ WHERE state = 'idle in transaction'
 - `infra/docker/meta-classifier/Dockerfile` / `loss-classifier/Dockerfile` / `ml_common/`
 - Skills globais `docker-management`, `postgres-ops` e `github-actions`
 - Rule: `aether-infra.mdc`
+
+Preserve o volume Redis entre execuções para reter o Recovery e o histórico por conta. A variável de troca explícita `AETHER_NEW_SESSION` é pontual e não deve ser fixada em serviços ou arquivos de ambiente.

@@ -36,3 +36,5 @@ O `profit_table` fornece o resultado oficial para corrigir auditorias `pending` 
 Para o Rise/Fall estrito de `R_10`, a requisição usa `duration=1` e `duration_unit="m"`. O vencimento segue os horários do contrato confirmados pela Deriv. A proposta informa preço, payout e spot cotado. Para o rótulo auditado, a entrada e a saída vêm dos ticks da liquidação. A auditoria grava separadamente o período M1 da vela e a duração solicitada, e mantém compras pendentes identificadas até obter desfecho oficial. Contratos M5 e contratos encurtados históricos mantêm suas coortes.
 
 Em sombra M1, use `proposal` autenticada em demo USD para cada lado e `ticks_history` público para medir o movimento. As propostas devem coincidir em início, spot e instante do spot. O payout público pode diferir do autenticado.
+
+Na recotação M1, revalide a stake pelo saldo autenticado, o payout e a derrapagem. A espera pelo spot e pelo saldo consome a mesma janela de despacho. A troca de sessão consulta a carteira WSS antes de alterar o risco.

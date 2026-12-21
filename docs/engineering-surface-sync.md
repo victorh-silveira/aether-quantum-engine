@@ -34,3 +34,5 @@ Mudanças nas comparações de políticas em sombra atualizam o [protocolo de va
 Mudanças na stake inicial do Kelly atualizam a documentação de risco, o SSOT, o fluxo de proposta e a referência de logging.
 
 Para mudancas de configuracao, rodar `pytest -o addopts= tests/unit/application/test_doctrine_settings_ssot.py -v` para diagnostico focado e `make app-test` para cobertura integral.
+
+A validação da sessão M1 cobre retomada por conta, arquivamento e continuidade do Recovery. Confira os testes `test_account_session.py`, `test_shutdown_retry.py` e `test_rise_fall_replay.py` ao revisar mudanças nesses contratos.

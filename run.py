@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import signal
 import sys
 import tempfile
 import types
@@ -176,7 +177,7 @@ def engine_instance_lock(path: Path) -> Iterator[None]:
         yield
 
 
-async def main(*, shadow_m1: bool = False) -> int:
+async def main(*, shadow_m1: bool = False, cli: bool = False) -> int:
     """Carrega configuracao, autentica e executa o loop principal do motor."""
     ensure_polars_max_threads()
     config, logger = load_engine_config()
@@ -204,6 +205,8 @@ async def main(*, shadow_m1: bool = False) -> int:
         logger.critical("Motor interrompido por erro inesperado (%s).", type(exc).__name__)
         return 1
     finally:
+        if cli:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
         await orchestrator.stop()
 
     if not ran_cleanly:
@@ -223,7 +226,8 @@ if __name__ == "__main__":
     install_shutdown_excepthook()
     try:
         with engine_instance_lock(engine_instance_lock_path()):
-            sys.exit(run_async(main(shadow_m1=options.shadow_m1)))
+            status = run_async(main(shadow_m1=options.shadow_m1, cli=True))
+            sys.exit(0 if status == 130 else status)
     except (SystemExit, KeyboardInterrupt):
         raise
     except Exception as exc:
