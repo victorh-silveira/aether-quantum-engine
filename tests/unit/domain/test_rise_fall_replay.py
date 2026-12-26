@@ -23,6 +23,7 @@ CONTRATOS = (
 def reproduzir(perfil: str):
     """Mantém direção e taxa observadas para isolar o efeito da exposição."""
     config = json.loads(repo_path("config", "settings.json").read_text())["risk_management"]
+    config["recovery"]["enabled"] = True
     gestor = RiskManager(config)
     gestor.reset_session(11016.10)
     entradas = []

@@ -6,6 +6,7 @@ from typing import Any
 
 from src.domain.indicators.technical_indicators import resolve_indicator_config
 from src.domain.models.laya_execution import laya_cycle_granularity
+from src.infrastructure.inference.rubric_config import RubricConfig, load_rubric_config
 
 
 def build_technical_narrative(
@@ -13,9 +14,12 @@ def build_technical_narrative(
     indicators: dict[str, Any],
     candles: list[Any],
     config: dict[str, Any] | None = None,
+    *,
+    rubric: RubricConfig | None = None,
 ) -> str:
-    """Converte indicadores e últimas velas em evidências para o próximo fechamento."""
+    """Converte indicadores e ultimas velas em evidencias com limiares versionados."""
     cfg = resolve_indicator_config(config)
+    thr = (rubric if rubric is not None else load_rubric_config()).thresholds
     timeframe = f"M{laya_cycle_granularity(config or {}) // 60}"
     close = float(indicators.get("close", 0.0))
     ema9 = float(indicators.get("ema_9", close))
@@ -59,6 +63,11 @@ def build_technical_narrative(
     lo_wick = float(indicators.get("lower_wick_atr", 0.0))
     zscore = float(indicators.get("session_zscore", 0.0))
 
+    spread_bias = thr["spread_atr_bias"]
+    clv_strong = thr["clv_strong"]
+    wick_small = thr["wick_small"]
+    wick_reject = thr["wick_reject"]
+
     if close >= ema5 and (sl9 > 0.0 or dhist > 0.0):
         fast_bias = "bullish immediate flow"
     elif close <= ema5 and (sl9 < 0.0 or dhist < 0.0):
@@ -66,13 +75,13 @@ def build_technical_narrative(
     else:
         fast_bias = "transitional immediate flow"
 
-    if clv >= 0.50 and up_wick < 0.20:
+    if clv >= clv_strong and up_wick < wick_small:
         bar_q = "close near high with small upper wick"
-    elif clv <= -0.50 and lo_wick < 0.20:
+    elif clv <= -clv_strong and lo_wick < wick_small:
         bar_q = "close near low with small lower wick"
-    elif up_wick >= 0.25:
+    elif up_wick >= wick_reject:
         bar_q = "upper-wick rejection"
-    elif lo_wick >= 0.25:
+    elif lo_wick >= wick_reject:
         bar_q = "lower-wick rejection"
     else:
         bar_q = "neutral mid-range bar"
@@ -84,14 +93,34 @@ def build_technical_narrative(
     else:
         macd_s = "neutral"
 
-    is_high_reading = rsi14 >= 65.0 or rsi7 >= 67.0 or bb_pct >= 0.85 or stoch >= 85.0 or cci >= 100.0
-    is_low_reading = rsi14 <= 35.0 or rsi7 <= 33.0 or bb_pct <= 0.15 or stoch <= 15.0 or cci <= -100.0
+    is_high_reading = (
+        rsi14 >= thr["rsi_overbought"]
+        or rsi7 >= thr["rsi_fast_overbought"]
+        or bb_pct >= thr["bollinger_upper_extreme"]
+        or stoch >= thr["stoch_overbought"]
+        or cci >= thr["cci_overbought"]
+    )
+    is_low_reading = (
+        rsi14 <= thr["rsi_oversold"]
+        or rsi7 <= thr["rsi_fast_oversold"]
+        or bb_pct <= thr["bollinger_lower_extreme"]
+        or stoch <= thr["stoch_oversold"]
+        or cci <= thr["cci_oversold"]
+    )
     if is_high_reading and is_low_reading:
         rsi_s = "mixed"
     elif is_high_reading:
-        rsi_s = "high readings (bullish momentum)" if spread > 0.15 and hist > 0.0 and dhist >= 0.0 else "high readings"
+        rsi_s = (
+            "high readings (bullish momentum)"
+            if spread > spread_bias and hist > 0.0 and dhist >= 0.0
+            else "high readings"
+        )
     elif is_low_reading:
-        rsi_s = "low readings (bearish momentum)" if spread < -0.15 and hist < 0.0 and dhist <= 0.0 else "low readings"
+        rsi_s = (
+            "low readings (bearish momentum)"
+            if spread < -spread_bias and hist < 0.0 and dhist <= 0.0
+            else "low readings"
+        )
     else:
         rsi_s = "neutral"
 
@@ -99,30 +128,46 @@ def build_technical_narrative(
         bb_s = "overextended above upper band"
     elif bb_pct < 0.0:
         bb_s = "overextended below lower band"
-    elif bb_pct >= 0.8:
+    elif bb_pct >= thr["bollinger_near_upper"]:
         bb_s = (
             "near upper band (bullish continuation)"
-            if spread > 0.15 and dhist >= 0.0 and up_wick < 0.25
+            if spread > spread_bias and dhist >= 0.0 and up_wick < wick_reject
             else "near upper band"
         )
-    elif bb_pct <= 0.2:
+    elif bb_pct <= thr["bollinger_near_lower"]:
         bb_s = (
             "near lower band (bearish continuation)"
-            if spread < -0.15 and dhist <= 0.0 and lo_wick < 0.25
+            if spread < -spread_bias and dhist <= 0.0 and lo_wick < wick_reject
             else "near lower band"
         )
     else:
         bb_s = "mid-band"
-    vol_s = "expanding" if atr_ratio >= 1.15 else ("compressed" if atr_ratio <= 0.85 else "normal")
+    vol_s = (
+        "expanding"
+        if atr_ratio >= thr["atr_ratio_expanding"]
+        else ("compressed" if atr_ratio <= thr["atr_ratio_compressed"] else "normal")
+    )
     squeeze_s = "on" if squeeze >= 0.5 else "off"
-    macro = "bullish background" if spread > 0.15 else ("bearish background" if spread < -0.15 else "flat background")
+    macro = (
+        "bullish background"
+        if spread > spread_bias
+        else ("bearish background" if spread < -spread_bias else "flat background")
+    )
 
     exh: list[str] = []
-    if kc_pct >= 1.10 or (bb_pct >= 0.88 and rsi7 >= 70.0) or (streak >= 3.0 and rsi7 >= 68.0):
+    if (
+        kc_pct >= thr["kc_upper"]
+        or (bb_pct >= thr["bollinger_ext_upper"] and rsi7 >= 70.0)
+        or (streak >= 3.0 and rsi7 >= 68.0)
+    ):
         exh.append("upper extension")
-    if kc_pct <= -0.10 or (bb_pct <= 0.12 and rsi7 <= 30.0) or (streak <= -3.0 and rsi7 <= 32.0):
+    if (
+        kc_pct <= thr["kc_lower"]
+        or (bb_pct <= thr["bollinger_ext_lower"] and rsi7 <= 30.0)
+        or (streak <= -3.0 and rsi7 <= 32.0)
+    ):
         exh.append("lower extension")
-    if hurst <= 0.49 and body_atr >= 0.85:
+    if hurst <= thr["hurst_low"] and body_atr >= thr["body_atr_large_range"]:
         exh.append("large body in low-Hurst range")
     exh_txt = f" Range position: {'; '.join(exh)}." if exh else " Range position: inside extension thresholds."
 

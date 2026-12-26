@@ -13,6 +13,7 @@ from src.application.services.orchestrator.orchestrator_data_signature import (
     resolve_signature_boundary_seconds,
 )
 from src.application.services.orchestrator.purchase_intent import pending_purchase_blocks_cycle
+from src.application.services.orchestrator.risk_brakes_guard import risk_brakes_block_reason
 from src.application.services.orchestrator.session_persistence_barrier import session_persistence_blocks_trading_cycle
 from src.domain.models.laya_execution import laya_cycle_granularity, laya_entry_window_seconds
 
@@ -77,10 +78,9 @@ def close_expired_laya_cycle(orch: Any) -> bool:
         return False
     if not getattr(orch, "is_trading", False) and getattr(orch, "_last_evaluated_boundary_epoch", 0) != boundary:
         orch._last_evaluated_boundary_epoch = boundary
-        orch.logger.info(
-            "SKIP | %s | epoch=%s | motivo=atraso_vela", orch.anchor, boundary - cycle_cadence_seconds(orch)
-        )
-        record_study_cycle(orch, boundary, "skipped", reason="atraso_vela")
+        reason = risk_brakes_block_reason(orch) or "atraso_vela"
+        orch.logger.info("SKIP | %s | epoch=%s | motivo=%s", orch.anchor, boundary - cycle_cadence_seconds(orch), reason)
+        record_study_cycle(orch, boundary, "skipped", reason=reason)
     return True
 
 
@@ -108,6 +108,9 @@ def trading_cycle_block_reason(orch: Any) -> str | None:
         return "ciclo_em_andamento"
     if getattr(orch, "_reconciliation_pending", False):
         return "reconciliacao_pendente"
+    brake_reason = risk_brakes_block_reason(orch)
+    if brake_reason is not None:
+        return brake_reason
     if api_maintenance_blocks_trading_cycle(orch):
         return "manutencao"
     if session_persistence_blocks_trading_cycle(orch):

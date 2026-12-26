@@ -107,7 +107,9 @@ def test_rejeita_par_e_estado_incompativeis():
 
 
 def test_empate_e_recovery():
-    b = book()
+    cfg = json.loads(json.dumps(CONFIG))
+    cfg["risk_management"]["recovery"]["enabled"] = True
+    b = ContractBook(cfg, 1000.0, candidate=True, fixed=False)
     for t in (60, 120, 180, 240, 300, 360):
         assert step(
             b,
@@ -163,7 +165,9 @@ def test_referencia_detalha_o_veto_com_gate_liberado(score, spot, reason):
 
 @pytest.mark.parametrize(("candidate", "fixed"), [(False, False), (False, True), (True, False)])
 def test_snapshot_financeiro_corrige_apenas_a_stake_da_referencia(candidate, fixed):
-    sim = book(candidate=candidate, fixed=fixed)
+    cfg = json.loads(json.dumps(CONFIG))
+    cfg["risk_management"]["recovery"]["enabled"] = True
+    sim = ContractBook(cfg, 1000.0, candidate=candidate, fixed=fixed)
     sim.balance = 9544.46
     sim.restore(dict(sim.to_dict(), debt=103.17, trades=4, losses=2))
     quote = {"spot": 4944.807, "spot_time": 66, "start": 67, "expiry": 127, "ask": 1, "payout": 1.78}
@@ -174,7 +178,7 @@ def test_snapshot_financeiro_corrige_apenas_a_stake_da_referencia(candidate, fix
         "close": 4944.807,
         "quotes": {"call": quote, "put": quote},
     }
-    baseline = book(candidate=candidate, fixed=fixed)
+    baseline = ContractBook(cfg, 1000.0, candidate=candidate, fixed=fixed)
     baseline.restore(sim.to_dict())
     assert step(baseline, 60, **kwargs) == "TRADE"
     assert baseline.pending is not None

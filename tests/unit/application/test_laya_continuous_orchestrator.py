@@ -256,7 +256,8 @@ async def test_continuous_laya_cycle_never_skips_and_logs(monkeypatch, scenario)
         "duration_unit": "m",
     }
     logged = [
-        call.args[0] % call.args[1:] if len(call.args) > 1 else call.args[0] for call in logger.info.call_args_list
+        call.args[0] % call.args[1:] if len(call.args) > 1 else call.args[0]
+        for call in (*logger.info.call_args_list, *logger.debug.call_args_list)
     ]
     assert any("INDICATORS |" in line for line in logged)
     for section in ("TENDENCIA", "MOMENTUM", "DIRECAO", "OSCILADORES", "VOLATILIDADE", "ESTRUTURA", "MODELO"):
@@ -343,7 +344,8 @@ async def test_laya_cycle_skips_when_policy_blocks(monkeypatch):
     orch.trade_handler.fetch_proposal_snapshot.assert_not_awaited()
     orch.executor.execute_laya_order.assert_not_awaited()
     logged = [
-        call.args[0] % call.args[1:] if len(call.args) > 1 else call.args[0] for call in logger.info.call_args_list
+        call.args[0] % call.args[1:] if len(call.args) > 1 else call.args[0]
+        for call in (*logger.info.call_args_list, *logger.debug.call_args_list)
     ]
     assert any("SKIP | R_10 M5" in line for line in logged)
     instrumentor.record_cycle.assert_called_once()
@@ -417,7 +419,8 @@ async def test_laya_cycle_skips_when_payout_below_minimum(monkeypatch):
     assert ok is False
     orch.executor.execute_laya_order.assert_not_awaited()
     logged = [
-        call.args[0] % call.args[1:] if len(call.args) > 1 else call.args[0] for call in logger.info.call_args_list
+        call.args[0] % call.args[1:] if len(call.args) > 1 else call.args[0]
+        for call in (*logger.info.call_args_list, *logger.debug.call_args_list)
     ]
     assert any("motivo=payout_baixo(0.65<0.75)" in line for line in logged)
     instrumentor.record_cycle.assert_called_once()

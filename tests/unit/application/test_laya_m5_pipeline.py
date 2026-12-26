@@ -236,7 +236,7 @@ async def test_late_startup_signal_skips_before_quote(pipeline):
     orch.trade_handler.fetch_proposal_snapshot.assert_not_awaited()
     orch.executor.execute_laya_order.assert_not_awaited()
     skips = [chamada for chamada in orch.logger.info.call_args_list if chamada.args[0].startswith("SKIP |")]
-    assert len(skips) == 1 and "atraso_vela" in skips[0].args[0]
+    assert len(skips) == 1 and (skips[0].args[0] % skips[0].args[1:]).endswith("motivo=atraso_vela")
 
 
 @pytest.mark.asyncio
@@ -256,7 +256,7 @@ async def test_indicators_and_decision_are_logged_before_quote(pipeline):
 
     async def quote(*_args, **_kwargs):
         """Confirma a ordem de publicação no caminho real do ciclo."""
-        messages = [call.args[0] for call in orch.logger.info.call_args_list]
+        messages = [call.args[0] for call in (*orch.logger.info.call_args_list, *orch.logger.debug.call_args_list)]
         assert any(message.startswith("INDICATORS |") for message in messages)
         assert any(message.startswith("LAYA_DECISION |") for message in messages)
         assert not any("MODELO" in message for message in messages)

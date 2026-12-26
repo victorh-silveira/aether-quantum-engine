@@ -161,11 +161,12 @@ def maybe_log_exec_spot(orch: Any, c_id: int, poc: dict) -> None:
     item = pending.pop(c_id)
     symbol, direction_name, close_t = item[0], item[1], item[2]
     prop_spot = item[3] if len(item) > 3 else None
+    trace_id = item[4] if len(item) > 4 else ""
     prop_txt = f"{float(prop_spot):.4f}" if prop_spot is not None else "n/a"
     spot = float(raw_spot)
     prev_cid, prev_sym = get_log_context()
     cid = int(getattr(orch, "_contract_cycle", {}).get(c_id, 0) or getattr(orch, "_last_result_cycle_id", 0) or 0)
-    bind_log_context(cycle_id=cid, symbol=symbol)
+    bind_log_context(cycle_id=cid, symbol=symbol, trace_id=str(trace_id) if trace_id else None)
     try:
         orch.logger.info(
             "EXEC_SPOT | %s %s | close_t=%.4f | prop_spot=%s | entry_spot=%.4f | diff=%+.4f",

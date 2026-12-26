@@ -81,7 +81,7 @@ logs/
 *.feather
 *.ipynb
 .ipynb_checkpoints/
-research/
+/research/
 target/
 coverage_report.txt
 interrogate_output.txt

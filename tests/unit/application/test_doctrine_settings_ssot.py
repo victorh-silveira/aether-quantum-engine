@@ -31,7 +31,7 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     )
     assert (params["duration"], params["duration_unit"]) == (1, "m")
     assert kelly["mode"] == "kelly_selective"
-    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is True
+    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is False
     assert risk["paroli"] == {"enabled": False, "max_steps": 2}
     assert laya_execution_mode(settings) == "demo_probe"
     assert laya_entry_window_seconds(settings) == 15

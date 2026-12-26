@@ -36,7 +36,7 @@ def test_log_laya_cycle_decision_and_sizing(caplog):
     snap = compute_indicators(bars)
     dec = LayaDecision("R_10", TradeDirection.PUT, 0.6382, 0.3618, 0.6382, 0.6382, 451.6, {})
 
-    with caplog.at_level(logging.INFO, logger="AETH_TEST_CYCLE_IND"):
+    with caplog.at_level(logging.DEBUG, logger="AETH_TEST_CYCLE_IND"):
         log_laya_cycle_decision(orch, snap, dec)
         log_laya_cycle_sizing(orch, dec, stake=72.41, stake_pct=0.0087, balance=8306.67)
 
