@@ -39,8 +39,9 @@ def test_pico_realizado():
 
 @pytest.mark.parametrize("score", [0.99, 0.51])
 def test_parcelas_demo(score):
-    """Aplica os limites ao Kelly e ao piso demo."""
-    result = demo_stake_sizing(10000.99, 0.8, RISK, "demo_probe", score, 1, pending_loss=400)
+    """Aplica os limites ao Kelly e ao piso demo com Recovery explicitamente habilitado."""
+    rec_risk = {**RISK, "recovery": {**RISK["recovery"], "enabled": True}}
+    result = demo_stake_sizing(10000.99, 0.8, rec_risk, "demo_probe", score, 1, pending_loss=400)
     assert 0 < result.stake <= 100
     assert result.recovery_steps > 1
 

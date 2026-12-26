@@ -266,6 +266,7 @@ async def test_laya_decision_adapter_decide_async(monkeypatch, caplog):
         "src.infrastructure.inference.laya_decision_adapter.encode_laya_context",
         lambda agent, state, questions: (json.dumps(state), 512, "test"),
     )
+    caplog.set_level(logging.DEBUG, logger="AETH")
     adapter = LayaDecisionAdapter(agent=fake)
     dec = await adapter.decide(
         "R_10",

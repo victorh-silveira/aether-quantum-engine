@@ -67,7 +67,7 @@ async def test_reentrada_m5_apos_liberacao_respeita_fronteira(monkeypatch, idade
     else:
         decisao.assert_not_awaited()
         skips = [chamada for chamada in orch.logger.info.call_args_list if chamada.args[0].startswith("SKIP |")]
-        assert len(skips) == 1 and "atraso_vela" in skips[0].args[0]
+        assert len(skips) == 1 and (skips[0].args[0] % skips[0].args[1:]).endswith("motivo=atraso_vela")
     assert persistir.await_count == (2 if bloqueio == "persistencia" else 0)
 
 

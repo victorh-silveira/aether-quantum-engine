@@ -30,7 +30,7 @@ from src.infrastructure.handlers.trade_handler_errors import (
     SpotSlippageVetoError,
     StaleProposalSessionError,
 )
-from src.infrastructure.telemetry.otel_tracer import trace_span
+from src.infrastructure.telemetry.otel_tracer import current_trace_id, trace_span
 
 
 async def _subscribe_open_contract_background(ws: Any, contract_id: int, *, timeout: float, cid: str) -> None:
@@ -182,7 +182,13 @@ async def place_order(
         if spot is None:
             pending = vars(executor.orch).setdefault("_pending_exec_spot", {})
             if isinstance(pending, dict):
-                pending[int(contract.contract_id)] = (symbol, direction.name, close_t, prop_spot)
+                pending[int(contract.contract_id)] = (
+                    symbol,
+                    direction.name,
+                    close_t,
+                    prop_spot,
+                    current_trace_id() or "",
+                )
     inst = getattr(executor.orch, "business_instrumentor", None)
     if inst is not None:
         inst.record_cycle(str(symbol), is_execution=True, reason="laya_continuo")

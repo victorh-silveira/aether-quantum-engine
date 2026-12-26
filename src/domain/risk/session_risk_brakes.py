@@ -1,0 +1,86 @@
+"""Freios puros de risco de sessao, drawdown, cooldown e kill-switch."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite
+
+
+@dataclass(frozen=True, slots=True)
+class SessionRiskBrakesConfig:
+    """Limites imutaveis de protecao contra perda, variancia e falhas operacionais."""
+
+    stop_loss_pct: float = 0.02
+    max_drawdown_pct: float = 0.03
+    max_trades_per_session: int = 20
+    max_consecutive_losses: int = 3
+    cooldown_seconds: float = 300.0
+    kill_switch_active: bool = False
+
+    def __post_init__(self) -> None:
+        """Valida faixas seguras de todos os freios de sessao."""
+        if not (isfinite(self.stop_loss_pct) and 0.0 <= self.stop_loss_pct <= 0.25):
+            raise ValueError("stop_loss_pct deve estar no intervalo [0.0, 0.25]")
+        if not (isfinite(self.max_drawdown_pct) and 0.0 <= self.max_drawdown_pct <= 0.25):
+            raise ValueError("max_drawdown_pct deve estar no intervalo [0.0, 0.25]")
+        if self.max_trades_per_session < 0:
+            raise ValueError("max_trades_per_session nao pode ser negativo")
+        if self.max_consecutive_losses < 0:
+            raise ValueError("max_consecutive_losses nao pode ser negativo")
+        if not (isfinite(self.cooldown_seconds) and self.cooldown_seconds >= 0.0):
+            raise ValueError("cooldown_seconds nao pode ser negativo ou nao finito")
+
+
+@dataclass(frozen=True, slots=True)
+class SessionRiskSnapshot:
+    """Estado financeiro instantaneo da sessao usado pelos freios de risco."""
+
+    initial_balance: float
+    realized_pnl: float
+    peak_pnl: float
+    trades_count: int
+    consecutive_losses: int
+    last_loss_epoch: float = 0.0
+    now_epoch: float = 0.0
+    reconciliation_pending: bool = False
+    data_gap_active: bool = False
+    stale_quote: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class RiskBrakeVerdict:
+    """Decisao deterministica de liberacao ou bloqueio de novas compras."""
+
+    allowed: bool
+    reason: str
+
+
+def evaluate_session_risk_brakes(
+    config: SessionRiskBrakesConfig,
+    snapshot: SessionRiskSnapshot,
+) -> RiskBrakeVerdict:
+    """Avalia kill-switch, integridade operacional e limites de perda antes de comprar."""
+    if config.kill_switch_active:
+        return RiskBrakeVerdict(allowed=False, reason="kill_switch_ativo")
+    if snapshot.reconciliation_pending:
+        return RiskBrakeVerdict(allowed=False, reason="reconciliacao_pendente")
+    if snapshot.data_gap_active:
+        return RiskBrakeVerdict(allowed=False, reason="lacuna_dados")
+    if snapshot.stale_quote:
+        return RiskBrakeVerdict(allowed=False, reason="cotacao_velha")
+    if config.max_trades_per_session > 0 and snapshot.trades_count >= config.max_trades_per_session:
+        return RiskBrakeVerdict(allowed=False, reason="limite_operacoes_sessao")
+    if config.stop_loss_pct > 0.0 and snapshot.initial_balance > 0.0:
+        loss_limit = -snapshot.initial_balance * config.stop_loss_pct
+        if snapshot.realized_pnl <= loss_limit:
+            return RiskBrakeVerdict(allowed=False, reason="stop_loss_sessao")
+    if config.max_drawdown_pct > 0.0 and snapshot.initial_balance > 0.0:
+        drawdown = snapshot.peak_pnl - snapshot.realized_pnl
+        dd_limit = snapshot.initial_balance * config.max_drawdown_pct
+        if drawdown >= dd_limit:
+            return RiskBrakeVerdict(allowed=False, reason="drawdown_maximo")
+    if config.max_consecutive_losses > 0 and snapshot.consecutive_losses >= config.max_consecutive_losses:
+        elapsed = snapshot.now_epoch - snapshot.last_loss_epoch
+        if config.cooldown_seconds <= 0.0 or elapsed < config.cooldown_seconds:
+            return RiskBrakeVerdict(allowed=False, reason="cooldown_perdas_consecutivas")
+    return RiskBrakeVerdict(allowed=True, reason="ok")

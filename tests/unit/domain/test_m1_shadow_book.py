@@ -22,6 +22,7 @@ def test_gate_e_recuperacao() -> None:
 def test_teto() -> None:
     """Verifica o limite por ordem durante perdas sucessivas sem filtro virtual."""
     config = json.loads(Path("config/settings.json").read_text())
+    config["risk_management"]["recovery"]["enabled"] = True
     config["laya"]["virtual_loss"]["enabled"] = False
     config["laya"]["virtual_loss"]["reset_on_demo_settle"] = False
     book = ShadowBook(config, 1000)

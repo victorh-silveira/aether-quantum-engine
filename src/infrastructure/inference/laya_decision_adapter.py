@@ -240,11 +240,11 @@ class LayaDecisionAdapter:
             self.last_context_tokens = int(usage.get("state_tokens") or 0)
             self.last_context_dropped = int(usage.get("state_tokens_dropped", 0) or 0)
         event = "SHADOW_CONTEXT" if contract else "LAYA_CONTEXT"
-        logging.getLogger("AETH").info(
+        logging.getLogger("AETH").debug(
             "%s | %s g=%ds bars=%d epoch=%d", event, symbol, period, len(candles), candles[-1].epoch
         )
-        logging.getLogger("AETH").info("%s | sig=%s rubric=%s", event, signature, rubric)
-        logging.getLogger("AETH").info(
+        logging.getLogger("AETH").debug("%s | sig=%s rubric=%s", event, signature, rubric)
+        logging.getLogger("AETH").debug(
             "%s | tokens=%s dropped=%s max_len=%d",
             event,
             usage.get("state_tokens"),

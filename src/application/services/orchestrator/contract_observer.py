@@ -223,7 +223,7 @@ class Observer:
         t4 = loop.time()
         await panel.open(row, item.balance)
         db_s = loop.time() - t4
-        LOG.info(
+        LOG.debug(
             "SHADOW_PAIR | epoch=%d | atraso=%.2fs | insumos=%.2fs | pair=%.2fs | db=%.2fs | coorte=%s",
             t,
             now - t,
@@ -232,7 +232,9 @@ class Observer:
             db_s,
             self.key[:12],
         )
-        LOG.info("SHADOW_PAYOUT | CALL=%.2f%% | PUT=%.2f%%", 100 * (q["payout"] - 1), 100 * (pair["put"]["payout"] - 1))
+        LOG.debug(
+            "SHADOW_PAYOUT | CALL=%.2f%% | PUT=%.2f%%", 100 * (q["payout"] - 1), 100 * (pair["put"]["payout"] - 1)
+        )
         if self._on_payout is not None:
             self._on_payout("R_10", q["ask"], q["payout"])
 
