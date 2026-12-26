@@ -79,7 +79,9 @@ def close_expired_laya_cycle(orch: Any) -> bool:
     if not getattr(orch, "is_trading", False) and getattr(orch, "_last_evaluated_boundary_epoch", 0) != boundary:
         orch._last_evaluated_boundary_epoch = boundary
         reason = risk_brakes_block_reason(orch) or "atraso_vela"
-        orch.logger.info("SKIP | %s | epoch=%s | motivo=%s", orch.anchor, boundary - cycle_cadence_seconds(orch), reason)
+        orch.logger.info(
+            "SKIP | %s | epoch=%s | motivo=%s", orch.anchor, boundary - cycle_cadence_seconds(orch), reason
+        )
         record_study_cycle(orch, boundary, "skipped", reason=reason)
     return True
 
