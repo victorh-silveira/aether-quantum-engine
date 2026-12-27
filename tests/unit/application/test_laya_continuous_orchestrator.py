@@ -217,7 +217,7 @@ async def test_continuous_laya_cycle_never_skips_and_logs(monkeypatch, scenario)
         assert orch.running and orch._last_processed_epoch == candles[-1].epoch
         return
     if scenario == "recovered":
-        orch._idle_block_reason = "reconciliacao_pendente"
+        orch._idle_block_reason = "reconciliation_pending"
         orch._reconciliation_pending = True
         assert not await run_trading_cycle_if_ready(orch)
         orch.laya.decide.assert_not_awaited()

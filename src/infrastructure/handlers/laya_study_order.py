@@ -157,11 +157,15 @@ async def resolve_laya_study_quote(handler, symbol, direction, params, request, 
     evidence = params["_laya_study"]
     previous = 0.0
     args = (handler, symbol, direction, params, request, timeout, resolve)
+    fixed_min = (
+        str(((handler.config.get("risk_management") or {}).get("sizing") or {}).get("mode") or "").strip().lower()
+        == "fixed_min"
+    )
     try:
         quote, target, edge = await check_laya_study_quote(*args)
     except AdverseTickError:
         execution = handler.config.get("orchestrator", {}).get("execution", {})
-        if not (
+        if fixed_min or not (
             window.granularity == 60
             and evidence.study_id == "demo-live"
             and execution.get("retry_slippage_once") is True
@@ -177,8 +181,11 @@ async def resolve_laya_study_quote(handler, symbol, direction, params, request, 
         guard_laya_study_order(handler, symbol, float(request["amount"]), params)
         quote, target, edge = await check_laya_study_quote(*args)
 
+    if fixed_min and quote[1] > float(params["stake_min"]) + 1e-6:
+        raise RuntimeError("Cotação exige stake acima de stake_min em modo fixed_min")
     if (
-        window.granularity == 60
+        not fixed_min
+        and window.granularity == 60
         and evidence.study_id == "demo-live"
         and float(params["stake_min"]) <= target < quote[1]
     ):

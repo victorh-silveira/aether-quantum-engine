@@ -227,6 +227,9 @@
       "min_payout_rate": 0.0,
       "stop_win_pct": 0.02
     },
+    "sizing": {
+      "mode": "fixed_min"
+    },
     "kelly": {
       "mode": "kelly_selective",
       "floor_enabled": false,
@@ -250,8 +253,15 @@
       "stop_loss_pct": 0.02,
       "max_drawdown_pct": 0.03,
       "max_trades_per_session": 40,
+      "max_daily_loss_pct": 0.02,
+      "max_trades_per_day": 40,
+      "daily_timezone": "America/Sao_Paulo",
       "max_consecutive_losses": 3,
       "cooldown_seconds": 300.0,
+      "max_quote_age_decision_seconds": 2.0,
+      "max_quote_age_send_seconds": 3.0,
+      "max_tick_age_seconds": 2.0,
+      "required_candles": 250,
       "kill_switch_active": false
     }
   },

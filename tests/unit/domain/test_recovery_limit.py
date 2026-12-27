@@ -10,7 +10,10 @@ from src.domain.risk.risk_manager import RiskManager
 from src.shared.paths import repo_path
 
 
-RISK = json.loads(repo_path("config", "settings.json").read_text())["risk_management"]
+RISK = {
+    **json.loads(repo_path("config", "settings.json").read_text())["risk_management"],
+    "sizing": {"mode": "kelly_selective"},
+}
 
 
 def test_retomada():

@@ -10,6 +10,7 @@ from typing import Any
 
 from src.application.services.orchestrator.engine_supervisor import cancel_background_tasks
 from src.application.services.orchestrator.laya_study_cycle import retry_virtual_loss_persistence
+from src.application.services.orchestrator.risk_brakes_guard import close_kill_switch_store
 from src.application.services.orchestrator.session_target_bootstrap import clear_current_session_redis_keys
 from src.application.services.orchestrator.settlement_logic import retry_settlement_persistence
 from src.application.services.orchestrator.settlement_queue_ops import cancel_settlement_queue_fast
@@ -147,6 +148,8 @@ async def close_infrastructure_connections(orch: Any) -> None:
     if not settled or not saved:
         logger.critical("STOP | Persistência incompleta. Verifique a conciliação antes de retomar.")
     await clear_current_session_redis_keys(orch)
+    with contextlib.suppress(Exception):
+        await close_kill_switch_store(orch)
     infra = getattr(orch, "infra", None)
     if infra is not None:
         await close_infra_services(infra)
