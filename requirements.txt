@@ -7,15 +7,14 @@ python-dotenv==1.2.4           # Carrega variáveis de ambiente a partir de um a
 
 # ---- PROCESSAMENTO DE DADOS ----
 numpy==2.5.5                   # Computação numérica de alta performance e manipulação de arrays multidimensionais
-polars==2.1.0                  # Unica lib de DataFrame SSOT (features DL + meta tabular); pandas proibido
 
 # ---- INTERFACE & UI ----
 rich==15.0.0                   # Renderização de texto formatado, cores, tabelas e logs bonitos no terminal
 
 # ---- INFRAESTRUTURA ----
-redis[hiredis]>=5.0            # Banco de dados em memória para cache/mensageria + parser ultrarrápido em C (hiredis)
-asyncpg>=0.30                  # Driver de conexão assíncrono de alta performance para PostgreSQL
-minio>=7.2                     # SDK para integração com armazenamento de objetos compatível com AWS S3
+redis[hiredis]==8.1.0          # Banco de dados em memória para cache/mensageria + parser em C (hiredis)
+asyncpg==0.32.0                # Driver de conexão assíncrono de alta performance para PostgreSQL
+minio==7.2.20                  # SDK para armazenamento de objetos S3 quando profile storage estiver ativo
 
 # ---- DEEP LEARNING & INFERENCIA ----
 torch==2.16.0                  # Host/CI; variante NVIDIA em requirements-cuda.txt

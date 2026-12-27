@@ -13,12 +13,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from src.application.composition_root import compose_runtime_adapters
 from src.application.services.orchestrator import Orchestrator
 from src.application.services.orchestrator.engine_session import (
     create_authenticated_auth,
     load_engine_config,
 )
 from src.application.services.polars_runtime import ensure_polars_max_threads
+from src.domain.models.typed_settings import parse_typed_settings
 from src.shared.asyncio_runner import run_async, silence_asyncio_debug
 from src.shared.paths import REPO_ROOT
 
@@ -190,6 +192,8 @@ async def main(*, shadow_m1: bool = False, cli: bool = False) -> int:
     otlp_endpoint = str((config.get("telemetry") or {}).get("otlp_endpoint") or "").strip()
     if otlp_endpoint:
         os.environ.setdefault("OTEL_EXPORTER_OTLP_ENDPOINT", otlp_endpoint)
+    if "anchor" in config:
+        compose_runtime_adapters(parse_typed_settings(config, strict=True, reject_embedded_secrets=True))
     auth = create_authenticated_auth(config, logger)
     if auth is None:
         return 1

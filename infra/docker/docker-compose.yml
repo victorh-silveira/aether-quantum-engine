@@ -143,7 +143,7 @@ services:
       dockerfile_inline: |
         FROM pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     container_name: aether-core-storage-minio
-    profiles: [core]
+    profiles: [storage]
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
@@ -258,8 +258,6 @@ services:
         condition: service_healthy
       aether-core-data-timescaledb:
         condition: service_healthy
-      aether-observe-traces-tempo:
-        condition: service_healthy
     logging: *aether-logging
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
@@ -279,7 +277,7 @@ services:
       dockerfile_inline: |
         FROM grafana/tempo:2.7.2
     container_name: aether-observe-traces-tempo
-    profiles: [telemetry]
+    profiles: [traces]
     restart: unless-stopped
     ports:
       - "127.0.0.1:4318:4318"

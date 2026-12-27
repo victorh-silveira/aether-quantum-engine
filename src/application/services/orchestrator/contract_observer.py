@@ -26,6 +26,7 @@ from src.infrastructure.m1_shadow_feed import ShadowQuoteDataError, observe, tic
 from src.infrastructure.market.contract_archive import ContractArchive
 from src.infrastructure.telemetry.otel_tracer import current_trace_id
 from src.presentation.terminal.log_context import bind_log_context, clear_log_context
+from src.shared.settings_io import resolve_timescale_dsn
 
 
 LOG = logging.getLogger("AETH")
@@ -47,7 +48,7 @@ class Observer:
         candidate = laya_model_version(laya["model_id"], laya["model_revision"], cfg, rubric)
         identity = (self.account, version, candidate, rubric, laya["contract_shadow"], "audit-v2")
         self.key = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-        self.archive = ContractArchive(cfg["infra"]["timescale"]["dsn"], self.key)
+        self.archive = ContractArchive(resolve_timescale_dsn(cfg["infra"]["timescale"]), self.key)
         self.model = LayaDecisionAdapter(
             model_id=laya["model_id"],
             revision=laya["model_revision"],
