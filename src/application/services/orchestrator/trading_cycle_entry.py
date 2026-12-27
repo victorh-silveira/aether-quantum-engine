@@ -60,11 +60,9 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     snapshot = compute_indicators(candles, orch.config)
     try:
         fv = FeatureVector.from_legacy_snapshot(
-            snapshot.to_dict(),
-            boundary_epoch=int(closed_at),
-            feature_timestamp_epoch=float(closed_at),
+            snapshot.to_dict(), strict=True, boundary_epoch=int(closed_at), feature_timestamp_epoch=float(closed_at)
         )
-        decision = await orch.laya.decide(symbol, candles, fv.to_canonical_dict(), orch.config)
+        decision = await orch.laya.decide(symbol, candles, fv, orch.config)
     except (FeatureSchemaError, ValueError) as exc:
         reason = "feature_schema_invalido" if isinstance(exc, FeatureSchemaError) else "inferencia_invalida"
         orch.logger.warning("SKIP | %s %s | motivo=%s | detalhe=%s", symbol, tf, reason, exc)
@@ -76,7 +74,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     )
     if decision is None:
         reason = orch._laya_veto_reason or "politica_direcional"
-        contract_observer.submit(orch, candles, snapshot.to_dict(), original, reference_veto=reason)
+        contract_observer.submit(orch, candles, fv, original, reference_veto=reason)
         return laya_study_cycle.veto(orch, reason)
     log_laya_cycle_decision(orch, snapshot, decision)
     laya_cycle_audit.record_inference(orch, decision, symbol, gran)
@@ -86,7 +84,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     entry_delay = max(0.0, time.time() - closed_at)
     verdict = evaluate_laya_skip(decision, snapshot, orch.config, entry_delay_seconds=entry_delay)
     contract_observer.submit(
-        orch, candles, snapshot.to_dict(), decision, reference_veto=verdict.reason if verdict.should_skip else None
+        orch, candles, fv, decision, reference_veto=verdict.reason if verdict.should_skip else None
     )
     if threshold is not None:
         laya_cycle_audit.log_shadow_decision(
@@ -269,16 +267,13 @@ async def run_trading_cycle_if_ready(orch: Any) -> bool:
         orch._active_cycle_id = orch._cycle_seq
         bind_log_context(cycle_id=orch._active_cycle_id, symbol=orch.anchor)
         mark_boundary_cycle_evaluated(orch)
-        with trace_span(
-            "aether.trading_cycle",
-            attributes={
-                "cycle_id": orch._active_cycle_id,
-                "symbol": orch.anchor,
-                "period_seconds": gran,
-                "candle_epoch": candles[-1].epoch,
-            },
-            new_root=True,
-        ):
+        attrs = {
+            "cycle_id": orch._active_cycle_id,
+            "symbol": orch.anchor,
+            "period_seconds": gran,
+            "candle_epoch": candles[-1].epoch,
+        }
+        with trace_span("aether.trading_cycle", attributes=attrs, new_root=True):
             orch._laya_veto_reason = "persistencia_virtual_pendente"
             previous_virtual_loss = vars(orch).get("_virtual_loss_state")
             laya_study_cycle.settle_pending_virtual_loss(orch, candles[-1])

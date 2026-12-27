@@ -633,11 +633,13 @@ async def test_tail_final_40_lines_for_100_percent(monkeypatch):
     monkeypatch.setattr(
         tce, "study_evidence", lambda *_: SimpleNamespace(study_id="estudo", prob_lower=0.56, prob_win=0.61)
     )
+    from src.domain.features.schema import LEGACY_TO_SEMANTIC
+
     with (
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.compute_indicators",
             return_value=SimpleNamespace(
-                to_dict=lambda: {},
+                to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0),
                 rsi_14=50.0,
                 adx_14=20.0,
                 ema_20=1.0,
@@ -684,7 +686,7 @@ async def test_tail_final_40_lines_for_100_percent(monkeypatch):
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.compute_indicators",
             return_value=SimpleNamespace(
-                to_dict=lambda: {},
+                to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0),
                 rsi_14=50.0,
                 adx_14=20.0,
                 ema_20=1.0,
@@ -707,11 +709,12 @@ async def test_tail_final_40_lines_for_100_percent(monkeypatch):
         with patch.object(tce, "quote_laya_sizing", AsyncMock(side_effect=cotacao_apos_o_prazo)):
             assert await tce._execute_laya_cycle(o_tce, o_tce.stream.get_closed_candles("R_10", 300)) is False
         o_tce.executor.execute_laya_order.assert_awaited_once()
+
     with (
         patch(
             "src.application.services.orchestrator.trading_cycle_entry.compute_indicators",
             return_value=SimpleNamespace(
-                to_dict=lambda: {},
+                to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0),
                 rsi_14=50.0,
                 adx_14=20.0,
                 ema_20=1.0,

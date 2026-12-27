@@ -25,6 +25,7 @@ def compute_feature_vector(
     eff_ts = float(eff_boundary) if feature_timestamp_epoch is None else feature_timestamp_epoch
     return FeatureVector.from_legacy_snapshot(
         snapshot.to_dict(),
+        strict=True,
         boundary_epoch=eff_boundary,
         feature_timestamp_epoch=eff_ts,
     )

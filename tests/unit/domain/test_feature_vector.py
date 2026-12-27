@@ -77,6 +77,23 @@ def test_feature_vector_strict_schema_and_causality() -> None:
     with pytest.raises(FeatureSchemaError, match="legada invalida"):
         FeatureVector.from_legacy_snapshot({"ema_20": math.nan})
 
+    with pytest.raises(FeatureSchemaError, match="ausentes na conversao estrita"):
+        FeatureVector.from_legacy_snapshot({"close": 100.0}, strict=True)
+
+    assert FeatureVector.from_canonical_or_legacy(fv) is fv
+    canon_dict = fv.to_canonical_dict()
+    canon_dict["rsi_4"] = 73.5
+    canon_dict["ema_3"] = 101.25
+    fv_from_canon = FeatureVector.from_canonical_or_legacy(canon_dict)
+    assert fv_from_canon.rsi_4 == 73.5
+    assert fv_from_canon.ema_3 == 101.25
+
+    with pytest.raises(FeatureSchemaError, match="ausentes em modo estrito"):
+        FeatureVector.from_canonical_or_legacy({"ema_3": 101.25})
+
+    fv_from_legacy = FeatureVector.from_canonical_or_legacy({"ema_20": 99.5})
+    assert fv_from_legacy.ema_15 == 99.5
+
     with pytest.raises(ValueError, match="Familia"):
         fv.to_family_dict("desconhecida")
 

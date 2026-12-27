@@ -150,7 +150,8 @@ class Observer:
             return
         if self.settlement is None and not panel.last.get("done", True):
             await self.resolve(panel)
-        fv = FeatureVector.from_legacy_snapshot(item.indicators, boundary_epoch=t, feature_timestamp_epoch=float(t))
+        raw_ind = item.indicators if isinstance(item.indicators, FeatureVector) else dict(item.indicators)
+        fv = FeatureVector.from_canonical_or_legacy(raw_ind, boundary_epoch=t, feature_timestamp_epoch=float(t))
         features = fv.to_canonical_dict()
         self._check(item)
         loop = asyncio.get_running_loop()
@@ -251,7 +252,7 @@ class Observer:
 def submit(
     orch: Any,
     candles: list[Candle],
-    indicators: dict[str, float],
+    indicators: FeatureVector | dict[str, float],
     decision: LayaDecision,
     *,
     reference_veto: str | None = None,
@@ -272,12 +273,15 @@ def submit(
             spawn_background(orch, worker.run(), name="laya-contract-shadow")
             orch._contract_observer = worker
         deadline = asyncio.get_running_loop().time() + epoch + cfg["entry_window_seconds"] - time.time()
+        serialized_ind: FeatureVector | tuple[tuple[str, float], ...] = (
+            indicators if isinstance(indicators, FeatureVector) else tuple(indicators.items())
+        )
         worker.queue.put_nowait(
             Signal(
                 epoch,
                 orch._active_cycle_id,
                 tuple(candles),
-                tuple(indicators.items()),
+                serialized_ind,
                 (decision.prob_call, decision.prob_put),
                 decision.direction.name,
                 decision.signal_signature,

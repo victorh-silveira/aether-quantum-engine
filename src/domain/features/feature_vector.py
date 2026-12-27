@@ -146,22 +146,57 @@ class FeatureVector:
         cls,
         snapshot: Mapping[str, Any],
         *,
+        strict: bool = False,
         boundary_epoch: int | None = None,
         feature_timestamp_epoch: float | None = None,
     ) -> FeatureVector:
         """Conversor explicito de registros legados para nomes semanticos canonicos."""
-        mapped: dict[str, float] = dict(LEGACY_NEUTRAL_DEFAULTS)
+        mapped: dict[str, float] = {} if strict else dict(LEGACY_NEUTRAL_DEFAULTS)
         for legacy_key, semantic_key in LEGACY_TO_SEMANTIC.items():
             if legacy_key in snapshot:
                 raw = snapshot[legacy_key]
                 if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not isfinite(float(raw)):
                     raise FeatureSchemaError(f"Feature legada invalida: {legacy_key}={raw!r}")
                 mapped[semantic_key] = float(raw)
+        if strict:
+            missing = [name for name in CANONICAL_FEATURE_ORDER if name not in mapped]
+            if missing:
+                raise FeatureSchemaError(f"Features ausentes na conversao estrita: {missing}")
         return cls(
             feature_version=FEATURE_VERSION,
             boundary_epoch=boundary_epoch,
             feature_timestamp_epoch=feature_timestamp_epoch,
             **mapped,
+        )
+
+    @classmethod
+    def from_canonical_or_legacy(
+        cls,
+        data: FeatureVector | Mapping[str, Any],
+        *,
+        strict_canonical: bool = True,
+        strict_legacy: bool = False,
+        boundary_epoch: int | None = None,
+        feature_timestamp_epoch: float | None = None,
+    ) -> FeatureVector:
+        """Constroi FeatureVector preservando instancia ou distinguindo dict canonico de legado."""
+        if isinstance(data, FeatureVector):
+            return data
+        semantic_only = frozenset(CANONICAL_FEATURE_ORDER) - frozenset(LEGACY_TO_SEMANTIC.keys())
+        if "feature_version" in data or any(key in semantic_only for key in data):
+            payload = dict(data)
+            payload.setdefault("feature_version", FEATURE_VERSION)
+            return cls.from_mapping(
+                payload,
+                strict=strict_canonical,
+                boundary_epoch=boundary_epoch,
+                feature_timestamp_epoch=feature_timestamp_epoch,
+            )
+        return cls.from_legacy_snapshot(
+            data,
+            strict=strict_legacy,
+            boundary_epoch=boundary_epoch,
+            feature_timestamp_epoch=feature_timestamp_epoch,
         )
 
     def to_canonical_tuple(self) -> tuple[float, ...]:

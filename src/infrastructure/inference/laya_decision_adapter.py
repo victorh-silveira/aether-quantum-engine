@@ -191,8 +191,8 @@ class LayaDecisionAdapter:
     ) -> LayaDecision:
         """Executa inferencia simetrica (CALL/PUT + PUT/CALL) para eliminar vies posicional."""
         agent = self._ensure_agent()
-        fv = indicators if isinstance(indicators, FeatureVector) else FeatureVector.from_legacy_snapshot(indicators)
-        raw_ind = dict(fv.to_canonical_dict()) if isinstance(indicators, FeatureVector) else dict(indicators)
+        fv = FeatureVector.from_canonical_or_legacy(indicators, strict_canonical=True, strict_legacy=False)
+        raw_ind = dict(fv.to_canonical_dict())
         state = build_laya_state(symbol, candles, fv, settings_context, self.context_candles, contract=contract)
         period = laya_cycle_granularity(settings_context)
         questions = contract_questions() if contract else laya_questions(period)

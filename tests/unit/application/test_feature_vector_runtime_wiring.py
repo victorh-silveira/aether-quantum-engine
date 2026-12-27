@@ -103,6 +103,7 @@ async def test_trading_cycle_entry_vetoes_feature_schema_error(monkeypatch: pyte
 @pytest.mark.asyncio
 async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cobre ramo de telemetria quando business_instrumentor nao possui runtime."""
+    from src.domain.features.schema import LEGACY_TO_SEMANTIC
     from src.domain.models.laya_decision import LayaDecision
     from src.domain.models.trade import TradeDirection
     from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
@@ -111,7 +112,7 @@ async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch: pyt
     boundary = 1_764_000_000
     monkeypatch.setattr("time.time", lambda: boundary + 1)
     decision = LayaDecision("R_10", TradeDirection.CALL, 0.65, 0.65, 0.35, 0.65, 1, {})
-    snapshot = SimpleNamespace(to_dict=lambda: {"close": 100.0}, atr_14=1.0)
+    snapshot = SimpleNamespace(to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0), atr_14=1.0)
     monkeypatch.setattr(cycle, "compute_indicators", lambda *_: snapshot)
     monkeypatch.setattr(cycle.laya_cycle_audit, "apply_demo_decision_policy", lambda *a: (decision, None))
     monkeypatch.setattr(cycle, "log_laya_cycle_decision", MagicMock())
@@ -133,3 +134,88 @@ async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch: pyt
     candles = [SimpleNamespace(epoch=boundary - 300, close=100.0)]
     assert not await cycle._execute_laya_cycle(orch, candles)
     assert orch.business_instrumentor.record_inference_radar.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_laya_adapter_preserves_canonical_dict_without_neutral_defaults() -> None:
+    """Garante que dict canonico preserva valores semanticos reais e rejeita payload incompleto."""
+    from src.domain.features.feature_vector import FeatureSchemaError
+
+    candles = _candles(60)
+    fv = compute_feature_vector(candles)
+    canon = fv.to_canonical_dict()
+    canon["rsi_4"] = 73.5
+    canon["ema_3"] = 101.25
+
+    fake_agent = MagicMock()
+    fake_agent.cfg = {"head_max_len": 192}
+    fake_agent.tok = MagicMock()
+    fake_agent.model.encoder.config.max_position_embeddings = 2048
+    fake_agent.system_one.return_value = {
+        "answers": {"direction": {"probabilities": {"CALL": 0.62, "PUT": 0.38}, "confidence": 0.62}},
+        "usage": {"truncated": False, "state_tokens": 120, "state_tokens_dropped": 0},
+    }
+    adapter = LayaDecisionAdapter(agent=fake_agent)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(
+            "src.infrastructure.inference.laya_decision_adapter.encode_laya_context",
+            lambda _a, _s, _q: ("{}", 200, "sig_canon"),
+        )
+        decision = await adapter.decide("R_10", candles, canon, {"data_handler": {"micro_granularity": 60}})
+        assert decision.indicators["rsi_4"] == 73.5
+        assert decision.indicators["ema_3"] == 101.25
+        with pytest.raises(FeatureSchemaError, match="ausentes em modo estrito"):
+            await adapter.decide("R_10", candles, {"ema_3": 101.25}, {"data_handler": {"micro_granularity": 60}})
+
+
+@pytest.mark.asyncio
+async def test_trading_cycle_entry_to_laya_adapter_real_integration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Integra _execute_laya_cycle com compute_indicators e LayaDecisionAdapter reais."""
+    candles = _candles(60)
+    boundary = candles[-1].epoch + 60
+    expected_fv = compute_feature_vector(candles, {"data_handler": {"micro_granularity": 60}})
+    rubric_cfg = load_rubric_config()
+
+    fake_agent = MagicMock()
+    fake_agent.cfg = {"head_max_len": 192}
+    fake_agent.tok = MagicMock()
+    fake_agent.model.encoder.config.max_position_embeddings = 2048
+    fake_agent.system_one.return_value = {
+        "answers": {"direction": {"probabilities": {"CALL": 0.61, "PUT": 0.39}, "confidence": 0.61}},
+        "usage": {"truncated": False, "state_tokens": 120, "state_tokens_dropped": 0},
+    }
+    adapter = LayaDecisionAdapter(agent=fake_agent)
+    monkeypatch.setattr("time.time", lambda: boundary + 1.0)
+    monkeypatch.setattr(
+        "src.infrastructure.inference.laya_decision_adapter.encode_laya_context",
+        lambda _a, _s, _q: ("{}", 200, "sig_real"),
+    )
+
+    recorded: list[object] = []
+    orch = SimpleNamespace(
+        config={
+            "data_handler": {"micro_granularity": 60},
+            "laya": {"execution_mode": "shadow", "indicators": {"bars_window": 250}},
+        },
+        anchor="R_10",
+        logger=MagicMock(),
+        laya=adapter,
+        state=SimpleNamespace(balance=1000.0),
+    )
+    monkeypatch.setattr(cycle, "m1_shadow", SimpleNamespace(capture=AsyncMock()))
+    orig_log_decision = cycle.log_laya_cycle_decision
+
+    def _capture_decision(o, snap, dec):
+        recorded.append(dec)
+        return orig_log_decision(o, snap, dec)
+
+    monkeypatch.setattr(cycle, "log_laya_cycle_decision", _capture_decision)
+    assert not await cycle._execute_laya_cycle(orch, candles)
+    assert len(recorded) == 1
+    dec = recorded[0]
+    assert dec.indicators["rsi_4"] == pytest.approx(expected_fv.rsi_4)
+    assert dec.indicators["ema_3"] == pytest.approx(expected_fv.ema_3)
+    assert dec.indicators["adx_8"] == pytest.approx(expected_fv.adx_8)
+    assert dec.feature_version == FEATURE_VERSION
+    assert dec.feature_hash == expected_fv.feature_hash()
+    assert dec.rubric_hash == rubric_cfg.rubric_hash
