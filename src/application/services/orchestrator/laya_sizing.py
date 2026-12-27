@@ -1,10 +1,11 @@
 """Cotacao preliminar e contexto financeiro do ciclo continuo Laya."""
 
+import time
 from typing import Any
 
 from src.domain.models.laya_execution import LayaExecutionMode, laya_contract_duration_seconds
 from src.domain.risk.kelly_recovery import StakeSizing, bankroll_base_stake
-from src.domain.risk.laya_stake import demo_stake_sizing
+from src.domain.risk.laya_stake import demo_stake_sizing, is_fixed_min_sizing
 
 
 class PreliminaryQuoteUnavailableError(RuntimeError):
@@ -37,12 +38,17 @@ async def quote_laya_sizing(
         raise PreliminaryQuoteUnavailableError("LAYA_SIZING evidência de compra ausente")
     balance = float(orch.state.balance)
     base_pct = float(config.get("kelly", {}).get("base_pct", 0.0) or 0.0)
-    amount = 1.0 if formal_study else max(minimum, bankroll_base_stake(balance, base_pct))
+    amount = (
+        1.0
+        if formal_study
+        else (minimum if is_fixed_min_sizing(config) else max(minimum, bankroll_base_stake(balance, base_pct)))
+    )
     quote = await orch.trade_handler.fetch_proposal_snapshot(
         decision.symbol, decision.direction, amount, {"duration": duration, "duration_unit": "m"}
     )
     if quote is None:
         raise PreliminaryQuoteUnavailableError("LAYA_SIZING cotacao preliminar invalida")
+    orch._last_quote_captured_at = time.time()
     eff_prob = probability if probability is not None else float(getattr(decision, "probability", 0.5))
     pending = float(getattr(getattr(orch, "risk_manager", None), "pending_loss", 0.0) or 0.0)
     return demo_stake_sizing(

@@ -13,7 +13,10 @@ from src.application.services.orchestrator.orchestrator_data_signature import (
     resolve_signature_boundary_seconds,
 )
 from src.application.services.orchestrator.purchase_intent import pending_purchase_blocks_cycle
-from src.application.services.orchestrator.risk_brakes_guard import risk_brakes_block_reason
+from src.application.services.orchestrator.risk_brakes_guard import (
+    refresh_kill_switch_state,
+    risk_brakes_block_reason,
+)
 from src.application.services.orchestrator.session_persistence_barrier import session_persistence_blocks_trading_cycle
 from src.domain.models.laya_execution import laya_cycle_granularity, laya_entry_window_seconds
 
@@ -134,6 +137,7 @@ def trading_cycle_entry_allowed(orch: Any) -> bool:
 
 async def laya_cycle_entry_ready(orch: Any) -> bool:
     """Reconcilia compras persistidas e aplica as guardas sem consumir o sinal."""
+    await refresh_kill_switch_state(orch)
     if close_expired_laya_cycle(orch):
         return False
     if not trading_cycle_entry_allowed(orch):

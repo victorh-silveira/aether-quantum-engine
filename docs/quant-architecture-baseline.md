@@ -1,8 +1,24 @@
 # Baseline de Arquitetura Quantitativa (Fase 0)
 
 Data: 26/12/2026
-Baseline Git: `main` (`10de124b3220feb8201f6226b5c44e38d961dada`)
+Baseline Git original: `main` (`10de124b3220feb8201f6226b5c44e38d961dada`)
+Baseline de remediacao: `main` (`528201c0b39e369c8e8b202c1381626e28ae5253`, PR #10)
+Hash `config/settings.json` (PR 1): `49d449befa6c1cdb070c68f5f8b7d58fba8153795a8b15cd3dbeb009e2d29372`
+Revisao Laya: `convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5`
+Referencias de governanca: plano quantitativo (25/12/2026) e matriz de conformidade (26/12/2026).
 Escopo ativo: **`R_10`**, velas **M1 (60s)**, contratos **Rise/Fall de 1 minuto (`CALL`/`PUT`)**, conta **demo**.
+
+## 0. Decisoes de Governanca (D1-D16)
+
+| ID | Tema | Status | Definicao Ativa |
+| --- | --- | --- | --- |
+| D1 | Freios de sessao | Aprovada (PR 1) | `stop_loss_pct=0.02`, `max_drawdown_pct=0.03`, `max_trades_per_session=40`, `max_consecutive_losses=3`, `cooldown_seconds=300.0` |
+| D2 | Freios diarios | Aprovada (PR 1) | `max_daily_loss_pct=0.02`, `max_trades_per_day=40` (contando aberturas + liquidacoes para auditoria) |
+| D3 | Fuso diario | Aprovada (PR 1) | `America/Sao_Paulo` com epochs persistidos em UTC |
+| D4 | PnL zero | Aprovada (PR 1) | `pnl == 0` preserva `consecutive_losses` e `last_loss_epoch` |
+| D5 | Kill-switch dinamico | Aprovada (PR 1) | Redis `redis.asyncio` (timeout 1s, fail-closed `kill_switch_unavailable`, trilha `:audit`; reconciliacao liberada) |
+| D6 | Stake minima fixa | Aprovada (PR 1) | `risk_management.sizing.mode = "fixed_min"`, `stake_min` exata, sem Kelly/Recovery/Paroli/requote/retry |
+| D7-D16 | Dataset, calibracao, sombra, benchmark, spike | Pendente (PRs 2-7) | Enderecamento planejado nos PRs subsequentes da remediacao |
 
 ## 1. Alvo Operacional vs Alvo Contratual
 

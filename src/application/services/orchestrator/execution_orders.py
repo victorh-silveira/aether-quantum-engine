@@ -98,9 +98,12 @@ async def place_order(
                 "signal_signature": metrics["laya_signal_signature"],
             },
         )
+    risk_cfg = executor.orch.config.get("risk_management", {})
+    sizing_cfg = risk_cfg.get("sizing") if isinstance(risk_cfg, dict) else {}
+    fixed_min = isinstance(sizing_cfg, dict) and str(sizing_cfg.get("mode") or "").strip().lower() == "fixed_min"
     attempts = (
         [float(stake)]
-        if "_laya_study" in params
+        if "_laya_study" in params or fixed_min
         else proposal_stake_attempts(float(stake), stake_min, proposal_retry_scales(exec_cfg))
     )
     if not attempts:

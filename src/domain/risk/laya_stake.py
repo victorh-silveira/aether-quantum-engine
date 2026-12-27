@@ -8,6 +8,12 @@ from src.domain.risk.kelly_recovery import StakeSizing, bankroll_base_stake, exp
 from src.domain.risk.laya_edge import has_positive_edge
 
 
+def is_fixed_min_sizing(config: dict[str, Any]) -> bool:
+    """Indica se o dimensionamento exige stake fixa minima sem escalonamento."""
+    sizing_cfg = config.get("sizing") or {}
+    return str(sizing_cfg.get("mode") or "").strip().lower() == "fixed_min"
+
+
 def demo_stake_sizing(
     balance: float,
     payout_rate: float,
@@ -20,7 +26,7 @@ def demo_stake_sizing(
     initial: bool = False,
     formal_study: bool = False,
 ) -> StakeSizing:
-    """Calcula stake pelo dimensionamento normal (Base/Kelly + Recovery) respeitando teto de 5%."""
+    """Calcula stake pelo dimensionamento configurado respeitando teto de 5%."""
     params = config.get("params", {})
     kelly_cfg = config.get("kelly", {})
     recovery_cfg = config.get("recovery", {})
@@ -37,6 +43,9 @@ def demo_stake_sizing(
     ):
         edge = prob * (1.0 + payout_rate) - 1.0
         return StakeSizing(0.0, 0.0, 0.0, payout_rate, edge, pending_loss, 0.0, 1, capped=False, source="SKIP")
+    if is_fixed_min_sizing(config):
+        edge = prob * (1.0 + payout_rate) - 1.0
+        return StakeSizing(minimum, minimum, 0.0, payout_rate, edge, 0.0, 0.0, 1, capped=False, source="FIXED_MIN")
     if formal_study and cap >= 1.0:
         return StakeSizing(
             1.0, 1.0, 0.0, payout_rate, prob * (1.0 + payout_rate) - 1.0, 0.0, 0.0, 1, capped=False, source="BASE"
