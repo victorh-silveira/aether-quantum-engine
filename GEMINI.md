@@ -64,6 +64,7 @@ Nenhuma entrega pode ser considerada concluida se violar qualquer uma das regras
 | **Documentacao** | 100% de cobertura de docstrings validada via **Interrogate**. |
 | **Stack de Dados** | **Polars** e o padrao exclusivo para manipulacao colunar. **Pandas e estritamente proibido**. |
 | **Pureza de Dominio** | `src/domain/` nao pode importar infraestrutura ou frameworks (`laya`, `torch`, `redis`, `asyncpg`). |
+| **Proibicao de Stop Loss** | Nunca inserir stop loss (por sessao, data/dia, horario, drawdown, perdas consecutivas/cooldown ou limite de trades) em codigo, SSOT ou testes. |
 | **Sincronizacao** | Qualquer alteracao arquitetural ou de contrato exige sincronizacao de `.md` e `.mdc` (`aether-surface-sync.mdc`). |
 
 ---

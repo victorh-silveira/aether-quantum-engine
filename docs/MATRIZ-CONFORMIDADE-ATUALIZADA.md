@@ -30,3 +30,4 @@ Data de atualização: 27/12/2026
 1. **Fase 9:** `DISPENSADA_POR_DECISAO` em 27/12/2026 (coleta de 28 dias dispensada; artefato atual com `negative_result=true`).
 2. **Modo final da demo:** `enforce_artifact_for_demo: false` (ligar apenas para teste curto, pois o artefato atual abstém quase todas as entradas).
 3. **Sombra unificada:** `ContractPanel` e `--shadow-m1` removidos; `UnifiedShadowRuntime` permanece ativo no `Observer`.
+4. **Proibicao permanente de Stop Loss:** Todo stop loss (sessao, data/dia, horario, drawdown, perdas consecutivas/cooldown e limite de trades) foi removido de `src/`, `config/settings.json` e `tests/`, permanecendo apenas `stop_win_pct`, teto de 5% por ordem e guardas de integridade operacional (`kill_switch`, `risk_state_corrupted`, `reconciliation_pending`, `data_gap`, `stale_quote`).

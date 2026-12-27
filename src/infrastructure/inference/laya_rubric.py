@@ -44,24 +44,30 @@ def contract_questions() -> dict[str, Any]:
 
 def neutral_analysis(indicators: dict[str, float]) -> str:
     """Expõe medidas sem recomendações direcionais na variante contratual."""
-    keys = (
-        "ema_spread_atr",
-        "ema20_slope",
-        "ema50_slope",
-        "rsi_14",
-        "macd_hist",
-        "macd_hist_delta",
-        "adx_14",
-        "di_diff_14",
-        "atr_14",
-        "atr_ratio",
-        "bollinger_pct_b",
-        "keltner_pct_b",
-        "hurst_14",
-        "efficiency_ratio",
-        "session_zscore",
-        "body_atr",
-        "clv",
-        "streak",
+    key_pairs = (
+        ("ema_15_50_spread_atr", "ema_spread_atr"),
+        ("ema_15_slope_atr", "ema20_slope"),
+        ("ema_50_slope_atr", "ema50_slope"),
+        ("rsi_10", "rsi_14"),
+        ("macd_hist", "macd_hist"),
+        ("macd_hist_delta", "macd_hist_delta"),
+        ("adx_8", "adx_14"),
+        ("di_diff_8", "di_diff_14"),
+        ("atr_8", "atr_14"),
+        ("atr_ratio", "atr_ratio"),
+        ("bollinger_pct_b_16", "bollinger_pct_b"),
+        ("keltner_pct_b", "keltner_pct_b"),
+        ("hurst_24", "hurst_14"),
+        ("efficiency_ratio_8", "efficiency_ratio"),
+        ("zscore_36", "session_zscore"),
+        ("body_atr", "body_atr"),
+        ("clv", "clv"),
+        ("streak", "streak"),
     )
-    return "R_10 M1 | " + " | ".join(f"{key}={indicators[key]:.3f}" for key in keys if key in indicators)
+    parts: list[str] = []
+    for canon, leg in key_pairs:
+        if canon in indicators:
+            parts.append(f"{canon}={indicators[canon]:.3f}")
+        elif leg in indicators:
+            parts.append(f"{leg}={indicators[leg]:.3f}")
+    return "R_10 M1 | " + " | ".join(parts)

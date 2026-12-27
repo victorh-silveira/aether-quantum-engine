@@ -22,6 +22,7 @@ O SSOT fixa `laya.model_revision`, `laya.execution_mode: demo_probe`, `laya.entr
 ## 3. Proibicoes Estritas
 - Proibido ler `config/settings.json` com `open()` direto em servicos de aplicacao ou infraestrutura; utilizar sempre `src/shared/settings_io.py`.
 - Proibido comitar chaves privadas, senhas ou tokens em `config/settings.json` (utilizar exclusivamente referencias a variaveis de ambiente).
+- Proibido adicionar chaves de stop loss (por sessao, data/dia, horario, drawdown, perdas consecutivas, cooldown ou limite de trades) em `config/settings.json`.
 
 ## 4. Mudanças controladas
 - Consulte `docs/engineering-settings-ssot.md`, `docs/strategy-laya.md` e `docs/binary-senior-playbook.md`. Registre a chave exata, a dataclass, a hipótese técnica e, para mudanças em decisão ou risco, o contexto de `LAYA_CONTEXT` e a versão de `rubric`.

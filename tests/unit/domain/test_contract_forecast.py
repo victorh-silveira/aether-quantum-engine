@@ -23,6 +23,23 @@ def test_causalidade():
         contract_features(float("nan"), 0.4, {"atr_14": 1}, 100, 101, 3, ticks, 4)
 
 
+def test_contract_features_and_neutral_analysis_canonical_keys():
+    """Aceita chaves canonicas do FeatureVector sem KeyError de chaves legadas."""
+    from src.domain.features.schema import CANONICAL_FEATURE_ORDER
+    from src.infrastructure.inference.laya_rubric import neutral_analysis
+
+    canonical = dict.fromkeys(CANONICAL_FEATURE_ORDER, 1.5)
+    canonical["atr_8"] = 2.0
+    ticks = [(0, 100.0), (2, 101.0), (4, 99.0)]
+    x = contract_features(0.6, 0.4, canonical, 100.0, 101.0, 3.0, ticks, 4)
+    assert len(x) == 22
+    text = neutral_analysis(canonical)
+    assert "atr_8=2.000" in text
+    assert "rsi_10=1.500" in text
+    assert "atr_14=" not in neutral_analysis({"atr_8": 2.0})
+    assert "atr_14=1.250" in neutral_analysis({"atr_14": 1.25})
+
+
 def test_cronologia():
     """Rejeita amostras ainda abertas e repetições."""
     x = (0.6, 0.4, 0.1, 0.2)

@@ -42,6 +42,17 @@ ALLOWED_SECTION_KEYS: dict[str, frozenset[str]] = {
             "enforce_artifact_for_demo",
         }
     ),
+    "risk_management.brakes": frozenset(
+        {
+            "enabled",
+            "max_quote_age_decision_seconds",
+            "max_quote_age_send_seconds",
+            "max_tick_age_seconds",
+            "max_future_clock_skew_seconds",
+            "required_candles",
+            "kill_switch_active",
+        }
+    ),
 }
 
 
@@ -53,6 +64,7 @@ def _validate_section_keys(raw: dict[str, Any]) -> None:
         "infra": raw.get("infra"),
         "telemetry": raw.get("telemetry"),
         "laya.unified_shadow": (raw.get("laya") or {}).get("unified_shadow"),
+        "risk_management.brakes": (raw.get("risk_management") or {}).get("brakes"),
     }
     for name, allowed in ALLOWED_SECTION_KEYS.items():
         sec = section_map.get(name)
@@ -138,14 +150,9 @@ class TelemetrySettings:
 
 @dataclass(frozen=True, slots=True)
 class KillSwitchSettings:
-    """Freios de risco e kill-switch persistido."""
+    """Configuracao tipada de guardas operacionais e kill-switch."""
 
     enabled: bool = True
-    stop_loss_pct: float = 0.02
-    max_drawdown_pct: float = 0.03
-    max_trades_per_session: int = 40
-    max_consecutive_losses: int = 3
-    cooldown_seconds: float = 300.0
     kill_switch_active: bool = False
 
 
@@ -250,11 +257,6 @@ def parse_sections(
         ),
         "kill_switch": KillSwitchSettings(
             enabled=bool(brakes_cfg.get("enabled", True)),
-            stop_loss_pct=float(brakes_cfg.get("stop_loss_pct", 0.02)),
-            max_drawdown_pct=float(brakes_cfg.get("max_drawdown_pct", 0.03)),
-            max_trades_per_session=int(brakes_cfg.get("max_trades_per_session", 40)),
-            max_consecutive_losses=int(brakes_cfg.get("max_consecutive_losses", 3)),
-            cooldown_seconds=float(brakes_cfg.get("cooldown_seconds", 300.0)),
             kill_switch_active=bool(brakes_cfg.get("kill_switch_active", False)),
         ),
         "research": ResearchSettings(

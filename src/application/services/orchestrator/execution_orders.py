@@ -174,20 +174,19 @@ async def place_order(
     if metrics and metrics.get("candle_close") is not None:
         close_t = float(metrics["candle_close"])
         prop_spot = (params.get("_laya_spot_guard") or {}).get("proposal_spot")
-        prop_txt = f"{float(prop_spot):.4f}" if prop_spot is not None else "n/a"
         spot = getattr(contract, "entry_spot", None)
-        spot_txt = f"{float(spot):.4f}" if spot is not None else "pending"
-        diff_txt = f"{float(spot) - close_t:+.4f}" if spot is not None else "n/a"
-        logger.info(
-            "EXEC_SPOT | %s %s | close_t=%.4f | prop_spot=%s | entry_spot=%s | diff=%s",
-            symbol,
-            direction.name,
-            close_t,
-            prop_txt,
-            spot_txt,
-            diff_txt,
-        )
-        if spot is None:
+        if spot is not None:
+            prop_txt = f"{float(prop_spot):.4f}" if prop_spot is not None else "n/a"
+            logger.info(
+                "EXEC_SPOT | %s %s | close_t=%.4f | prop_spot=%s | entry_spot=%.4f | diff=%+.4f",
+                symbol,
+                direction.name,
+                close_t,
+                prop_txt,
+                float(spot),
+                float(spot) - close_t,
+            )
+        else:
             pending = vars(executor.orch).setdefault("_pending_exec_spot", {})
             if isinstance(pending, dict):
                 pending[int(contract.contract_id)] = (

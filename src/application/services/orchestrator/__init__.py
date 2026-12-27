@@ -45,6 +45,7 @@ from src.infrastructure.state.trading_state import TradingState
 from src.infrastructure.telemetry.metrics_server import MetricsServer
 from src.infrastructure.telemetry.otel_auto import configure_otel_auto_instrumentation
 from src.infrastructure.telemetry.otel_business_instrumentor import BusinessMetricsInstrumentor
+from src.presentation.terminal.log_context import bind_log_context
 
 
 class Orchestrator:
@@ -68,6 +69,7 @@ class Orchestrator:
         self.market_ws = WebSocketManager("", request_timeout=timeout)
         self.market_ws._request_history = self.ws._request_history
         self.anchor, self.symbols = normalize_symbols_and_anchor(config)
+        bind_log_context(cycle_id=0, symbol=self.anchor)
         data_cfg = dict(config.get("data_handler") or {})
         self.stream = StreamHandler(
             self.market_ws,

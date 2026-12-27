@@ -38,7 +38,7 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     assert settings["laya"]["context_candles"] == 6
     assert settings["laya"]["indicators"]["bars_window"] == 250
     assert settings["laya"]["virtual_loss"] == {
-        "enabled": True,
+        "enabled": False,
         "threshold": 2,
         "mode": "consecutive",
         "reset_on_demo_settle": True,
@@ -48,6 +48,18 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     assert settings["orchestrator"]["execution"]["max_adverse_spot_slippage_atr"] == 0.15
     assert risk["recovery"]["method"] == "loss_plus_win"
     assert "stop_loss_pct" not in params and "max_drawdown_pct" not in params
+    forbidden_stop_loss_keys = {
+        "stop_loss_pct",
+        "max_daily_loss_pct",
+        "max_drawdown_pct",
+        "max_consecutive_losses",
+        "cooldown_seconds",
+        "max_trades_per_session",
+        "max_trades_per_day",
+        "daily_timezone",
+    }
+    assert forbidden_stop_loss_keys.isdisjoint(params)
+    assert forbidden_stop_loss_keys.isdisjoint(risk.get("brakes", {}))
     assert risk["recovery"]["max_stake_pct"] == 0.01
     assert 0 < kelly["base_pct"] <= kelly["max_base_pct"] <= params["max_stake_pct"] <= 0.05
     first = sizing_from_config(10_000, 0.65, 0.78, 0, risk, initial=True)

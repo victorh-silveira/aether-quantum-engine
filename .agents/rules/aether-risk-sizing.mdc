@@ -28,6 +28,7 @@ O modo `demo_probe` usa conta demo USD autenticada. O perfil `demo-live` aplica 
 ## 4. Limites Inegociaveis
 - Proibido ultrapassar o teto absoluto de **5.00% da banca** por ordem.
 - Proibido remover travas de saldo minimo ou validacoes de integridade de payout.
+- Proibido inserir qualquer forma de stop loss (por sessao, data/dia, horario, drawdown, perdas consecutivas, cooldown ou limite de trades) em codigo, configuracao ou testes.
 
 ## 5. Regras de stake e cotação
 - Confira saldo, payout e derrapagem na proposta final. Na confirmação do estudo, exija edge estritamente positivo.

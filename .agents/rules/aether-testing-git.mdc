@@ -25,6 +25,7 @@ Regra inviolavel de verificacao automatizada, qualidade estatica, higiene de rep
 - **Organizacao de Utilitarios:** Centralizar scripts auxiliares exclusivamente sob `scripts/` e `tools/`.
 - **Arvore Limpa:** Proibido manter ou commitar arquivos temporarios, artefatos residuais ou codigo morto na arvore versionada.
 - **Integridade Visual:** Zero emojis em testes, codigo-fonte, logs, documentacao ou mensagens de commit.
+- **Proibicao de Stop Loss:** Proibido criar testes ou fixtures que exijam ou validem stop loss por sessao, data/dia, horario, drawdown, perdas consecutivas, cooldown ou limite de trades.
 
 ## 5. Validação de contratos por camada
 1. Identifique o ponto de entrada, o caso de uso, a porta e o resultado esperado pelo consumidor.

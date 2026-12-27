@@ -40,7 +40,19 @@ def process_contract_outcome(
         or getattr(contract, "stake", 0.0)
         or 0.0
     )
-    orch.risk_manager.on_trade_settled(c_id, float(profit), symbol=str(sym))
+    od = orch.__dict__
+    orig_cycle = (
+        (od.get("_contract_cycle") or {}).get(c_id)
+        or od.get("_last_result_cycle_id", 0)
+        or od.get("_active_cycle_id", 0)
+        or 0
+    )
+    prev_cid, prev_sym = get_log_context()
+    bind_log_context(cycle_id=int(orig_cycle), symbol=str(sym))
+    try:
+        orch.risk_manager.on_trade_settled(c_id, float(profit), symbol=str(sym))
+    finally:
+        restore_log_context(prev_cid, prev_sym)
     orch._cluster_results.append({"symbol": sym, "profit": profit})
     orch._last_result_cycle_id = orch._contract_cycle.pop(c_id, 0)
     orch._last_settlement_outcome = "WIN" if profit > 0.0 else ("LOSS" if profit < 0.0 else "FLAT")

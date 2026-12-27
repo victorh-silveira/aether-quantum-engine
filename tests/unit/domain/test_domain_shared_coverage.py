@@ -76,15 +76,6 @@ def test_risk_manager_open_settle_and_restore_branches():
         "peak_session_profit": 9.5,
         "pending_loss": 0.0,
         "recovery_losses": 0,
-        "consecutive_losses": 0,
-        "last_loss_epoch": None,
-        "daily_timezone": "America/Sao_Paulo",
-        "daily_date": exported["daily_date"],
-        "daily_initial_bankroll": 500.0,
-        "daily_realized_pnl": 9.5,
-        "daily_opened_trade_count": 1,
-        "daily_settled_trade_count": 1,
-        "opened_contract_ids": [101],
         "paroli_step": 1,
         "paroli_last_stake": 10.0,
         "paroli_last_profit": 9.5,
@@ -102,6 +93,24 @@ def test_risk_manager_open_settle_and_restore_branches():
     assert rm.initial_bankroll == 750.0
     assert rm.total_session_profit == 12.0
     assert rm.peak_session_profit == 15.0
+
+    rm.restore_state("invalido")  # type: ignore[arg-type]
+    assert rm.state_corrupted is True
+    rm.restore_state({"initial_bankroll": True})
+    rm_no_logger = RiskManager({"params": {"stake_min": 1.0}})
+    rm_no_logger.restore_state("invalido")  # type: ignore[arg-type]
+    assert rm_no_logger.state_corrupted is True
+    for bad in (
+        {"initial_bankroll": True},
+        {"initial_bankroll": -1.0},
+        {"recovery_losses": -1},
+        {"settled_contract_ids": "nao_lista"},
+        {"settled_contract_ids": [True]},
+        {"settled_contract_ids": [1, 1]},
+    ):
+        rm_bad = RiskManager({"params": {"stake_min": 1.0}})
+        rm_bad.restore_state(bad)
+        assert rm_bad.state_corrupted is True
 
 
 def test_technical_indicators_flat_series_covers_zero_tr_and_std():
