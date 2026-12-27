@@ -36,8 +36,8 @@
       ],
       "schema_version": "dataset-m1-v2",
       "feature_version": "fv-m1-v1",
-      "baseline_artifact_dir": "",
-      "model_artifact_dir": "",
+      "baseline_artifact_dir": "config/models/r10_m1_v1/artifact_baseline",
+      "model_artifact_dir": "config/models/r10_m1_v1/artifact_with_laya",
       "store_path": "artifacts/unified_shadow/records.jsonl",
       "enforce_artifact_for_demo": false
     },

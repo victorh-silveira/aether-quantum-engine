@@ -1,0 +1,51 @@
+{
+  "avg_payout_net_call": 0.78,
+  "avg_payout_net_put": 0.78,
+  "avg_quote_delay_seconds": 6.127648511370599,
+  "avg_slippage_atr": 0.0,
+  "coverage": {
+    "coverage_ratio": 0.044325481798715205,
+    "duplicate_boundaries": 0,
+    "eligible_missing_boundaries": 4463,
+    "expected_boundaries": 4670,
+    "ineligible_boundaries": 1,
+    "missing_boundaries": 4463,
+    "observed_boundaries": 207
+  },
+  "decision_count": 207,
+  "experiment_id": "R10-M1-REAL-20261227",
+  "feature_version": "fv-m1-v1",
+  "gap_as_loss_sensitivity": {
+    "eligible_missing_boundaries": 4463,
+    "observed_pnl_units": 0,
+    "penalized_pnl_units": -4463.0
+  },
+  "label_distribution": {
+    "CALL": 109,
+    "EMPATE": 0,
+    "PUT": 97
+  },
+  "manifest_digest": "76cc63720924eb0f5cded4ea5675c9d2881562505aaba6f7c55e1333da2bb5b5",
+  "max_quote_delay_seconds": 12.88427186012268,
+  "max_slippage_atr": 0.0,
+  "missing_quotes": 0,
+  "missing_settlements": 207,
+  "missing_ticks": 1,
+  "model_revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+  "null_counts": {
+    "decisions": 0,
+    "executions": 1035,
+    "labels": 208,
+    "quotes": 0,
+    "ticks": 4
+  },
+  "proxy_vs_official": {
+    "agreement_rate": 0.0,
+    "diverged": 0,
+    "matched": 0,
+    "total": 0
+  },
+  "rubric_version": "contract-m1-v1",
+  "schema_version": "dataset-m1-v2",
+  "symbol": "R_10"
+}

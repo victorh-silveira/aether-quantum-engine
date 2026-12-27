@@ -1,6 +1,11 @@
 """Telemetria de comparação para decisões demo."""
 
+import time
+from math import isfinite
+
+from src.application.services.orchestrator.contract_observer import load_rubric_config
 from src.application.services.orchestrator.cycle_indicators_logger import log_laya_cycle_decision
+from src.application.services.orchestrator.unified_shadow_runtime import UnifiedShadowRuntime
 from src.domain.models.laya_execution import laya_cycle_granularity
 from src.domain.risk.laya_edge import has_positive_edge
 from src.domain.services.laya_bollinger_policy import bollinger_consensus
@@ -152,3 +157,52 @@ def record_inference(orch, decision, symbol, gran):
             direction=decision.direction.name,
             stake_usd=0.0,
         )
+
+
+def evaluate_enforced_demo_ev(orch, fv, decision, sizing) -> str | None:
+    """Valida EV conservador via artefato calibrado quando enforce_artifact_for_demo=True."""
+    orch_dict = orch.__dict__
+    cfg = orch_dict.get("config") or {}
+    us_cfg = dict((cfg.get("laya") or {}).get("unified_shadow") or {})
+    if not bool(us_cfg.get("enforce_artifact_for_demo", False)):
+        return None
+    runtime = orch_dict.get("_unified_shadow_runtime")
+    if runtime is None:
+        observer = orch_dict.get("contract_observer")
+        runtime = getattr(observer, "unified_shadow", None)
+    if runtime is None:
+        try:
+            rubric = load_rubric_config()
+            runtime = UnifiedShadowRuntime.from_config(
+                cfg, rubric_version=rubric.rubric_version, rubric_hash=rubric.rubric_hash
+            )
+            orch._unified_shadow_runtime = runtime
+        except Exception:
+            reason = "ev_runtime_indisponivel"
+            orch.logger.info("SKIP | %s | dir=%s | motivo=%s", decision.symbol, decision.direction.name, reason)
+            return reason
+    captured_at = orch_dict.get("_last_quote_captured_at")
+    quote_age = (
+        max(0.0, time.time() - float(captured_at))
+        if isinstance(captured_at, (int, float)) and not isinstance(captured_at, bool) and isfinite(float(captured_at))
+        else float("inf")
+    )
+    payout_net = float(getattr(sizing, "payout_rate", 0.0) or 0.0)
+    ev = runtime.decide_demo_ev(
+        indicators=fv,
+        score_call=float(decision.prob_call),
+        score_put=float(decision.prob_put),
+        payout_net_call=payout_net,
+        payout_net_put=payout_net,
+        quote_age_seconds=quote_age,
+    )
+    if ev.action == "ABSTAIN":
+        reason = f"ev_demo:{ev.reason}"
+    elif ev.action != decision.direction.name:
+        reason = f"ev_direcao_divergente:{ev.action}"
+    else:
+        return None
+    orch.logger.info("SKIP | %s | dir=%s | motivo=%s", decision.symbol, decision.direction.name, reason)
+    if (inst := orch_dict.get("business_instrumentor")) is not None:
+        inst.record_cycle(str(decision.symbol), is_execution=False, reason=reason)
+    return reason

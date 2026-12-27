@@ -1,0 +1,214 @@
+{
+  "artifact_digest": "79f72539fc81f0fd202a43ed4ad09b5b5263958be0c2fe1cfd23aed400acf73a",
+  "artifacts": {
+    "baseline": {
+      "digest": "95ad6cf80b80d5a7cd8d65ac71cc0e119db5cec9518aee96f48465ba046409e6",
+      "parity_ok": true
+    },
+    "champion": {
+      "digest": "79f72539fc81f0fd202a43ed4ad09b5b5263958be0c2fe1cfd23aed400acf73a",
+      "parity_ok": true
+    },
+    "with_laya": {
+      "digest": "c119d6592e257feeedf8273e1317813aac0b2e7a21b7ce47bbd99b465201255f",
+      "parity_ok": true
+    }
+  },
+  "bootstrap_vs_abstain": {
+    "alpha": 0.05,
+    "blocks": 1,
+    "ci_high": 0.0,
+    "ci_low": 0.0,
+    "mean_diff": 0.0,
+    "replicas": 500
+  },
+  "bootstrap_vs_without_laya": {
+    "alpha": 0.05,
+    "blocks": 1,
+    "ci_high": 0.0,
+    "ci_low": 0.0,
+    "mean_diff": 0.0,
+    "replicas": 500
+  },
+  "calibration": {
+    "gbm_with_laya": {
+      "bins": [
+        {
+          "bin_high": 0.6000000000000001,
+          "bin_low": 0.4,
+          "count": 47,
+          "empirical_rate": 0.44680851063829785,
+          "mean_pred": 0.5474077642352883
+        },
+        {
+          "bin_high": 0.8,
+          "bin_low": 0.6000000000000001,
+          "count": 4,
+          "empirical_rate": 0.5,
+          "mean_pred": 0.6150311996850096
+        }
+      ],
+      "brier_after": 0.529973346254598,
+      "brier_before": 0.8138367356747717,
+      "ece": 0.1017311709372272,
+      "log_loss_after": 0.7341117641469119,
+      "log_loss_before": 1.2028233576872156,
+      "temperature": 6.879040239342709
+    },
+    "gbm_without_laya": {
+      "bins": [
+        {
+          "bin_high": 0.6000000000000001,
+          "bin_low": 0.4,
+          "count": 45,
+          "empirical_rate": 0.4888888888888889,
+          "mean_pred": 0.5474333655878597
+        },
+        {
+          "bin_high": 0.8,
+          "bin_low": 0.6000000000000001,
+          "count": 6,
+          "empirical_rate": 0.6666666666666666,
+          "mean_pred": 0.6160833792882435
+        }
+      ],
+      "brier_after": 0.5342265977159824,
+      "brier_before": 0.849420563506585,
+      "ece": 0.057607866190671105,
+      "log_loss_after": 0.7405387003814916,
+      "log_loss_before": 1.3052142339518344,
+      "temperature": 7.198751248295747
+    },
+    "logistic_with_laya": {
+      "bins": [
+        {
+          "bin_high": 0.6000000000000001,
+          "bin_low": 0.4,
+          "count": 42,
+          "empirical_rate": 0.40476190476190477,
+          "mean_pred": 0.5481251146260219
+        },
+        {
+          "bin_high": 0.8,
+          "bin_low": 0.6000000000000001,
+          "count": 9,
+          "empirical_rate": 0.6666666666666666,
+          "mean_pred": 0.6126324881559109
+        }
+      ],
+      "brier_after": 0.5067970672351675,
+      "brier_before": 0.6682057564207421,
+      "ece": 0.12759926315470038,
+      "log_loss_after": 0.7034415890177739,
+      "log_loss_before": 0.9295051847988094,
+      "temperature": 5.358039769555017
+    },
+    "logistic_without_laya": {
+      "bins": [
+        {
+          "bin_high": 0.6000000000000001,
+          "bin_low": 0.4,
+          "count": 49,
+          "empirical_rate": 0.40816326530612246,
+          "mean_pred": 0.5439638741760215
+        },
+        {
+          "bin_high": 0.8,
+          "bin_low": 0.6000000000000001,
+          "count": 2,
+          "empirical_rate": 0.5,
+          "mean_pred": 0.6075350292294129
+        }
+      ],
+      "brier_after": 0.5185540047240454,
+      "brier_before": 0.7133747564393638,
+      "ece": 0.1346921547663506,
+      "log_loss_after": 0.7176505744432033,
+      "log_loss_before": 0.9794980300002416,
+      "temperature": 5.988513179356709
+    },
+    "naive_bayes_with_laya": {
+      "bins": [
+        {
+          "bin_high": 0.6000000000000001,
+          "bin_low": 0.4,
+          "count": 13,
+          "empirical_rate": 0.38461538461538464,
+          "mean_pred": 0.5477807889730448
+        },
+        {
+          "bin_high": 0.8,
+          "bin_low": 0.6000000000000001,
+          "count": 31,
+          "empirical_rate": 0.41935483870967744,
+          "mean_pred": 0.6922109423823373
+        },
+        {
+          "bin_high": 1.0,
+          "bin_low": 0.8,
+          "count": 7,
+          "empirical_rate": 0.5714285714285714,
+          "mean_pred": 0.8194766158213852
+        }
+      ],
+      "brier_after": 0.6445128561193088,
+      "brier_before": 1.1041751862554263,
+      "ece": 0.24149070159317124,
+      "log_loss_after": 0.9206057086380403,
+      "log_loss_before": 5.16965690838139,
+      "temperature": 10.0
+    },
+    "naive_bayes_without_laya": {
+      "bins": [
+        {
+          "bin_high": 0.6000000000000001,
+          "bin_low": 0.4,
+          "count": 14,
+          "empirical_rate": 0.42857142857142855,
+          "mean_pred": 0.5492380956822772
+        },
+        {
+          "bin_high": 0.8,
+          "bin_low": 0.6000000000000001,
+          "count": 30,
+          "empirical_rate": 0.4,
+          "mean_pred": 0.6926239010351473
+        },
+        {
+          "bin_high": 1.0,
+          "bin_low": 0.8,
+          "count": 7,
+          "empirical_rate": 0.5714285714285714,
+          "mean_pred": 0.8175597148979195
+        }
+      ],
+      "brier_after": 0.6421041614679106,
+      "brier_before": 1.100266021969812,
+      "ece": 0.23903859558611246,
+      "log_loss_after": 0.9168074554740993,
+      "log_loss_before": 5.095003834825604,
+      "temperature": 10.0
+    }
+  },
+  "champion": "logistic_with_laya",
+  "dataset_coverage": {
+    "eligible_rows": 206,
+    "expected_boundaries": 4670,
+    "ineligible_rows": 1,
+    "missing_boundaries": 4463,
+    "total_rows": 207
+  },
+  "gap_as_loss_sensitivity": {
+    "missing_boundaries": 4463,
+    "observed_pnl_units": 0.0,
+    "penalized_pnl_units": -4463.0,
+    "penalized_return_per_cycle": -0.9889208951916685
+  },
+  "label_source_breakdown": {
+    "official_label_count": 0,
+    "proxy_label_count": 206
+  },
+  "negative_result": true,
+  "parity_ok": true,
+  "selection_policy": "cal_log_loss_confirm_isolated"
+}
