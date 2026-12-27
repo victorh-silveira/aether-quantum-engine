@@ -21,7 +21,7 @@ from src.domain.models.market_data import Candle
 from src.infrastructure.inference.laya_context import rubric_version
 from src.infrastructure.inference.laya_decision_adapter import LayaDecisionAdapter, reverse_direction_questions
 from src.infrastructure.inference.laya_fingerprint import laya_model_version
-from src.infrastructure.inference.laya_rubric import contract_questions
+from src.infrastructure.inference.laya_rubric import contract_questions, load_rubric_config
 from src.infrastructure.m1_shadow_feed import ShadowQuoteDataError, observe, ticks
 from src.infrastructure.market.contract_archive import ContractArchive
 from src.infrastructure.telemetry.otel_tracer import current_trace_id
@@ -57,12 +57,12 @@ class Observer:
         self.queue: asyncio.Queue[Signal] = asyncio.Queue(maxsize=1)
         self.market, self.broker = orch.market_ws, orch.ws
         self.authenticated = lambda: orch.trade_handler.laya_demo_account_id
-        self.panel: ContractPanel | None = None
-        self.settlement: asyncio.Task[None] | None = None
+        self.panel, self.settlement = None, None
         self._on_payout = getattr(
             getattr(getattr(orch, "business_metrics", None), "runtime", None), "record_quote_payout", None
         )
-        self.unified_shadow = UnifiedShadowRuntime.from_config(self.config, rubric_version=rubric, rubric_hash=rubric)
+        r_hash = load_rubric_config().rubric_hash
+        self.unified_shadow = UnifiedShadowRuntime.from_config(self.config, rubric_version=rubric, rubric_hash=r_hash)
 
     async def bind(self, epoch: int, contract_id: int) -> None:
         """Correlaciona somente compras confirmadas pelo motor operacional."""

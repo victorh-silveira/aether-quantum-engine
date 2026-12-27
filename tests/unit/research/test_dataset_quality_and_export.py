@@ -439,3 +439,54 @@ def test_build_tables_canonical_features_explicit_nulls_and_backup_restore(tmp_p
     first_parquet = next(backup_dir.rglob("*.parquet"))
     first_parquet.write_bytes(b"corrupted")
     assert verify_snapshot_files(manifest, backup_dir) is False
+
+
+def test_real_laya_shadow_samples_payload_missing_label_and_resolve_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Valida formato real laya_shadow_samples, rotulo ausente e resolucao de DSN."""
+    from src.domain.features.schema import LEGACY_TO_SEMANTIC
+
+    ep1 = 1_798_055_160
+    indicators = dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0)
+    rows = [
+        {
+            "epoch": ep1,
+            "payload": {
+                "indicators": indicators,
+                "original_scores": [0.55, 0.45],
+                "pair": {"call": {"payout": 1.78}, "put": {"payout": 1.78}},
+                "entry": [ep1 + 1, 5000.0],
+                "exit": [ep1 + 60, 5001.0],
+                "latency": 0.4,
+                "original": "CALL",
+                "signature": "sig-1",
+            },
+        },
+        {
+            "epoch": ep1 + 60,
+            "payload": {
+                "indicators": indicators,
+                "original_scores": [0.45, 0.55],
+                "pair": {"call": {"payout": 1.78}, "put": {"payout": 1.78}},
+                "latency": 0.5,
+                "original": "PUT",
+            },
+        },
+    ]
+    tables = export_research_dataset._build_tables_from_samples(
+        rows, symbol="R_10", feature_version="fv-m1-v1", rubric_version="contract-m1-v1"
+    )
+    assert tables["labels"][0]["proxy_label"] == "CALL"
+    assert tables["labels"][0]["eligible"] is True
+    assert tables["labels"][1]["proxy_label"] is None
+    assert tables["labels"][1]["eligible"] is False
+    assert tables["labels"][1]["ineligible_reason"] == "missing_label"
+    assert tables["decisions"][0]["direction"] == "CALL"
+
+    monkeypatch.delenv("AETHER_PG_DSN", raising=False)
+    monkeypatch.delenv("AETHER_PG_PASSWORD", raising=False)
+    assert (
+        export_research_dataset.resolve_timescale_dsn({"dsn": "postgresql://u:p@h:5432/db"})
+        == "postgresql://u:p@h:5432/db"
+    )
+    monkeypatch.setenv("AETHER_PG_DSN", "postgresql://env:pw@localhost:5432/aether")
+    assert export_research_dataset.resolve_timescale_dsn(None) == "postgresql://env:pw@localhost:5432/aether"

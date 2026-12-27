@@ -150,6 +150,8 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     if (brake_reason := risk_brakes_block_reason(orch, quote_phase="decision")) is not None:
         orch.logger.info("SKIP | %s %s | dir=%s | motivo=%s", symbol, tf, decision.direction.name, brake_reason)
         return laya_study_cycle.veto(orch, brake_reason)
+    if (ev_veto := laya_cycle_audit.evaluate_enforced_demo_ev(orch, fv, decision, sizing)) is not None:
+        return laya_study_cycle.veto(orch, ev_veto)
     stake = sizing.stake
     stake_pct = (stake / balance) if balance > 0.0 else 0.0
     if (inst := getattr(orch, "business_instrumentor", None)) is not None:

@@ -2,6 +2,11 @@
 
 from typing import Any
 
+from src.infrastructure.inference.rubric_config import load_rubric_config
+
+
+__all__ = ["contract_questions", "laya_questions", "load_rubric_config"]
+
 
 def laya_questions(period_seconds: int) -> dict[str, Any]:
     """Monta o alvo na escala das velas que compõem a entrada."""
