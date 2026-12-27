@@ -185,6 +185,7 @@ async def main(*, shadow_m1: bool = False, cli: bool = False) -> int:
         if config["trading"]["mode"] != "demo" or config["data_handler"]["micro_granularity"] != 60:
             raise ValueError("A comparação em sombra exige demo M1")
         config = {**config, "laya": {**config["laya"], "execution_mode": "shadow"}}
+        logger.info("SHADOW_M1_DEPRECATED | modo legado mantido apenas para paridade; use UnifiedShadowRuntime")
         logger.info("SHADOW_M1 | comparação em memória | compras bloqueadas")
     otlp_endpoint = str((config.get("telemetry") or {}).get("otlp_endpoint") or "").strip()
     if otlp_endpoint:

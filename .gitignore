@@ -69,6 +69,7 @@ ehthumbs.db
 
 # Exceções do projeto
 # Dados, modelos, pesquisa e build Rust do Aether
+artifacts/
 data/
 logs/
 *.pkl

@@ -1,6 +1,7 @@
 """Entrada causal usada na observação contratual."""
 
 from dataclasses import dataclass
+from typing import Any
 
 from src.domain.features.feature_vector import FeatureVector
 from src.domain.models.market_data import Candle
@@ -44,3 +45,37 @@ def _virtual_start(quote: dict[str, float], boundary: int, now: float) -> int:
     ):
         raise ValueError("Proposta defasada")
     return start
+
+
+def build_signal(
+    orch: Any,
+    candles: list[Candle],
+    indicators: FeatureVector | dict[str, float],
+    decision: Any,
+    *,
+    epoch: int,
+    deadline: float,
+    reference_veto: str | None,
+    sizing: tuple[float, float, bool] | None,
+    trace_id: str,
+) -> Signal:
+    """Empacota entrada causal imutavel para o observador contratual."""
+    ind: FeatureVector | tuple[tuple[str, float], ...] = (
+        indicators if isinstance(indicators, FeatureVector) else tuple(indicators.items())
+    )
+    vloss = getattr(vars(orch).get("_virtual_loss_state"), "losses", 0)
+    return Signal(
+        epoch,
+        orch._active_cycle_id,
+        tuple(candles),
+        ind,
+        (decision.prob_call, decision.prob_put),
+        decision.direction.name,
+        decision.signal_signature,
+        float(orch.state.balance),
+        deadline,
+        reference_veto,
+        vloss,
+        sizing,
+        trace_id,
+    )
