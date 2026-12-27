@@ -40,6 +40,24 @@ def test_validate_table_rows_and_calendar_boundaries() -> None:
     with pytest.raises(ValueError, match="Rotulo invalido"):
         validate_table_rows("labels", [{**valid_label, "proxy_label": "INVALID"}])
 
+    dec_row = {
+        "boundary_epoch": 60,
+        "symbol": "R_10",
+        "feature_version": "fv-m1-v1",
+        "feature_hash": "fh",
+        "rubric_version": "contract-m1-v1",
+        "rubric_hash": "rh",
+        "narrative_hash": "nh",
+        "score_call": None,
+        "score_put": None,
+        "direction": "ABSTAIN",
+        "decision_reason": "missing_features",
+        "eligible": False,
+    }
+    validate_table_rows("decisions", [dec_row, dec_row], allow_duplicates=True)
+    with pytest.raises(ValueError, match="Fronteiras duplicadas"):
+        validate_table_rows("decisions", [dec_row, dec_row], allow_duplicates=False)
+
     with pytest.raises(ValueError, match="period_seconds"):
         calendar_expected_boundaries(60, 180, period_seconds=0)
 

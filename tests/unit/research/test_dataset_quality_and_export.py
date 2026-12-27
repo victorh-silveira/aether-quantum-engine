@@ -199,6 +199,7 @@ def test_five_table_parquet_export_polars_reopen_and_quality_report(tmp_path: Pa
 
     report = build_dataset_quality_report(manifest, tables, accounting=accounting)
     assert report["label_distribution"] == {"CALL": 1, "PUT": 0, "EMPATE": 1}
+    assert report["avg_payout_net_put"] == pytest.approx(0.78)
     assert report["missing_quotes"] == 1
     assert report["missing_settlements"] == 1
     assert report["gap_as_loss_sensitivity"]["eligible_missing_boundaries"] == 1
@@ -220,6 +221,7 @@ def test_five_table_parquet_export_polars_reopen_and_quality_report(tmp_path: Pa
 async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cobre ramo de telemetria quando business_instrumentor nao possui runtime."""
     from src.application.services.orchestrator import trading_cycle_entry as cycle
+    from src.domain.features.schema import LEGACY_TO_SEMANTIC
     from src.domain.models.laya_decision import LayaDecision
     from src.domain.models.trade import TradeDirection
     from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
@@ -228,7 +230,7 @@ async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch: pyt
     boundary = 1_764_000_000
     monkeypatch.setattr("time.time", lambda: boundary + 1)
     decision = LayaDecision("R_10", TradeDirection.CALL, 0.65, 0.65, 0.35, 0.65, 1, {})
-    snapshot = SimpleNamespace(to_dict=lambda: {"close": 100.0}, atr_14=1.0)
+    snapshot = SimpleNamespace(to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0), atr_14=1.0)
     monkeypatch.setattr(cycle, "compute_indicators", lambda *_: snapshot)
     monkeypatch.setattr(cycle.laya_cycle_audit, "apply_demo_decision_policy", lambda *a: (decision, None))
     monkeypatch.setattr(cycle, "log_laya_cycle_decision", MagicMock())
@@ -332,3 +334,108 @@ def test_export_research_dataset_main_cli(tmp_path: Path, monkeypatch: pytest.Mo
         AsyncMock(return_value={"experiment_id": "cli-1"}),
     ):
         export_research_dataset.main()
+
+
+def test_build_tables_canonical_features_explicit_nulls_and_backup_restore(tmp_path: Path) -> None:
+    """Garante features canonicas em decisions, nulos explicitos, bloqueio de duplicidade e backup."""
+    import shutil
+
+    from src.domain.features.schema import CANONICAL_FEATURE_ORDER
+
+    ep1 = 1_764_000_000
+    ep2 = 1_764_000_060
+    ep3 = 1_764_000_120
+    full_feats = dict.fromkeys(CANONICAL_FEATURE_ORDER, 1.25)
+    rows = [
+        {
+            "epoch": ep1,
+            "payload": json.dumps(
+                {
+                    "features": full_feats,
+                    "score_call": 0.61,
+                    "score_put": 0.39,
+                    "direction": "CALL",
+                    "payout_net_call": 0.78,
+                    "payout_net_put": 0.78,
+                    "quote_valid": True,
+                    "entry_tick_epoch": ep1,
+                    "entry_tick": 5000.0,
+                    "exit_tick_epoch": ep1 + 60,
+                    "exit_tick": 5001.0,
+                    "ticks_complete": True,
+                    "proxy_label": "CALL",
+                    "official_label": "CALL",
+                    "stake": 1.0,
+                    "payout": 1.78,
+                    "settled": True,
+                    "pnl": 0.78,
+                    "slippage_atr": 0.01,
+                }
+            ),
+        },
+        {"epoch": ep2, "payload": json.dumps({"direction": "ABSTAIN"})},
+        {"epoch": ep3, "payload": json.dumps({"features": {"ema_3": 1.0}})},
+    ]
+    tables = export_research_dataset._build_tables_from_samples(
+        rows, symbol="R_10", feature_version="fv-m1-v1", rubric_version="contract-m1-v1"
+    )
+    assert tables["decisions"][0]["eligible"] is True
+    assert tables["decisions"][0]["ema_3"] == 1.25
+    assert len(tables["decisions"][0]["feature_hash"]) == 16
+    assert tables["decisions"][1]["eligible"] is False
+    assert tables["decisions"][1]["ema_3"] is None
+    assert tables["decisions"][1]["score_call"] is None
+    assert tables["quotes"][1]["payout_net_call"] is None
+    assert tables["quotes"][1]["quote_valid"] is False
+    assert tables["ticks"][1]["entry_tick"] is None
+    assert tables["ticks"][1]["ticks_complete"] is False
+    assert tables["labels"][1]["ineligible_reason"] == "missing_features"
+    assert tables["labels"][2]["ineligible_reason"] == "invalid_features"
+    assert tables["executions"][1]["pnl"] is None
+
+    with pytest.raises(ValueError, match="Duplicidades inexplicadas"):
+        write_dataset_snapshot(
+            root_dir=tmp_path / "dup1",
+            experiment_id="dup-1",
+            symbol="R_10",
+            tables=tables,
+            start_epoch_utc=ep1,
+            end_epoch_utc=ep3,
+            source="test",
+            schema_version=DATASET_SCHEMA_VERSION,
+            code_commit="c1",
+            config_hash="cfg",
+            feature_version="fv-m1-v1",
+            rubric_version="contract-m1-v1",
+            model_revision="rev1",
+            expected_boundaries=3,
+            observed_boundaries=3,
+            duplicate_boundaries=1,
+        )
+
+    snap_dir = tmp_path / "snap"
+    manifest = write_dataset_snapshot(
+        root_dir=snap_dir,
+        experiment_id="backup-1",
+        symbol="R_10",
+        tables=tables,
+        start_epoch_utc=ep1,
+        end_epoch_utc=ep3,
+        source="test",
+        schema_version=DATASET_SCHEMA_VERSION,
+        code_commit="c1",
+        config_hash="cfg",
+        feature_version="fv-m1-v1",
+        rubric_version="contract-m1-v1",
+        model_revision="rev1",
+        expected_boundaries=3,
+        observed_boundaries=3,
+        duplicate_boundaries=0,
+        allow_duplicates=True,
+    )
+    backup_dir = tmp_path / "backup"
+    shutil.copytree(snap_dir, backup_dir)
+    assert verify_snapshot_files(manifest, backup_dir) is True
+    first_parquet = next(backup_dir.rglob("*.parquet"))
+    first_parquet.write_bytes(b"corrupted")
+    assert verify_snapshot_files(manifest, backup_dir) is False

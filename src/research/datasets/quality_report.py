@@ -48,10 +48,15 @@ def build_dataset_quality_report(
         if lbl in label_dist:
             label_dist[str(lbl)] += 1
 
-    payouts = [
+    payouts_call = [
         float(row["payout_net_call"])
         for row in quotes
         if row.get("payout_net_call") is not None and float(row["payout_net_call"]) > 0.0
+    ]
+    payouts_put = [
+        float(row["payout_net_put"])
+        for row in quotes
+        if row.get("payout_net_put") is not None and float(row["payout_net_put"]) > 0.0
     ]
     slippages = [float(row["slippage_atr"]) for row in executions if row.get("slippage_atr") is not None]
     proxy_vs_official = summarize_proxy_vs_official([dict(r) for r in labels if r.get("official_label") is not None])
@@ -83,7 +88,8 @@ def build_dataset_quality_report(
         "missing_ticks": missing_ticks,
         "missing_settlements": missing_settlements,
         "label_distribution": label_dist,
-        "avg_payout_net_call": _mean_or_zero(payouts),
+        "avg_payout_net_call": _mean_or_zero(payouts_call),
+        "avg_payout_net_put": _mean_or_zero(payouts_put),
         "avg_slippage_atr": _mean_or_zero(slippages),
         "max_slippage_atr": max(slippages) if slippages else 0.0,
         "proxy_vs_official": proxy_vs_official,
@@ -120,7 +126,7 @@ def render_quality_report_markdown(report: Mapping[str, Any]) -> str:
         "## Distribuicao Contratual, Payout e Derrapagem",
         "",
         f"- CALL={dist['CALL']} | PUT={dist['PUT']} | EMPATE={dist['EMPATE']}",
-        f"- Payout liquido medio CALL: **{report['avg_payout_net_call']:.4f}**",
+        f"- Payout liquido medio CALL: **{report['avg_payout_net_call']:.4f}** | PUT: **{report['avg_payout_net_put']:.4f}**",
         f"- Derrapagem media: **{report['avg_slippage_atr']:.4f} ATR** (max **{report['max_slippage_atr']:.4f} ATR**)",
         f"- Proxy vs Oficial: concordancia **{pvo['agreement_rate']:.2%}** ({pvo['matched']}/{pvo['total']}, divergencias={pvo['diverged']})",
         "",

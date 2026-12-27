@@ -73,15 +73,27 @@ TABLE_REQUIRED_COLUMNS: dict[str, tuple[str, ...]] = {
 _VALID_LABELS = frozenset({"CALL", "PUT", "EMPATE"})
 
 
-def validate_table_rows(table: str, rows: Sequence[Mapping[str, Any]]) -> None:
-    """Valida colunas obrigatorias, finitude numerica e rotulos validos por tabela."""
+def validate_table_rows(
+    table: str,
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    allow_duplicates: bool = True,
+) -> None:
+    """Valida colunas obrigatorias, finitude numerica, duplicidades e rotulos validos por tabela."""
     if table not in TABLE_REQUIRED_COLUMNS:
         raise ValueError(f"Tabela desconhecida no schema: {table}")
     required = TABLE_REQUIRED_COLUMNS[table]
+    seen_epochs: set[int] = set()
+    dup_epochs: set[int] = set()
     for idx, row in enumerate(rows):
         missing = [col for col in required if col not in row]
         if missing:
             raise ValueError(f"Colunas obrigatorias ausentes em {table}[{idx}]: {missing}")
+        if not allow_duplicates and table == "decisions":
+            ep = int(row["boundary_epoch"])
+            if ep in seen_epochs:
+                dup_epochs.add(ep)
+            seen_epochs.add(ep)
         for key, val in row.items():
             if isinstance(val, (int, float)) and not isinstance(val, bool) and not isfinite(float(val)):
                 raise ValueError(f"Valor nao finito em {table}[{idx}].{key}: {val!r}")
@@ -90,6 +102,8 @@ def validate_table_rows(table: str, rows: Sequence[Mapping[str, Any]]) -> None:
                 label_val = row.get(label_key)
                 if label_val is not None and label_val not in _VALID_LABELS:
                     raise ValueError(f"Rotulo invalido em {table}[{idx}].{label_key}: {label_val!r}")
+    if dup_epochs:
+        raise ValueError(f"Fronteiras duplicadas em {table}: {sorted(dup_epochs)}")
 
 
 def calendar_expected_boundaries(

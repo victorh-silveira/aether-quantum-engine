@@ -5,12 +5,15 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+from collections.abc import Mapping
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 import asyncpg
 
+from src.domain.features.feature_vector import FeatureSchemaError, FeatureVector
+from src.domain.features.schema import CANONICAL_FEATURE_ORDER
 from src.domain.research.dataset_schema import (
     DATASET_SCHEMA_VERSION,
     calendar_expected_boundaries,
@@ -18,6 +21,42 @@ from src.domain.research.dataset_schema import (
 )
 from src.research.datasets.parquet_exporter import write_dataset_snapshot
 from src.research.datasets.quality_report import build_dataset_quality_report, write_quality_report
+
+
+def _opt_float(payload: Mapping[str, Any], key: str) -> float | None:
+    """Extrai float opcional preservando None explicito quando ausente."""
+    val = payload.get(key)
+    return None if val is None else float(val)
+
+
+def _opt_int(payload: Mapping[str, Any], key: str) -> int | None:
+    """Extrai inteiro opcional preservando None explicito quando ausente."""
+    val = payload.get(key)
+    return None if val is None else int(val)
+
+
+def _extract_canonical_features(
+    payload: Mapping[str, Any],
+    *,
+    epoch: int,
+) -> tuple[dict[str, float | None], str | None, bool, str]:
+    """Extrai as 48 features canonicas ou marca linha como inelegivel sem preencher zeros."""
+    raw_feats = payload.get("features") or payload.get("indicators")
+    eligible = bool(payload.get("eligible", True))
+    ineligible_reason = str(payload.get("ineligible_reason") or "")
+    if not isinstance(raw_feats, Mapping) or not raw_feats:
+        return dict.fromkeys(CANONICAL_FEATURE_ORDER, None), None, False, ineligible_reason or "missing_features"
+    try:
+        fv = FeatureVector.from_canonical_or_legacy(
+            raw_feats,
+            strict_canonical=True,
+            strict_legacy=True,
+            boundary_epoch=epoch,
+            feature_timestamp_epoch=float(epoch),
+        )
+    except FeatureSchemaError:
+        return dict.fromkeys(CANONICAL_FEATURE_ORDER, None), None, False, ineligible_reason or "invalid_features"
+    return dict(fv.to_canonical_dict()), fv.feature_hash(), eligible, ineligible_reason
 
 
 def _build_tables_from_samples(
@@ -37,47 +76,54 @@ def _build_tables_from_samples(
         raw_payload = row["payload"]
         payload = json.loads(raw_payload) if isinstance(raw_payload, str) else dict(raw_payload)
         ep = int(row["epoch"])
-        eligible = bool(payload.get("eligible", True))
+        feat_cols, computed_hash, eligible, ineligible_reason = _extract_canonical_features(payload, epoch=ep)
+        payout_call = _opt_float(payload, "payout_net_call")
+        payout_put = _opt_float(payload, "payout_net_put")
+        quote_valid = bool(payload.get("quote_valid", False)) and payout_call is not None and payout_put is not None
+        entry_tick = _opt_float(payload, "entry_tick")
+        exit_tick = _opt_float(payload, "exit_tick")
+        ticks_complete = bool(payload.get("ticks_complete", False)) and entry_tick is not None and exit_tick is not None
         decisions.append(
             {
                 "boundary_epoch": ep,
                 "symbol": symbol,
                 "feature_version": str(payload.get("feature_version") or feature_version),
-                "feature_hash": str(payload.get("feature_hash") or ""),
+                "feature_hash": str(payload.get("feature_hash") or computed_hash or ""),
                 "rubric_version": str(payload.get("rubric_version") or rubric_version),
                 "rubric_hash": str(payload.get("rubric_hash") or ""),
                 "narrative_hash": str(payload.get("narrative_hash") or payload.get("signal_signature") or ""),
-                "score_call": float(payload.get("score_call", 0.5)),
-                "score_put": float(payload.get("score_put", 0.5)),
+                "score_call": _opt_float(payload, "score_call"),
+                "score_put": _opt_float(payload, "score_put"),
                 "direction": str(payload.get("direction") or "ABSTAIN"),
-                "decision_reason": str(payload.get("decision_reason") or "ok"),
+                "decision_reason": str(payload.get("decision_reason") or ("ok" if eligible else ineligible_reason)),
                 "eligible": eligible,
+                **feat_cols,
             }
         )
         quotes.append(
             {
                 "boundary_epoch": ep,
                 "symbol": symbol,
-                "quote_requested_at_epoch": float(payload.get("quote_requested_at_epoch", float(ep))),
-                "quote_captured_at_epoch": float(payload.get("quote_captured_at_epoch", float(ep))),
-                "payout_net_call": float(payload.get("payout_net_call", 0.0)),
-                "payout_net_put": float(payload.get("payout_net_put", 0.0)),
-                "ask_call": float(payload.get("ask_call", 0.0)),
-                "ask_put": float(payload.get("ask_put", 0.0)),
-                "spot_call": float(payload.get("spot_call", 0.0)),
-                "spot_put": float(payload.get("spot_put", 0.0)),
-                "quote_valid": bool(payload.get("quote_valid", False)),
+                "quote_requested_at_epoch": _opt_float(payload, "quote_requested_at_epoch"),
+                "quote_captured_at_epoch": _opt_float(payload, "quote_captured_at_epoch"),
+                "payout_net_call": payout_call,
+                "payout_net_put": payout_put,
+                "ask_call": _opt_float(payload, "ask_call"),
+                "ask_put": _opt_float(payload, "ask_put"),
+                "spot_call": _opt_float(payload, "spot_call"),
+                "spot_put": _opt_float(payload, "spot_put"),
+                "quote_valid": quote_valid,
             }
         )
         ticks_rows.append(
             {
                 "boundary_epoch": ep,
                 "symbol": symbol,
-                "entry_tick_epoch": int(payload.get("entry_tick_epoch", ep)),
-                "entry_tick": float(payload.get("entry_tick", 0.0)),
-                "exit_tick_epoch": int(payload.get("exit_tick_epoch", ep + 60)),
-                "exit_tick": float(payload.get("exit_tick", 0.0)),
-                "ticks_complete": bool(payload.get("ticks_complete", False)),
+                "entry_tick_epoch": _opt_int(payload, "entry_tick_epoch"),
+                "entry_tick": entry_tick,
+                "exit_tick_epoch": _opt_int(payload, "exit_tick_epoch"),
+                "exit_tick": exit_tick,
+                "ticks_complete": ticks_complete,
             }
         )
         labels.append(
@@ -88,7 +134,7 @@ def _build_tables_from_samples(
                 "official_label": payload.get("official_label"),
                 "tie_rule": "tie_loses_both_sides",
                 "eligible": eligible,
-                "ineligible_reason": str(payload.get("ineligible_reason") or ""),
+                "ineligible_reason": ineligible_reason,
             }
         )
         executions.append(
@@ -97,11 +143,11 @@ def _build_tables_from_samples(
                 "symbol": symbol,
                 "contract_id": payload.get("contract_id"),
                 "action": str(payload.get("action") or "ABSTAIN"),
-                "stake": float(payload.get("stake", 0.0)),
-                "payout": float(payload.get("payout", 0.0)),
+                "stake": _opt_float(payload, "stake"),
+                "payout": _opt_float(payload, "payout"),
                 "settled": bool(payload.get("settled", False)),
-                "pnl": float(payload.get("pnl", 0.0)),
-                "slippage_atr": float(payload.get("slippage_atr", 0.0)),
+                "pnl": _opt_float(payload, "pnl"),
+                "slippage_atr": _opt_float(payload, "slippage_atr"),
                 "execution_reason": str(payload.get("execution_reason") or ""),
             }
         )
@@ -170,6 +216,7 @@ async def export_from_timescale(
         duplicate_boundaries=accounting.duplicate_boundaries,
         ineligible_boundaries=accounting.ineligible_boundaries,
         validate_schema=True,
+        allow_duplicates=False,
     )
     report = build_dataset_quality_report(manifest, tables, accounting=accounting)
     json_report, md_report = write_quality_report(report, root_dir, experiment_id)

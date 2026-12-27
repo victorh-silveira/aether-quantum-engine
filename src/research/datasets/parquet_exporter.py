@@ -87,14 +87,17 @@ def write_dataset_snapshot(
     duplicate_boundaries: int = 0,
     ineligible_boundaries: int = 0,
     artifact_version: str = "",
-    validate_schema: bool = False,
+    validate_schema: bool = True,
+    allow_duplicates: bool = False,
 ) -> DatasetManifest:
     """Exporta todas as tabelas Parquet e persiste manifesto JSON verificavel."""
+    if not allow_duplicates and duplicate_boundaries > 0:
+        raise ValueError(f"Duplicidades inexplicadas detectadas: {duplicate_boundaries}")
     file_hashes: dict[str, str] = {}
     table_row_counts: dict[str, int] = {}
     for table_name, rows in tables.items():
         if validate_schema:
-            validate_table_rows(table_name, rows)
+            validate_table_rows(table_name, rows, allow_duplicates=allow_duplicates)
         table_row_counts[table_name] = len(rows)
         written = export_partitioned_parquet(rows, root_dir, table_name)
         for rel_name, path in written.items():
