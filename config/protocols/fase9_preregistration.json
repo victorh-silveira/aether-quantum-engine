@@ -1,0 +1,43 @@
+{
+  "protocol_id": "fase9-confirmacao-prospectiva-v1",
+  "status": "PENDENTE_TEMPORAL",
+  "created_date": "2026-12-26",
+  "symbol": "R_10",
+  "granularity_seconds": 60,
+  "hypothesis": "Politica calibrada com EV conservador (margem >= 0.02) supera abstencao e baseline sem Laya em retorno por ciclo fora da amostra durante 28 dias continuos.",
+  "artifact_hash": "PENDENTE_CONGELAMENTO_POS_PR4",
+  "schema_version": "ds-m1-v1",
+  "feature_version": "fv-m1-v1",
+  "rubric_version": "contract-m1-v1",
+  "model_revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+  "policies": [
+    "abstain",
+    "baseline_without_laya",
+    "model_with_laya",
+    "laya_raw"
+  ],
+  "min_ev_margin": 0.02,
+  "virtual_gate_thresholds": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "confirmation_days": 28,
+  "purge_seconds": 75,
+  "primary_metric": "return_per_cycle_ci95_low_vs_abstain",
+  "automatic_promotion": false,
+  "criteria": {
+    "min_days": 28,
+    "min_coverage": 0.95,
+    "min_entries": 300,
+    "min_ci95_low": 0.0,
+    "require_better_calibration_than_baseline": true,
+    "max_ece": 0.03,
+    "min_ece_bin_support": 200,
+    "max_drawdown_pct": 0.02,
+    "max_p99_decision_ms": 10000.0,
+    "min_reconciliation_rate": 1.0,
+    "max_unrecorded_critical_gaps": 0
+  }
+}
