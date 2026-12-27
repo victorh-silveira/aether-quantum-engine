@@ -153,8 +153,8 @@
     "granularity": 86400,
     "history_bars": 250,
     "micro_granularity": 60,
-    "micro_history_bars": 250,
-    "micro_fetch_count": 250,
+    "micro_history_bars": 251,
+    "micro_fetch_count": 251,
     "min_required_points": 64,
     "mini_granularity": 60,
     "mini_history_bars": 120,
@@ -278,7 +278,7 @@
       "cooldown_seconds": 300.0,
       "max_quote_age_decision_seconds": 2.0,
       "max_quote_age_send_seconds": 3.0,
-      "max_tick_age_seconds": 2.0,
+      "max_tick_age_seconds": 5.0,
       "required_candles": 250,
       "kill_switch_active": false
     }

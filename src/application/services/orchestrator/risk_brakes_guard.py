@@ -48,7 +48,14 @@ def _has_data_gap(orch: Any, cfg: SessionRiskBrakesConfig, now_epoch: float) -> 
     """Verifica lacuna de dados de forma fail-closed por tick e velas M1."""
     if bool(getattr(orch, "_data_gap_active", False)):
         return True
+    stream = getattr(orch, "stream", None)
+    anchor = getattr(orch, "anchor", None)
     last_tick_time = getattr(orch, "last_tick_time", None)
+    if last_tick_time is None and stream is not None and isinstance(anchor, str) and anchor:
+        tick_buf = getattr(stream, "tick_buffer", None)
+        latest_fn = getattr(tick_buf, "latest_tick_epoch", None) if tick_buf is not None else None
+        if callable(latest_fn):
+            last_tick_time = latest_fn(anchor)
     if (
         isinstance(last_tick_time, bool)
         or not isinstance(last_tick_time, (int, float))
@@ -58,8 +65,6 @@ def _has_data_gap(orch: Any, cfg: SessionRiskBrakesConfig, now_epoch: float) -> 
         or (float(last_tick_time) - now_epoch) > cfg.max_future_clock_skew_seconds
     ):
         return True
-    stream = getattr(orch, "stream", None)
-    anchor = getattr(orch, "anchor", None)
     get_closed = getattr(stream, "get_closed_candles", None) if stream is not None else None
     if not (callable(get_closed) and isinstance(anchor, str) and anchor):
         return True
@@ -107,7 +112,6 @@ _REQUIRED_RISK_FIELDS = (
     "peak_session_profit",
     "session_trade_count",
     "consecutive_losses",
-    "last_loss_epoch",
     "daily_initial_bankroll",
     "daily_realized_pnl",
     "daily_opened_trade_count",
@@ -122,7 +126,16 @@ def _is_risk_state_invalid(risk: Any) -> bool:
         val = getattr(risk, field_name, None)
         if isinstance(val, bool) or not isinstance(val, (int, float)) or not isfinite(float(val)):
             return True
-    return False
+    last_loss = getattr(risk, "last_loss_epoch", None)
+    consec = int(getattr(risk, "consecutive_losses", 0))
+    if last_loss is None:
+        return consec > 0
+    return (
+        isinstance(last_loss, bool)
+        or not isinstance(last_loss, (int, float))
+        or not isfinite(float(last_loss))
+        or float(last_loss) < 0.0
+    )
 
 
 def build_risk_snapshot(
