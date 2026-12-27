@@ -23,6 +23,8 @@ def test_nautilus_deferral_docs_and_no_partial_migration() -> None:
 
     parecer_text = parecer_path.read_text(encoding="utf-8")
     assert "nenhum spike real foi executado" in parecer_text
+    assert "local_replay_simulation.py" not in parecer_text
+    assert not repo_path("research", "spikes", "nautilus_r10_spike.py").exists()
 
     for req_name in ("requirements.txt", "requirements-research.txt", "requirements-dev.txt"):
         req_text = repo_path(req_name).read_text(encoding="utf-8").lower()

@@ -23,4 +23,4 @@
 
 ## Nota de Integridade
 
-O script local em `research/spikes/local_replay_simulation.py` executa apenas simulação determinística local do motor atual (`framework_tested: none_local_simulation_only`, `nautilus_spike_executed: False`) e **não** representa paridade com o NautilusTrader.
+O antigo script local `research/spikes/nautilus_r10_spike.py` (que retornava paridade fixa sem executar o framework) foi removido do repositório. Nenhum spike real ou simulação de paridade com o NautilusTrader existe ou está versionado até a reabertura formal após a Fase 9.
