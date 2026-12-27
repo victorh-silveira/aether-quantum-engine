@@ -40,31 +40,29 @@ class Observer:
     """Processa uma decisão de cada vez, com fila de espera de uma posição."""
 
     def __init__(self, orch: Any, version: str) -> None:
-        cfg = orch.config
-        laya = cfg["laya"]
-        self.account = orch.deriv_account_id
+        laya = orch.config["laya"]
+        self.config, self.account = orch.config, orch.deriv_account_id
         questions = contract_questions()
         rubric = rubric_version(questions, reverse_direction_questions(questions))
-        candidate = laya_model_version(laya["model_id"], laya["model_revision"], cfg, rubric)
+        candidate = laya_model_version(laya["model_id"], laya["model_revision"], orch.config, rubric)
         identity = (self.account, version, candidate, rubric, laya["contract_shadow"], "audit-v2")
         self.key = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-        self.archive = ContractArchive(resolve_timescale_dsn(cfg["infra"]["timescale"]), self.key)
+        self.archive = ContractArchive(resolve_timescale_dsn(orch.config["infra"]["timescale"]), self.key)
         self.model = LayaDecisionAdapter(
             model_id=laya["model_id"],
             revision=laya["model_revision"],
             device=laya["contract_shadow"]["device"],
             context_candles=laya["context_candles"],
         )
-        self.config = cfg
         self.queue: asyncio.Queue[Signal] = asyncio.Queue(maxsize=1)
-        self.market = orch.market_ws
-        self.broker = orch.ws
+        self.market, self.broker = orch.market_ws, orch.ws
         self.authenticated = lambda: orch.trade_handler.laya_demo_account_id
         self.panel: ContractPanel | None = None
         self.settlement: asyncio.Task[None] | None = None
-        bm = getattr(orch, "business_metrics", None)
-        self._on_payout = getattr(getattr(bm, "runtime", None), "record_quote_payout", None)
-        self.unified_shadow = UnifiedShadowRuntime.from_config(cfg, rubric_version=rubric, rubric_hash=rubric)
+        self._on_payout = getattr(
+            getattr(getattr(orch, "business_metrics", None), "runtime", None), "record_quote_payout", None
+        )
+        self.unified_shadow = UnifiedShadowRuntime.from_config(self.config, rubric_version=rubric, rubric_hash=rubric)
 
     async def bind(self, epoch: int, contract_id: int) -> None:
         """Correlaciona somente compras confirmadas pelo motor operacional."""

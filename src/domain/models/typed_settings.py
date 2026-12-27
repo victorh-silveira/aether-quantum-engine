@@ -149,7 +149,7 @@ def parse_typed_settings(
     if max_slip < 0.0:
         raise ValueError("max_adverse_spot_slippage_atr nao pode ser negativo")
 
-    sections = parse_sections(raw, reject_embedded_secrets=reject_embedded_secrets)
+    sections = parse_sections(raw, strict=strict, reject_embedded_secrets=reject_embedded_secrets)
     return TypedSettings(
         market=MarketSettings(anchor=anchor, symbols=symbols, mode=mode, granularity_seconds=granularity),
         risk=RiskPolicySettings(

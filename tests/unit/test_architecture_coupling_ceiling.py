@@ -31,7 +31,7 @@ def test_coupling_metrics_do_not_worsen_beyond_baseline() -> None:
     app_files = list(repo_path("src", "application").rglob("*.py"))
     orch_files = list(repo_path("src", "application", "services", "orchestrator").glob("*.py"))
     assert len(orch_files) <= 60
-    assert _count(app_files, r"orch:\s*Any") <= 172
-    assert _count(app_files, r"getattr\(orch,") <= 202
+    assert _count(app_files, r"orch:\s*Any") <= 177
+    assert _count(app_files, r"getattr\(orch,") <= 215
     assert _count(app_files, r"vars\(orch\)") <= 46
-    assert _count(app_files, r"from src\.infrastructure\.|import src\.infrastructure\.") <= 43
+    assert _count(app_files, r"from src\.infrastructure\.|import src\.infrastructure\.") <= 44

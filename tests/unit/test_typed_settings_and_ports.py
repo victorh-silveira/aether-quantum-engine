@@ -142,3 +142,64 @@ def test_docker_compose_minio_and_tempo_are_optional_profiles() -> None:
     assert services["aether-observe-traces-tempo"]["profiles"] == ["traces"]
     grafana_deps = services["aether-observe-dashboards-grafana"]["depends_on"]
     assert "aether-observe-traces-tempo" not in grafana_deps
+
+
+def test_real_settings_json_strict_and_nested_unknown_keys_rejected() -> None:
+    """Valida config/settings.json real em modo estrito e rejeita chaves desconhecidas aninhadas."""
+    real_raw = json.loads(repo_path("config", "settings.json").read_text(encoding="utf-8"))
+    typed = parse_typed_settings(real_raw, strict=True, reject_embedded_secrets=True)
+    assert typed.market.anchor == "R_10"
+    assert typed.shadow.schema_version == "dataset-m1-v2"
+    assert parse_typed_settings({"anchor": "R_10"}, strict=True).market.anchor == "R_10"
+
+    for section in ("trading", "data_handler", "infra", "telemetry"):
+        bad = json.loads(json.dumps(real_raw))
+        bad[section]["unknown_nested_key"] = 1
+        with pytest.raises(ValueError, match=f"Chaves desconhecidas em {section}"):
+            parse_typed_settings(bad, strict=True)
+
+    bad_shadow = json.loads(json.dumps(real_raw))
+    bad_shadow["laya"]["unified_shadow"]["unknown_shadow_key"] = 1
+    with pytest.raises(ValueError, match="Chaves desconhecidas em laya.unified_shadow"):
+        parse_typed_settings(bad_shadow, strict=True)
+
+
+@pytest.mark.asyncio
+async def test_run_main_injects_runtime_composition_into_orchestrator(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Garante que run.main injeta runtime_composition, typed_settings e config_hash no Orchestrator."""
+    from types import SimpleNamespace
+
+    import run as run_mod
+
+    real_raw = json.loads(repo_path("config", "settings.json").read_text(encoding="utf-8"))
+    created: list[Any] = []
+
+    class _FakeOrchestrator:
+        def __init__(self, cfg: dict[str, Any], auth: Any) -> None:
+            self.config = cfg
+            self.auth = auth
+            self.running = True
+            self.shutdown_reason = ""
+            created.append(self)
+
+        async def run(self) -> None:
+            return None
+
+        async def stop(self) -> None:
+            return None
+
+    monkeypatch.setattr(run_mod, "ensure_polars_max_threads", lambda: None)
+    monkeypatch.setattr(
+        run_mod,
+        "load_engine_config",
+        lambda: (real_raw, SimpleNamespace(info=lambda *a: None, critical=lambda *a: None)),
+    )
+    monkeypatch.setattr(run_mod, "create_authenticated_auth", lambda _c, _l: object())
+    monkeypatch.setattr(run_mod, "Orchestrator", _FakeOrchestrator)
+
+    rc = await run_mod.main()
+    assert rc == 0
+    assert len(created) == 1
+    orch = created[0]
+    assert orch.runtime_composition.settings.config_hash == orch.config_hash
+    assert orch.typed_settings.market.anchor == "R_10"

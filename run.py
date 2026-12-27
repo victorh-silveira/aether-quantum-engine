@@ -192,13 +192,20 @@ async def main(*, shadow_m1: bool = False, cli: bool = False) -> int:
     otlp_endpoint = str((config.get("telemetry") or {}).get("otlp_endpoint") or "").strip()
     if otlp_endpoint:
         os.environ.setdefault("OTEL_EXPORTER_OTLP_ENDPOINT", otlp_endpoint)
+    runtime_composition = None
     if "anchor" in config:
-        compose_runtime_adapters(parse_typed_settings(config, strict=True, reject_embedded_secrets=True))
+        runtime_composition = compose_runtime_adapters(
+            parse_typed_settings(config, strict=True, reject_embedded_secrets=True)
+        )
     auth = create_authenticated_auth(config, logger)
     if auth is None:
         return 1
 
     orchestrator = Orchestrator(config, auth)
+    if runtime_composition is not None:
+        orchestrator.runtime_composition = runtime_composition
+        orchestrator.typed_settings = runtime_composition.settings
+        orchestrator.config_hash = runtime_composition.settings.config_hash
     ran_cleanly = False
     try:
         await orchestrator.run()

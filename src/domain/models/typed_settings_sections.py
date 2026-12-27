@@ -9,6 +9,58 @@ from typing import Any
 
 _EMBEDDED_CREDENTIAL_RE = re.compile(r"://[^:/@\s]+:[^/@\s]+@")
 
+ALLOWED_SECTION_KEYS: dict[str, frozenset[str]] = {
+    "trading": frozenset({"mode"}),
+    "data_handler": frozenset(
+        {
+            "buffer_limit",
+            "fetch_count",
+            "granularity",
+            "history_bars",
+            "micro_granularity",
+            "micro_history_bars",
+            "micro_fetch_count",
+            "min_required_points",
+            "mini_granularity",
+            "mini_history_bars",
+            "mini_fetch_count",
+        }
+    ),
+    "infra": frozenset({"enabled", "fail_fast", "minio", "redis", "timescale"}),
+    "telemetry": frozenset({"host", "port", "otlp_endpoint"}),
+    "laya.unified_shadow": frozenset(
+        {
+            "enabled",
+            "min_ev_margin",
+            "max_quote_age_seconds",
+            "virtual_gate_thresholds",
+            "schema_version",
+            "feature_version",
+            "baseline_artifact_dir",
+            "model_artifact_dir",
+            "store_path",
+            "enforce_artifact_for_demo",
+        }
+    ),
+}
+
+
+def _validate_section_keys(raw: dict[str, Any]) -> None:
+    """Rejeita chaves desconhecidas dentro das secoes aninhadas em modo estrito."""
+    section_map: dict[str, Any] = {
+        "trading": raw.get("trading"),
+        "data_handler": raw.get("data_handler"),
+        "infra": raw.get("infra"),
+        "telemetry": raw.get("telemetry"),
+        "laya.unified_shadow": (raw.get("laya") or {}).get("unified_shadow"),
+    }
+    for name, allowed in ALLOWED_SECTION_KEYS.items():
+        sec = section_map.get(name)
+        if isinstance(sec, dict):
+            unknown = set(sec) - allowed
+            if unknown:
+                raise ValueError(f"Chaves desconhecidas em {name}: {sorted(unknown)}")
+
 
 @dataclass(frozen=True, slots=True)
 class LayaSettings:
@@ -110,9 +162,12 @@ class ResearchSettings:
 def parse_sections(
     raw: dict[str, Any],
     *,
+    strict: bool = False,
     reject_embedded_secrets: bool = False,
 ) -> dict[str, Any]:
     """Valida e converte todas as secoes estendidas do SSOT."""
+    if strict:
+        _validate_section_keys(raw)
     laya_cfg = raw.get("laya", {})
     us_cfg = laya_cfg.get("unified_shadow", {})
     cs_cfg = laya_cfg.get("contract_shadow", {})
