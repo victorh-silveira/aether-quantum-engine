@@ -1,7 +1,4 @@
 duckdb>=1.2
 pyarrow>=19.0
 scipy>=1.15
-statsmodels>=0.14
-arch>=7.2
 scikit-learn>=1.6
-lightgbm>=4.5
