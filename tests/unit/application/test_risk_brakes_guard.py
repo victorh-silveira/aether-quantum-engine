@@ -50,6 +50,9 @@ def _make_orch(
             session_trade_count=trades,
             consecutive_losses=losses,
             last_loss_epoch=last_loss_epoch,
+            daily_initial_bankroll=1000.0,
+            daily_realized_pnl=0.0,
+            daily_opened_trade_count=0,
             state_corrupted=False,
         ),
         stream=SimpleNamespace(get_closed_candles=lambda _s, _g: candles),
@@ -192,7 +195,7 @@ def test_real_data_gap_and_stale_quote_detection():
 
     no_rm_orch = _make_orch(brakes={"enabled": True})
     no_rm_orch.risk_manager = None
-    assert risk_brakes_block_reason(no_rm_orch, now_epoch=now) is None
+    assert risk_brakes_block_reason(no_rm_orch, now_epoch=now) == "risk_state_corrupted"
 
     ensure_calls: list[float] = []
     no_rm_orch.risk_manager = SimpleNamespace(
@@ -358,3 +361,49 @@ async def test_trading_cycle_entry_and_execution_orders_veto_stale_quote(monkeyp
     executor = SimpleNamespace(orch=orch)
     assert await execution_orders.place_order(executor, "R_10", TradeDirection.CALL, 1.0, None) is None
     orch.trade_handler.buy_with_parameters.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_risk_state_missing_corrupted_and_kill_switch_before_send():
+    """Bloqueia quando risk_manager falta/corrompe e rele kill-switch antes do envio."""
+    from unittest.mock import MagicMock
+
+    from src.application.services.orchestrator import execution_orders
+    from src.domain.models.trade import TradeDirection
+
+    orch_none = _make_orch(brakes={"enabled": True})
+    orch_none.risk_manager = None
+    assert risk_brakes_block_reason(orch_none, now_epoch=15959.0) == "risk_state_corrupted"
+
+    orch_nan = _make_orch(brakes={"enabled": True})
+    orch_nan.risk_manager.consecutive_losses = float("nan")
+    assert risk_brakes_block_reason(orch_nan, now_epoch=15959.0) == "risk_state_corrupted"
+
+    orch_bool = _make_orch(brakes={"enabled": True})
+    orch_bool.risk_manager.session_trade_count = True
+    assert risk_brakes_block_reason(orch_bool, now_epoch=15959.0) == "risk_state_corrupted"
+
+    # Kill-switch ativado entre decisao e envio bloqueia buy_with_parameters
+    orch_send = _make_orch(brakes={"enabled": True})
+    orch_send.logger = MagicMock()
+    orch_send.config["risk_management"]["sizing"] = {"mode": "fixed_min"}
+    orch_send.config["infra"] = {"redis": {"url": "redis://127.0.0.1:6379/0"}}
+    orch_send.last_tick_time = 15959.0
+    orch_send._last_quote_captured_at = 15959.0
+    orch_send.trade_handler = SimpleNamespace(buy_with_parameters=AsyncMock())
+    executor = SimpleNamespace(orch=orch_send)
+
+    orch_send._kill_switch_store = SimpleNamespace(
+        read_state=AsyncMock(return_value=KillSwitchState(active=True, reason="emergencia"))
+    )
+    with patch("time.time", return_value=15959.5):
+        assert await execution_orders.place_order(executor, "R_10", TradeDirection.CALL, 1.0, 1) is None
+    orch_send.trade_handler.buy_with_parameters.assert_not_awaited()
+
+    # Redis caindo entre decisao e envio tambem bloqueia buy_with_parameters
+    orch_send._kill_switch_store = SimpleNamespace(
+        read_state=AsyncMock(return_value=KillSwitchState(active=False, unavailable=True, error="down"))
+    )
+    with patch("time.time", return_value=15959.5):
+        assert await execution_orders.place_order(executor, "R_10", TradeDirection.CALL, 1.0, 1) is None
+    orch_send.trade_handler.buy_with_parameters.assert_not_awaited()

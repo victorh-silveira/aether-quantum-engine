@@ -16,7 +16,7 @@ from src.application.services.orchestrator.execution_proposal import (
 from src.application.services.orchestrator.laya_sizing import is_initial_laya_order
 from src.application.services.orchestrator.laya_study_cycle import record_study_cycle
 from src.application.services.orchestrator.purchase_intent import PurchaseIntent
-from src.application.services.orchestrator.risk_brakes_guard import risk_brakes_block_reason
+from src.application.services.orchestrator.risk_brakes_guard import refresh_kill_switch_state, risk_brakes_block_reason
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
 from src.domain.models.laya_execution import (
     LayaEntryWindow,
@@ -109,14 +109,15 @@ async def place_order(
     )
     if not attempts:
         return None
-    if (brake_reason := risk_brakes_block_reason(executor.orch, quote_phase="send")) is not None:
-        logger.info("SKIP | %s | motivo=%s", symbol, brake_reason)
-        return None
     contract: Contract | None = None
     last_error: Exception | None = None
     with trace_span("trade.place_order", attributes={"symbol": str(symbol), "direction": direction.name}):
         attempt_index = 0
         while True:
+            await refresh_kill_switch_state(executor.orch)
+            if (brake_reason := risk_brakes_block_reason(executor.orch, quote_phase="send")) is not None:
+                logger.info("SKIP | %s | motivo=%s", symbol, brake_reason)
+                return None
             attempt_stake = attempts[attempt_index]
             try:
                 buy = executor.orch.trade_handler.buy_with_parameters

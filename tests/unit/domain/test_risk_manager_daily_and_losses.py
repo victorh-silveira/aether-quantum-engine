@@ -118,3 +118,19 @@ def test_reset_session_preserves_consecutive_losses_and_corrupted_restore_fails_
     assert no_log_rm.state_corrupted is True
     no_log_rm.restore_state({"initial_bankroll": -1.0})
     assert no_log_rm.state_corrupted is True
+
+
+def test_day_rollover_with_contract_opened_before_midnight_sp():
+    """Contrato aberto antes da meia-noite SP e liquidado apos virada preserva contabilidade."""
+    rm = RiskManager({"brakes": {"daily_timezone": "America/Sao_Paulo"}})
+    rm.set_initial_bankroll(1000.0)
+    before_midnight = 1_700_016_000.0  # 2023-11-14 23:40:00-03:00
+    after_midnight = before_midnight + 2400.0  # 2023-11-15 00:20:00-03:00
+    rm.ensure_daily_window(before_midnight)
+    rm.register_open_contract(999, "R_10", 1.0, opened_at=before_midnight)
+    assert rm.daily_opened_trade_count == 1
+    rm.ensure_daily_window(after_midnight)
+    assert rm.daily_opened_trade_count == 0
+    rm.on_trade_settled(999, 12.0, settled_at=after_midnight)
+    assert rm.daily_realized_pnl == 12.0
+    assert 999 in rm.settled_contract_ids

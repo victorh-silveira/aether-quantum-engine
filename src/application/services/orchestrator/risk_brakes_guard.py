@@ -100,6 +100,30 @@ def _has_stale_quote(
     return (now_epoch - float(captured_at)) > max_age
 
 
+_REQUIRED_RISK_FIELDS = (
+    "initial_bankroll",
+    "total_session_profit",
+    "peak_session_profit",
+    "session_trade_count",
+    "consecutive_losses",
+    "last_loss_epoch",
+    "daily_initial_bankroll",
+    "daily_realized_pnl",
+    "daily_opened_trade_count",
+)
+
+
+def _is_risk_state_invalid(risk: Any) -> bool:
+    """Valida presenca e finitude do estado de risco em modo fail-closed."""
+    if risk is None or bool(getattr(risk, "state_corrupted", False)):
+        return True
+    for field_name in _REQUIRED_RISK_FIELDS:
+        val = getattr(risk, field_name, None)
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not isfinite(float(val)):
+            return True
+    return False
+
+
 def build_risk_snapshot(
     orch: Any,
     *,
@@ -110,7 +134,22 @@ def build_risk_snapshot(
     """Captura o estado instantaneo de risco da sessao e do dia sem efeitos colaterais."""
     now_ts = time.time() if now_epoch is None else float(now_epoch)
     risk = getattr(orch, "risk_manager", None)
-    if risk is not None and callable(getattr(risk, "ensure_daily_window", None)):
+    active_cfg = cfg if cfg is not None else build_risk_brakes_config(getattr(orch, "config", None))
+    if _is_risk_state_invalid(risk):
+        return SessionRiskSnapshot(
+            initial_balance=0.0,
+            realized_pnl=0.0,
+            peak_pnl=0.0,
+            trades_count=0,
+            consecutive_losses=0,
+            last_loss_epoch=0.0,
+            now_epoch=now_ts,
+            reconciliation_pending=bool(getattr(orch, "_reconciliation_pending", False)),
+            data_gap_active=_has_data_gap(orch, active_cfg, now_ts),
+            stale_quote=_has_stale_quote(orch, active_cfg, now_ts, quote_phase=quote_phase),
+            state_corrupted=True,
+        )
+    if callable(getattr(risk, "ensure_daily_window", None)):
         risk.ensure_daily_window(now_ts)
     initial_balance = float(
         getattr(risk, "initial_bankroll", None)
@@ -126,7 +165,6 @@ def build_risk_snapshot(
     daily_initial_balance = float(getattr(risk, "daily_initial_bankroll", 0.0) or 0.0)
     daily_realized_pnl = float(getattr(risk, "daily_realized_pnl", 0.0) or 0.0)
     daily_opened_trades_count = int(getattr(risk, "daily_opened_trade_count", 0) or 0)
-    active_cfg = cfg if cfg is not None else build_risk_brakes_config(getattr(orch, "config", None))
     return SessionRiskSnapshot(
         initial_balance=initial_balance,
         realized_pnl=realized_pnl,
@@ -141,7 +179,7 @@ def build_risk_snapshot(
         reconciliation_pending=bool(getattr(orch, "_reconciliation_pending", False)),
         data_gap_active=_has_data_gap(orch, active_cfg, now_ts),
         stale_quote=_has_stale_quote(orch, active_cfg, now_ts, quote_phase=quote_phase),
-        state_corrupted=bool(getattr(risk, "state_corrupted", False)),
+        state_corrupted=False,
     )
 
 
