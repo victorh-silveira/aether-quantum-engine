@@ -16,9 +16,10 @@ runs:
         cache-dependency-path: |
           requirements.txt
           requirements-dev.txt
+          requirements-research.txt
     - name: Python | Deps
       if: inputs.install_app_deps == 'true'
       shell: bash
       run: |
         python -m pip install --upgrade pip
-        pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt -r requirements-dev.txt
+        pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt -r requirements-dev.txt -r requirements-research.txt
