@@ -423,3 +423,34 @@ async def test_risk_state_missing_corrupted_and_kill_switch_before_send():
     with patch("time.time", return_value=15959.5):
         assert await execution_orders.place_order(executor, "R_10", TradeDirection.CALL, 1.0, 1) is None
     orch_send.trade_handler.buy_with_parameters.assert_not_awaited()
+
+
+def test_real_risk_manager_none_last_loss_and_tick_buffer_fallback():
+    """RiskManager real com last_loss_epoch=None e fallback para tick_buffer nao bloqueiam."""
+    from src.domain.risk.risk_manager import RiskManager
+
+    now = 15960.0
+    orch = _make_orch(brakes={"enabled": True})
+    rm = RiskManager(orch.config["risk_management"])
+    rm.set_initial_bankroll(1000.0)
+    orch.risk_manager = rm
+    orch.last_tick_time = None
+    orch.stream = SimpleNamespace(
+        get_closed_candles=lambda _s, _g: _ok_candles(250),
+        tick_buffer=SimpleNamespace(latest_tick_epoch=lambda _s: 15958.5),
+    )
+    assert risk_brakes_block_reason(orch, now_epoch=now) is None
+
+    rm.consecutive_losses = 1
+    assert risk_brakes_block_reason(orch, now_epoch=now) == "risk_state_corrupted"
+
+    rm.consecutive_losses = 0
+    for bad_loss in (-1.0, True, float("nan")):
+        rm.last_loss_epoch = bad_loss  # type: ignore[assignment]
+        assert risk_brakes_block_reason(orch, now_epoch=now) == "risk_state_corrupted"
+
+    rm.last_loss_epoch = None
+    orch.stream.tick_buffer = SimpleNamespace(latest_tick_epoch=lambda _s: None)
+    assert risk_brakes_block_reason(orch, now_epoch=now) == "data_gap"
+    orch.stream.tick_buffer = SimpleNamespace(latest_tick_epoch=lambda _s: 15950.0)
+    assert risk_brakes_block_reason(orch, now_epoch=now) == "data_gap"
