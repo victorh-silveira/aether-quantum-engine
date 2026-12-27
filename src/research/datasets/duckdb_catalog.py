@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 
-_ALLOWED_TABLES = frozenset({"decisions", "quotes", "ticks", "labels"})
+_ALLOWED_TABLES = frozenset({"decisions", "quotes", "ticks", "labels", "executions"})
 
 
 def query_parquet_table(root_dir: Path, table: str, sql: str) -> list[dict[str, Any]]:
