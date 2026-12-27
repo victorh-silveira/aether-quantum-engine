@@ -159,9 +159,7 @@ def test_aether_io_tune_reloadable_only():
 def test_makefile_docker_logs_defaults_running_services():
     text = repo_path("Makefile").read_text(encoding="utf-8")
     assert "DOCKER_LOGS_TAIL ?= 200" in text
-    assert (
-        "DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb aether-core-storage-minio" in text
-    )
+    assert "DOCKER_LOGS_SERVICES ?= aether-core-cache-redis aether-core-data-timescaledb" in text
     assert "minio-init" not in text.split("DOCKER_LOGS_SERVICES")[1].split("\n")[0]
 
 
@@ -191,7 +189,7 @@ def test_live_core_stack():
     )
     config = json.loads(render)
     services = config["services"]
-    assert {"aether-core-cache-redis", "aether-core-data-timescaledb", "aether-core-storage-minio"} <= services.keys()
+    assert {"aether-core-cache-redis", "aether-core-data-timescaledb"} <= services.keys()
     for service in services.values():
         assert service.get("healthcheck", {}).get("test")
         assert all(m.get("read_only") for m in service.get("volumes", []) if m["type"] == "bind")

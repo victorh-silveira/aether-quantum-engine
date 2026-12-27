@@ -98,3 +98,14 @@ class TelemetryPort(Protocol):
 
     def record_metric(self, name: str, value: float, labels: Mapping[str, str] | None = None) -> None:
         """Publica metrica numerica rotulada."""
+
+
+@runtime_checkable
+class KillSwitchPort(Protocol):
+    """Porta de estado do kill-switch operacional (fail-closed)."""
+
+    async def is_active(self) -> bool:
+        """Retorna True quando novas entradas devem ser bloqueadas."""
+
+    async def reason(self) -> str:
+        """Retorna motivo estruturado do bloqueio ativo."""

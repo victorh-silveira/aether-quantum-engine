@@ -13,6 +13,7 @@ from src.infrastructure.state.json_state_store import JsonStateStore
 from src.infrastructure.state.redis_state_store import RedisStateStore
 from src.infrastructure.storage.local_model_store import LocalModelStore
 from src.infrastructure.storage.minio_model_store import MinioModelStore
+from src.shared.settings_io import resolve_timescale_dsn
 
 
 @dataclass
@@ -49,22 +50,17 @@ def create_infra_services(config: dict[str, Any]) -> InfraServices:
     cfg = _infra_cfg(config)
     enabled = bool(cfg.get("enabled", False))
     fail_fast = bool(cfg.get("fail_fast", True))
+    ts_cfg = cfg.get("timescale") if isinstance(cfg.get("timescale"), dict) else {}
     if not enabled:
-        ts_cfg = cfg.get("timescale") if isinstance(cfg.get("timescale"), dict) else {}
         capture = bool(ts_cfg.get("capture_enabled", False))
         return InfraServices(
             enabled=False,
             fail_fast=capture and fail_fast,
             state_store=JsonStateStore(),
-            market_writer=(
-                TimescaleMarketWriter(dsn=str(ts_cfg.get("dsn", "postgresql://aether:aether@localhost:5432/aether")))
-                if capture
-                else NullMarketWriter()
-            ),
+            market_writer=TimescaleMarketWriter(dsn=resolve_timescale_dsn(ts_cfg)) if capture else NullMarketWriter(),
             model_store=LocalModelStore(),
         )
     redis_cfg = cfg.get("redis") if isinstance(cfg.get("redis"), dict) else {}
-    ts_cfg = cfg.get("timescale") if isinstance(cfg.get("timescale"), dict) else {}
     minio_cfg = cfg.get("minio") if isinstance(cfg.get("minio"), dict) else {}
     state_store = RedisStateStore(
         url=_resolve_redis_url(redis_cfg),
@@ -72,15 +68,17 @@ def create_infra_services(config: dict[str, Any]) -> InfraServices:
         socket_connect_timeout=float(redis_cfg.get("socket_connect_timeout_seconds", 2.0)),
         socket_timeout=float(redis_cfg.get("socket_timeout_seconds", 15.0)),
     )
-    market_writer = TimescaleMarketWriter(
-        dsn=str(ts_cfg.get("dsn", "postgresql://aether:aether@localhost:5432/aether")),
-    )
-    model_store = MinioModelStore(
-        endpoint=str(minio_cfg.get("endpoint", "localhost:9000")),
-        bucket=str(minio_cfg.get("bucket", "dl-models")),
-        access_key=os.getenv("AETHER_MINIO_ACCESS_KEY", "aether"),
-        secret_key=os.getenv("AETHER_MINIO_SECRET_KEY", "aethersecret"),
-        secure=bool(minio_cfg.get("secure", False)),
+    market_writer = TimescaleMarketWriter(dsn=resolve_timescale_dsn(ts_cfg))
+    model_store: Any = (
+        MinioModelStore(
+            endpoint=str(minio_cfg.get("endpoint", "localhost:9000")),
+            bucket=str(minio_cfg.get("bucket", "dl-models")),
+            access_key=os.getenv("AETHER_MINIO_ACCESS_KEY", "aether"),
+            secret_key=os.getenv("AETHER_MINIO_SECRET_KEY", "aethersecret"),
+            secure=bool(minio_cfg.get("secure", False)),
+        )
+        if bool(minio_cfg.get("enabled", False))
+        else LocalModelStore()
     )
     return InfraServices(
         enabled=True,
@@ -92,7 +90,7 @@ def create_infra_services(config: dict[str, Any]) -> InfraServices:
 
 
 async def validate_infra_services(services: InfraServices, config: dict[str, Any]) -> None:
-    """Valida conectividade Redis, Timescale e MinIO antes do startup."""
+    """Valida conectividade Redis, Timescale e MinIO opcional antes do startup."""
     logger = logging.getLogger("AETH")
     if not services.enabled:
         if isinstance(services.market_writer, NullMarketWriter):
@@ -105,11 +103,12 @@ async def validate_infra_services(services: InfraServices, config: dict[str, Any
         return
     cfg = _infra_cfg(config)
     fail_fast = bool(cfg.get("fail_fast", True)) and services.fail_fast
-    checks = [
+    checks: list[tuple[str, Any]] = [
         ("Redis", services.state_store.ping),
         ("TimescaleDB", services.market_writer.ping),
-        ("MinIO", services.model_store.head),
     ]
+    if isinstance(services.model_store, MinioModelStore):
+        checks.append(("MinIO", services.model_store.head))
     for label, check_fn in checks:
         try:
             ok = await check_fn()
@@ -128,6 +127,3 @@ async def validate_infra_services(services: InfraServices, config: dict[str, Any
 async def close_infra_services(services: InfraServices) -> None:
     """Encerra pools e conexoes de infraestrutura."""
     await services.market_writer.flush()
-    await services.state_store.close()
-    await services.market_writer.close()
-    await services.model_store.close()

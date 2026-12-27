@@ -164,6 +164,7 @@
     "enabled": true,
     "fail_fast": false,
     "minio": {
+      "enabled": false,
       "bucket": "dl-models",
       "endpoint": "localhost:9000",
       "secure": false
@@ -176,7 +177,7 @@
     },
     "timescale": {
       "capture_enabled": true,
-      "dsn": "postgresql://aether:aether@localhost:5432/aether"
+      "dsn": ""
     }
   },
   "logging": {
@@ -285,6 +286,6 @@
   "telemetry": {
     "host": "0.0.0.0",
     "port": 9100,
-    "otlp_endpoint": "http://127.0.0.1:4318"
+    "otlp_endpoint": ""
   }
 }

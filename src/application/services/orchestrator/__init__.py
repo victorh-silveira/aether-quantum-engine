@@ -54,6 +54,9 @@ class Orchestrator:
         """Inicializa dependencias, estado, infraestrutura e motor Laya."""
         validate_laya_execution_settings(config)
         self.config = config
+        self.runtime_composition: Any = None
+        self.typed_settings: Any = None
+        self.config_hash: str = ""
         self.infra = create_infra_services(config)
         self.state_store = self.infra.state_store
         self.market_writer = self.infra.market_writer

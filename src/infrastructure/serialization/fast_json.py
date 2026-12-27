@@ -1,44 +1,29 @@
-"""Serializacao ultrarrapida com fallback transparente entre orjson e json."""
+"""Serializacao JSON canonica baseada na biblioteca padrao."""
 
 from __future__ import annotations
 
-import importlib
 import json
 from typing import Any
 
 
-try:
-    orjson = importlib.import_module("orjson")
-    _HAS_ORJSON = True
-except ImportError:
-    orjson = None
-    _HAS_ORJSON = False
-
-
 def dumps(obj: Any) -> str:
-    """Serializa objeto para string JSON usando orjson ou fallback padrao."""
-    if _HAS_ORJSON and orjson is not None:
-        return str(orjson.dumps(obj, option=orjson.OPT_NON_STR_KEYS).decode("utf-8"))
+    """Serializa objeto para string JSON compacta."""
     return json.dumps(obj, separators=(",", ":"))
 
 
 def dump_bytes(obj: Any) -> bytes:
-    """Serializa objeto para bytes JSON usando orjson ou fallback padrao."""
-    if _HAS_ORJSON and orjson is not None:
-        return bytes(orjson.dumps(obj, option=orjson.OPT_NON_STR_KEYS))
+    """Serializa objeto para bytes UTF-8 JSON compactos."""
     return json.dumps(obj, separators=(",", ":")).encode("utf-8")
 
 
 def loads(data: str | bytes) -> Any:
-    """Desserializa JSON usando orjson ou fallback padrao."""
-    if _HAS_ORJSON and orjson is not None:
-        return orjson.loads(data)
+    """Desserializa payload JSON a partir de string ou bytes."""
     return json.loads(data)
 
 
 def is_orjson_available() -> bool:
-    """Indica se a biblioteca orjson esta disponivel no runtime."""
-    return _HAS_ORJSON
+    """Indica que orjson nao e dependencia do runtime; usa stdlib json."""
+    return False
 
 
 __all__ = ["dump_bytes", "dumps", "is_orjson_available", "loads"]

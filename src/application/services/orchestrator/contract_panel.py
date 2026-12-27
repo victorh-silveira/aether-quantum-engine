@@ -9,6 +9,7 @@ from src.domain.services.contract_coverage import window_coverage
 from src.domain.services.contract_gate import ContractBook
 from src.domain.services.contract_report import report
 from src.infrastructure.market.contract_comparison import compare_demo_cycles, compare_official
+from src.shared.settings_io import resolve_timescale_dsn
 
 
 DAY = 86400
@@ -75,7 +76,7 @@ class ContractPanel:
         rows = await self.archive.rows(start, end)
         paired = [r for r in rows if r.get("reference") is not None and r.get("candidate") is not None]
         result = await asyncio.to_thread(report, paired, start, self.policy)
-        result["official"] = await compare_official(self.config["infra"]["timescale"]["dsn"], rows)
+        result["official"] = await compare_official(resolve_timescale_dsn(self.config["infra"]["timescale"]), rows)
         result["parity"] = compare_demo_cycles(rows, result["official"])
         for window in result.get("windows", []):
             window["audit_coverage"] = window_coverage(rows, window["start"], window["end"])

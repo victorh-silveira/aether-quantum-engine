@@ -26,7 +26,6 @@ _HOST_PIN_MARKERS = (
     "websockets==17.4",
     "httpx==0.28.1",
     "numpy==2.5.5",
-    "polars==2.1.0",
     "torch==2.16.0",
 )
 
@@ -64,7 +63,7 @@ def test_requirements_forbid_pandas_and_extra_dataframe_libs():
         assert "pandas" not in names, f"{path}: pandas proibido"
         forbidden = names & (_EXTRA_DF - {"pandas"})
         assert not forbidden, f"{path}: libs DF extras {sorted(forbidden)}"
-        if path.name == "requirements.txt":
+        if path.name == "requirements-research.txt":
             assert "polars" in names
 
 
@@ -72,6 +71,8 @@ def test_host_requirements_keep_senior_pins():
     text = repo_path("requirements.txt").read_text(encoding="utf-8")
     for marker in _HOST_PIN_MARKERS:
         assert marker in text, f"pin ausente: {marker}"
+    research = repo_path("requirements-research.txt").read_text(encoding="utf-8")
+    assert "polars==2.1.0" in research
     cuda = repo_path("requirements-cuda.txt").read_text(encoding="utf-8")
     assert "--index-url https://download.pytorch.org/whl/cu132" in cuda
     assert "torch==2.16.0+cu132" in cuda

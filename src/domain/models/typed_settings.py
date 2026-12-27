@@ -3,9 +3,41 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from typing import Any
+
+from src.domain.models.typed_settings_sections import (
+    FeatureSettings,
+    InfraSettings,
+    KillSwitchSettings,
+    LayaSettings,
+    ModelSettings,
+    ResearchSettings,
+    RubricSettings,
+    ShadowSettings,
+    TelemetrySettings,
+    parse_sections,
+)
+
+
+ALLOWED_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
+    {
+        "anchor",
+        "symbols",
+        "trading",
+        "laya",
+        "api_config",
+        "data_handler",
+        "infra",
+        "logging",
+        "orchestrator",
+        "orchestrator_timing_config",
+        "risk_management",
+        "telemetry",
+        "research",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +80,15 @@ class TypedSettings:
     risk: RiskPolicySettings
     execution: ExecutionPolicySettings
     config_hash: str
+    laya: LayaSettings = field(default_factory=LayaSettings)
+    shadow: ShadowSettings = field(default_factory=ShadowSettings)
+    features: FeatureSettings = field(default_factory=FeatureSettings)
+    rubric: RubricSettings = field(default_factory=RubricSettings)
+    model: ModelSettings = field(default_factory=ModelSettings)
+    infra: InfraSettings = field(default_factory=InfraSettings)
+    telemetry: TelemetrySettings = field(default_factory=TelemetrySettings)
+    kill_switch: KillSwitchSettings = field(default_factory=KillSwitchSettings)
+    research: ResearchSettings = field(default_factory=ResearchSettings)
 
 
 def compute_config_hash(raw: dict[str, Any]) -> str:
@@ -56,8 +97,17 @@ def compute_config_hash(raw: dict[str, Any]) -> str:
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def parse_typed_settings(raw: dict[str, Any]) -> TypedSettings:
+def parse_typed_settings(
+    raw: dict[str, Any],
+    *,
+    strict: bool = False,
+    reject_embedded_secrets: bool = False,
+) -> TypedSettings:
     """Converte e valida o dicionario SSOT em modelos imutaveis tipados."""
+    if strict:
+        unknown = set(raw) - ALLOWED_TOP_LEVEL_KEYS
+        if unknown:
+            raise ValueError(f"Chaves desconhecidas em settings: {sorted(unknown)}")
     anchor = str(raw.get("anchor", "")).strip()
     if not anchor:
         raise ValueError("anchor obrigatorio em settings")
@@ -99,6 +149,7 @@ def parse_typed_settings(raw: dict[str, Any]) -> TypedSettings:
     if max_slip < 0.0:
         raise ValueError("max_adverse_spot_slippage_atr nao pode ser negativo")
 
+    sections = parse_sections(raw, strict=strict, reject_embedded_secrets=reject_embedded_secrets)
     return TypedSettings(
         market=MarketSettings(anchor=anchor, symbols=symbols, mode=mode, granularity_seconds=granularity),
         risk=RiskPolicySettings(
@@ -116,4 +167,5 @@ def parse_typed_settings(raw: dict[str, Any]) -> TypedSettings:
             max_adverse_spot_slippage_atr=max_slip,
         ),
         config_hash=compute_config_hash(raw),
+        **sections,
     )

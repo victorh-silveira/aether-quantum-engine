@@ -67,7 +67,9 @@ if profile_active core; then
       docker_ui_ok "TimescaleDB"
     fi
   fi
+fi
 
+if profile_active storage; then
   require_service aether-core-storage-minio MinIO || true
   if service_running aether-core-storage-minio; then
     checked=$((checked + 1))
@@ -101,7 +103,9 @@ if profile_active telemetry; then
       docker_ui_ok "Grafana"
     fi
   fi
+fi
 
+if profile_active traces; then
   require_service aether-observe-traces-tempo Tempo || true
   if service_running aether-observe-traces-tempo; then
     checked=$((checked + 1))
