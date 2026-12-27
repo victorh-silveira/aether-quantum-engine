@@ -8,6 +8,40 @@ from typing import Any
 
 import numpy as np
 
+from src.domain.features.feature_vector import (
+    CANONICAL_FEATURE_ORDER,
+    FEATURE_FAMILIES,
+    FEATURE_VERSION,
+    FeatureSchemaError,
+    FeatureVector,
+)
+
+
+def extract_feature_matrix(
+    vectors: Sequence[FeatureVector],
+    *,
+    families: Sequence[str] | None = None,
+    expected_version: str = FEATURE_VERSION,
+) -> tuple[np.ndarray, tuple[str, ...]]:
+    """Extrai matriz float64 na ordem canonica ou por familias selecionadas."""
+    if families is None:
+        columns = CANONICAL_FEATURE_ORDER
+    else:
+        ordered: list[str] = []
+        for family in families:
+            if family not in FEATURE_FAMILIES:
+                raise ValueError(f"Familia de features desconhecida: {family}")
+            ordered.extend(FEATURE_FAMILIES[family])
+        columns = tuple(ordered)
+    if not vectors:
+        return np.empty((0, len(columns)), dtype=np.float64), columns
+    rows: list[list[float]] = []
+    for fv in vectors:
+        if fv.feature_version != expected_version:
+            raise FeatureSchemaError(f"feature_version incompativel: {fv.feature_version!r}")
+        rows.append([float(getattr(fv, col)) for col in columns])
+    return np.asarray(rows, dtype=np.float64), columns
+
 
 def multiclass_brier_score(probs: Sequence[Sequence[float]], y_true: Sequence[int]) -> float:
     """Calcula Brier score multiclasse medio (classes 0=CALL, 1=PUT, 2=EMPATE)."""

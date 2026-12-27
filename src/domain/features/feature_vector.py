@@ -2,121 +2,30 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from math import isfinite
 from typing import Any
 
+from src.domain.features.schema import (
+    CANONICAL_FEATURE_ORDER,
+    FEATURE_FAMILIES,
+    FEATURE_VERSION,
+    LEGACY_NEUTRAL_DEFAULTS,
+    LEGACY_TO_SEMANTIC,
+    FeatureSchemaError,
+)
 
-FEATURE_VERSION = "fv-m1-v1"
 
-FEATURE_FAMILIES: dict[str, tuple[str, ...]] = {
-    "trend": (
-        "ema_3",
-        "ema_8",
-        "ema_15",
-        "ema_21",
-        "ema_50",
-        "ema_15_50_spread_atr",
-        "ema_8_slope_atr",
-        "ema_15_slope_atr",
-        "ema_50_slope_atr",
-        "distance_ema_15_atr",
-    ),
-    "momentum": (
-        "rsi_4",
-        "rsi_10",
-        "macd_line",
-        "macd_signal",
-        "macd_hist",
-        "macd_hist_delta",
-        "stoch_k",
-        "stoch_d",
-        "cci_8",
-        "cmo_7",
-        "williams_r_6",
-        "roc_2",
-        "roc_7",
-    ),
-    "volatility": (
-        "atr_8",
-        "atr_34",
-        "atr_ratio",
-        "bollinger_pct_b_16",
-        "bollinger_width_16",
-        "keltner_pct_b",
-        "squeeze",
-        "zscore_36",
-    ),
-    "regime": (
-        "adx_8",
-        "plus_di_8",
-        "minus_di_8",
-        "di_diff_8",
-        "adx_12",
-        "plus_di_12",
-        "minus_di_12",
-        "di_diff_12",
-        "hurst_24",
-        "efficiency_ratio_8",
-    ),
-    "microstructure": (
-        "body_atr",
-        "upper_wick_atr",
-        "lower_wick_atr",
-        "clv",
-        "candle_dir",
-        "streak",
-    ),
-}
-
-_LEGACY_TO_SEMANTIC: dict[str, str] = {
-    "ema_5": "ema_3",
-    "ema_9": "ema_8",
-    "ema_20": "ema_15",
-    "ema_21": "ema_21",
-    "ema_50": "ema_50",
-    "ema_spread_atr": "ema_15_50_spread_atr",
-    "ema9_slope": "ema_8_slope_atr",
-    "ema20_slope": "ema_15_slope_atr",
-    "ema50_slope": "ema_50_slope_atr",
-    "dist_ema20_atr": "distance_ema_15_atr",
-    "rsi_7": "rsi_4",
-    "rsi_14": "rsi_10",
-    "macd_line": "macd_line",
-    "macd_signal": "macd_signal",
-    "macd_hist": "macd_hist",
-    "macd_hist_delta": "macd_hist_delta",
-    "stoch_k": "stoch_k",
-    "stoch_d": "stoch_d",
-    "cci_14": "cci_8",
-    "cmo_14": "cmo_7",
-    "williams_r": "williams_r_6",
-    "roc_3": "roc_2",
-    "roc_10": "roc_7",
-    "atr_14": "atr_8",
-    "atr_50": "atr_34",
-    "atr_ratio": "atr_ratio",
-    "bollinger_pct_b": "bollinger_pct_b_16",
-    "bollinger_width": "bollinger_width_16",
-    "keltner_pct_b": "keltner_pct_b",
-    "squeeze": "squeeze",
-    "session_zscore": "zscore_36",
-    "adx_14": "adx_8",
-    "plus_di_14": "plus_di_8",
-    "minus_di_14": "minus_di_8",
-    "di_diff_14": "di_diff_8",
-    "adx_20": "adx_12",
-    "plus_di_20": "plus_di_12",
-    "minus_di_20": "minus_di_12",
-    "di_diff_20": "di_diff_12",
-    "hurst_14": "hurst_24",
-    "efficiency_ratio": "efficiency_ratio_8",
-    "body_atr": "body_atr",
-    "upper_wick_atr": "upper_wick_atr",
-    "lower_wick_atr": "lower_wick_atr",
-    "clv": "clv",
-    "candle_dir": "candle_dir",
-    "streak": "streak",
-}
+__all__ = [
+    "CANONICAL_FEATURE_ORDER",
+    "FEATURE_FAMILIES",
+    "FEATURE_VERSION",
+    "FeatureSchemaError",
+    "FeatureVector",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +33,7 @@ class FeatureVector:
     """Representacao imutavel e versionada das features causais de uma fronteira M1."""
 
     feature_version: str
+    close: float = 0.0
     ema_3: float = 0.0
     ema_8: float = 0.0
     ema_15: float = 0.0
@@ -171,17 +81,108 @@ class FeatureVector:
     clv: float = 0.0
     candle_dir: float = 0.0
     streak: float = 0.0
+    boundary_epoch: int | None = None
+    feature_timestamp_epoch: float | None = None
+
+    def __post_init__(self) -> None:
+        """Valida versao, tipos finitos e integridade causal das features."""
+        if self.feature_version != FEATURE_VERSION:
+            raise FeatureSchemaError(f"feature_version incompativel: {self.feature_version!r}")
+        for name in CANONICAL_FEATURE_ORDER:
+            val = getattr(self, name)
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not isfinite(float(val)):
+                raise FeatureSchemaError(f"Feature invalida ou nao finita: {name}={val!r}")
+        if self.boundary_epoch is not None and (
+            isinstance(self.boundary_epoch, bool) or not isinstance(self.boundary_epoch, int)
+        ):
+            raise FeatureSchemaError("boundary_epoch deve ser inteiro")
+        if self.feature_timestamp_epoch is not None and (
+            isinstance(self.feature_timestamp_epoch, bool)
+            or not isinstance(self.feature_timestamp_epoch, (int, float))
+            or not isfinite(float(self.feature_timestamp_epoch))
+        ):
+            raise FeatureSchemaError("feature_timestamp_epoch invalido")
+        if (
+            self.boundary_epoch is not None
+            and self.feature_timestamp_epoch is not None
+            and float(self.feature_timestamp_epoch) > float(self.boundary_epoch)
+        ):
+            raise FeatureSchemaError("feature_timestamp_epoch posterior a boundary_epoch")
 
     @classmethod
-    def from_legacy_snapshot(cls, snapshot: dict[str, Any]) -> FeatureVector:
-        """Mapeia snapshot legado preservando valores exatos em nomes semanticos."""
-        mapped: dict[str, float] = {}
-        for legacy_key, semantic_key in _LEGACY_TO_SEMANTIC.items():
-            if legacy_key in snapshot:
-                mapped[semantic_key] = float(snapshot[legacy_key])
-        return cls(feature_version=FEATURE_VERSION, **mapped)
+    def from_mapping(
+        cls,
+        data: Mapping[str, Any],
+        *,
+        strict: bool = True,
+        expected_version: str = FEATURE_VERSION,
+        boundary_epoch: int | None = None,
+        feature_timestamp_epoch: float | None = None,
+    ) -> FeatureVector:
+        """Constroi FeatureVector validando schema estrito, tipos e causalidade."""
+        ver = data.get("feature_version", None if strict else expected_version)
+        if ver != expected_version:
+            raise FeatureSchemaError(f"feature_version incompativel: {ver!r}")
+        if strict:
+            allowed = set(CANONICAL_FEATURE_ORDER) | {"feature_version", "boundary_epoch", "feature_timestamp_epoch"}
+            unknown = sorted(set(data.keys()) - allowed)
+            if unknown:
+                raise FeatureSchemaError(f"Features desconhecidas em modo estrito: {unknown}")
+            missing = [name for name in CANONICAL_FEATURE_ORDER if name not in data]
+            if missing:
+                raise FeatureSchemaError(f"Features ausentes em modo estrito: {missing}")
+        parsed = {name: data[name] for name in CANONICAL_FEATURE_ORDER if name in data}
+        eff_boundary = boundary_epoch if boundary_epoch is not None else data.get("boundary_epoch")
+        eff_ts = feature_timestamp_epoch if feature_timestamp_epoch is not None else data.get("feature_timestamp_epoch")
+        return cls(
+            feature_version=str(ver),
+            boundary_epoch=eff_boundary,
+            feature_timestamp_epoch=eff_ts,
+            **parsed,
+        )
 
-    def to_dict(self) -> dict[str, float | str]:
+    @classmethod
+    def from_legacy_snapshot(
+        cls,
+        snapshot: Mapping[str, Any],
+        *,
+        boundary_epoch: int | None = None,
+        feature_timestamp_epoch: float | None = None,
+    ) -> FeatureVector:
+        """Conversor explicito de registros legados para nomes semanticos canonicos."""
+        mapped: dict[str, float] = dict(LEGACY_NEUTRAL_DEFAULTS)
+        for legacy_key, semantic_key in LEGACY_TO_SEMANTIC.items():
+            if legacy_key in snapshot:
+                raw = snapshot[legacy_key]
+                if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not isfinite(float(raw)):
+                    raise FeatureSchemaError(f"Feature legada invalida: {legacy_key}={raw!r}")
+                mapped[semantic_key] = float(raw)
+        return cls(
+            feature_version=FEATURE_VERSION,
+            boundary_epoch=boundary_epoch,
+            feature_timestamp_epoch=feature_timestamp_epoch,
+            **mapped,
+        )
+
+    def to_canonical_tuple(self) -> tuple[float, ...]:
+        """Retorna valores na ordem canonica deterministica."""
+        return tuple(float(getattr(self, name)) for name in CANONICAL_FEATURE_ORDER)
+
+    def to_canonical_dict(self) -> dict[str, float]:
+        """Retorna dicionario ordenado pela ordem canonica deterministica."""
+        return {name: float(getattr(self, name)) for name in CANONICAL_FEATURE_ORDER}
+
+    def feature_hash(self) -> str:
+        """Calcula hash SHA-256 curto e deterministico do vetor versionado."""
+        payload = json.dumps(
+            {"feature_version": self.feature_version, "features": self.to_canonical_dict()},
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+    def to_dict(self) -> dict[str, Any]:
         """Retorna dicionario serializavel com versao explicita."""
         return asdict(self)
 

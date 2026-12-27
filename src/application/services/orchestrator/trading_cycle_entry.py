@@ -26,6 +26,7 @@ from src.application.services.orchestrator.trading_cycle_entry_guards import (
     prepare_orchestrator_run_loop,
     trading_cycle_entry_allowed,
 )
+from src.domain.features.feature_vector import FeatureSchemaError, FeatureVector
 from src.domain.indicators.technical_indicators import compute_indicators
 from src.domain.models import laya_execution
 from src.domain.services.laya_skip_policy import evaluate_laya_skip
@@ -58,10 +59,16 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     inference_started = time.monotonic()
     snapshot = compute_indicators(candles, orch.config)
     try:
-        decision = await orch.laya.decide(symbol, candles, snapshot.to_dict(), orch.config)
-    except ValueError as exc:
-        orch.logger.warning("SKIP | %s %s | motivo=inferencia_invalida | detalhe=%s", symbol, tf, exc)
-        return laya_study_cycle.veto(orch, "inferencia_invalida")
+        fv = FeatureVector.from_legacy_snapshot(
+            snapshot.to_dict(),
+            boundary_epoch=int(closed_at),
+            feature_timestamp_epoch=float(closed_at),
+        )
+        decision = await orch.laya.decide(symbol, candles, fv.to_canonical_dict(), orch.config)
+    except (FeatureSchemaError, ValueError) as exc:
+        reason = "feature_schema_invalido" if isinstance(exc, FeatureSchemaError) else "inferencia_invalida"
+        orch.logger.warning("SKIP | %s %s | motivo=%s | detalhe=%s", symbol, tf, reason, exc)
+        return laya_study_cycle.veto(orch, reason)
     inference_seconds = time.monotonic() - inference_started
     original = decision
     decision, threshold = laya_cycle_audit.apply_demo_decision_policy(

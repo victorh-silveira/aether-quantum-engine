@@ -14,6 +14,7 @@ from src.application.services.orchestrator.contract_signal import Signal, _error
 from src.application.services.orchestrator.engine_supervisor import spawn_background
 from src.application.services.orchestrator.laya_sizing import snapshot_demo_sizing
 from src.domain.contract_forecast import contract_features
+from src.domain.features.feature_vector import FeatureVector
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.market_data import Candle
 from src.infrastructure.inference.laya_context import rubric_version
@@ -149,13 +150,14 @@ class Observer:
             return
         if self.settlement is None and not panel.last.get("done", True):
             await self.resolve(panel)
-        features = dict(item.indicators)
+        fv = FeatureVector.from_legacy_snapshot(item.indicators, boundary_epoch=t, feature_timestamp_epoch=float(t))
+        features = fv.to_canonical_dict()
         self._check(item)
         loop = asyncio.get_running_loop()
         t0 = loop.time()
         async with asyncio.timeout_at(item.deadline):
             alt, recent = await asyncio.gather(
-                self.model.decide_contract("R_10", list(item.candles), features, self.config),
+                self.model.decide_contract("R_10", list(item.candles), fv, self.config),
                 ticks(self.market, t - 20, t),
                 return_exceptions=True,
             )
@@ -215,7 +217,7 @@ class Observer:
             "latency": now - t,
             "pair": pair,
             "close": close,
-            "atr": features["atr_14"],
+            "atr": fv.atr_8,
             "features": x,
             "indicators": features,
             "recent": recent,

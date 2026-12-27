@@ -1,42 +1,142 @@
-"""Testes unitarios do FeatureVector versionado e familias de ablacao."""
+"""Testes unitarios de schema estrito, ordem canonica, Parquet e matriz de treino do FeatureVector."""
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
-from src.domain.features.feature_vector import FEATURE_FAMILIES, FEATURE_VERSION, FeatureVector
+from src.domain.features.builder import compute_feature_vector
+from src.domain.features.feature_vector import (
+    CANONICAL_FEATURE_ORDER,
+    FEATURE_VERSION,
+    FeatureSchemaError,
+    FeatureVector,
+)
+from src.domain.models.market_data import Candle
+from src.research.datasets.parquet_exporter import feature_vectors_to_rows
+from src.research.training.models import extract_feature_matrix
 
 
-def test_feature_vector_mapeia_nomes_legados_para_semanticos() -> None:
-    """Preserva valores exatos ao mapear ema_20->ema_15, rsi_14->rsi_10 e atr_14->atr_8."""
-    fv = FeatureVector.from_legacy_snapshot(
-        {
-            "ema_20": 4940.5,
-            "rsi_14": 61.2,
-            "atr_14": 0.92,
-            "adx_14": 22.1,
-            "hurst_14": 0.54,
-            "efficiency_ratio": 0.41,
-            "session_zscore": -1.15,
-            "campo_ignorado": 999.0,
-        }
-    )
+def _sample_candles(n: int = 250) -> list[Candle]:
+    return [
+        Candle(
+            symbol="R_10",
+            time=1_700_000_000 + i * 60,
+            epoch=1_700_000_000 + i * 60,
+            open=100.0 + i * 0.05,
+            high=100.2 + i * 0.05,
+            low=99.8 + i * 0.05,
+            close=100.1 + i * 0.05,
+        )
+        for i in range(n)
+    ]
+
+
+def test_feature_vector_strict_schema_and_causality() -> None:
+    """Rejeita feature ausente, desconhecida, NaN, inf, booleano, versao e timestamp futuro."""
+    base = dict.fromkeys(CANONICAL_FEATURE_ORDER, 1.0)
+    base["feature_version"] = FEATURE_VERSION
+
+    fv = FeatureVector.from_mapping(base, strict=True, boundary_epoch=2000, feature_timestamp_epoch=2000.0)
+    assert fv.to_canonical_tuple() == (1.0,) * len(CANONICAL_FEATURE_ORDER)
+    assert list(fv.to_canonical_dict().keys()) == list(CANONICAL_FEATURE_ORDER)
+    assert len(fv.feature_hash()) == 16
+    assert fv.feature_hash() == FeatureVector.from_mapping(base).feature_hash()
+
+    with pytest.raises(FeatureSchemaError, match="feature_version"):
+        FeatureVector.from_mapping({**base, "feature_version": "fv-m1-v0"})
+
+    with pytest.raises(FeatureSchemaError, match="feature_version"):
+        FeatureVector(feature_version="fv-m1-v0")
+
+    non_strict = FeatureVector.from_mapping({"ema_15": 2.0}, strict=False)
+    assert non_strict.ema_15 == 2.0
+
+    with pytest.raises(FeatureSchemaError, match="desconhecidas"):
+        FeatureVector.from_mapping({**base, "extra_col": 1.0}, strict=True)
+
+    missing_payload = dict(base)
+    missing_payload.pop("ema_15")
+    with pytest.raises(FeatureSchemaError, match="ausentes"):
+        FeatureVector.from_mapping(missing_payload, strict=True)
+
+    for bad_val in (math.nan, math.inf, -math.inf, True, "1.0"):
+        with pytest.raises(FeatureSchemaError, match="invalida"):
+            FeatureVector.from_mapping({**base, "ema_15": bad_val})
+
+    with pytest.raises(FeatureSchemaError, match="boundary_epoch"):
+        FeatureVector(feature_version=FEATURE_VERSION, boundary_epoch=True)  # type: ignore[arg-type]
+
+    with pytest.raises(FeatureSchemaError, match="feature_timestamp_epoch invalido"):
+        FeatureVector(feature_version=FEATURE_VERSION, feature_timestamp_epoch=math.nan)
+
+    with pytest.raises(FeatureSchemaError, match="posterior"):
+        FeatureVector.from_mapping(base, boundary_epoch=1000, feature_timestamp_epoch=1001.0)
+
+    with pytest.raises(FeatureSchemaError, match="legada invalida"):
+        FeatureVector.from_legacy_snapshot({"ema_20": math.nan})
+
+    with pytest.raises(ValueError, match="Familia"):
+        fv.to_family_dict("desconhecida")
+
+
+def test_compute_feature_vector_parquet_rows_and_training_matrix() -> None:
+    """Integra compute_feature_vector, exportacao Parquet e extracao de matriz por familia."""
+    candles = _sample_candles(250)
+    fv = compute_feature_vector(candles, {"data_handler": {"micro_granularity": 60}})
     assert fv.feature_version == FEATURE_VERSION
-    assert fv.ema_15 == 4940.5
-    assert fv.rsi_10 == 61.2
-    assert fv.atr_8 == 0.92
-    assert fv.adx_8 == 22.1
-    assert fv.hurst_24 == 0.54
-    assert fv.efficiency_ratio_8 == 0.41
-    assert fv.zscore_36 == -1.15
-    assert fv.to_dict()["ema_15"] == 4940.5
+    assert fv.boundary_epoch == candles[-1].epoch + 60
+    assert fv.to_dict()["feature_version"] == FEATURE_VERSION
+    assert set(fv.to_family_dict("trend").keys()) == {
+        "ema_3",
+        "ema_8",
+        "ema_15",
+        "ema_21",
+        "ema_50",
+        "ema_15_50_spread_atr",
+        "ema_8_slope_atr",
+        "ema_15_slope_atr",
+        "ema_50_slope_atr",
+        "distance_ema_15_atr",
+    }
 
+    rows = feature_vectors_to_rows([fv], rubric_version="contract-m1-v1", rubric_hash="abc123")
+    assert len(rows) == 1
+    assert rows[0]["feature_version"] == FEATURE_VERSION
+    assert rows[0]["rubric_version"] == "contract-m1-v1"
+    assert rows[0]["rubric_hash"] == "abc123"
+    assert "ema_20" not in rows[0]
+    assert "ema_15" in rows[0]
 
-def test_feature_vector_extrai_familias_e_valida_nome() -> None:
-    """Permite ablacao por familia e rejeita familia desconhecida."""
-    fv = FeatureVector.from_legacy_snapshot({"ema_20": 100.0, "atr_14": 1.2})
-    for family in FEATURE_FAMILIES:
-        subset = fv.to_family_dict(family)
-        assert set(subset.keys()) == set(FEATURE_FAMILIES[family])
-    with pytest.raises(ValueError, match="desconhecida"):
-        fv.to_family_dict("inexistente")
+    mat_all, cols_all = extract_feature_matrix([fv])
+    assert mat_all.shape == (1, len(CANONICAL_FEATURE_ORDER))
+    assert cols_all == CANONICAL_FEATURE_ORDER
+
+    mat_trend, cols_trend = extract_feature_matrix([fv], families=["trend"])
+    assert mat_trend.shape == (1, 10)
+    assert len(cols_trend) == 10
+
+    mat_empty, cols_empty = extract_feature_matrix([])
+    assert mat_empty.shape == (0, len(CANONICAL_FEATURE_ORDER))
+    assert cols_empty == CANONICAL_FEATURE_ORDER
+
+    with pytest.raises(ValueError, match="Familia"):
+        extract_feature_matrix([fv], families=["invalida"])
+
+    with pytest.raises(FeatureSchemaError, match="feature_version"):
+        extract_feature_matrix([fv], expected_version="fv-m1-v99")
+
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from src.infrastructure.inference.rubric_config import load_rubric_config
+
+    with TemporaryDirectory() as tmp:
+        bad_rubric = Path(tmp) / "bad.json"
+        bad_rubric.write_text(
+            '{"rubric_version":"v1","feature_version":"fv-m1-v1","target":"t","thresholds":{"x":true}}',
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError, match="Limiar invalido"):
+            load_rubric_config(bad_rubric)

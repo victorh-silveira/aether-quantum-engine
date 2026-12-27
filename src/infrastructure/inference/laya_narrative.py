@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.domain.features.feature_vector import FeatureVector
 from src.domain.indicators.technical_indicators import resolve_indicator_config
 from src.domain.models.laya_execution import laya_cycle_granularity
 from src.infrastructure.inference.rubric_config import RubricConfig, load_rubric_config
@@ -11,57 +12,58 @@ from src.infrastructure.inference.rubric_config import RubricConfig, load_rubric
 
 def build_technical_narrative(
     symbol: str,
-    indicators: dict[str, Any],
+    indicators: FeatureVector | dict[str, Any],
     candles: list[Any],
     config: dict[str, Any] | None = None,
     *,
     rubric: RubricConfig | None = None,
 ) -> str:
-    """Converte indicadores e ultimas velas em evidencias com limiares versionados."""
+    """Converte FeatureVector e ultimas velas em evidencias com limiares versionados."""
     cfg = resolve_indicator_config(config)
     thr = (rubric if rubric is not None else load_rubric_config()).thresholds
+    fv = indicators if isinstance(indicators, FeatureVector) else FeatureVector.from_legacy_snapshot(indicators)
     timeframe = f"M{laya_cycle_granularity(config or {}) // 60}"
-    close = float(indicators.get("close", 0.0))
-    ema9 = float(indicators.get("ema_9", close))
-    ema5 = float(indicators.get("ema_5", 0.0)) or ema9
-    ema20 = float(indicators.get("ema_20", close))
-    ema50 = float(indicators.get("ema_50", close))
-    spread = float(indicators.get("ema_spread_atr", 0.0))
-    sl20 = float(indicators.get("ema20_slope", 0.0))
-    sl9 = float(indicators.get("ema9_slope", sl20))
-    sl50 = float(indicators.get("ema50_slope", 0.0))
-    adx14 = float(indicators.get("adx_14", 0.0))
-    di_diff = float(indicators.get("di_diff_14", 0.0))
-    adx20 = float(indicators.get("adx_20", 0.0))
-    di_diff20 = float(indicators.get("di_diff_20", 0.0))
-    hurst = float(indicators.get("hurst_14", 0.5))
-    er10 = float(indicators.get("efficiency_ratio", 0.0))
-    dist20 = float(indicators.get("ema20_dist_atr", 0.0))
-    clv = float(indicators.get("clv", 0.0))
-    macd_line = float(indicators.get("macd", 0.0))
-    macd_sig = float(indicators.get("macd_signal", 0.0))
-    hist = float(indicators.get("macd_hist", 0.0))
-    dhist = float(indicators.get("macd_hist_delta", 0.0))
-    rsi7 = float(indicators.get("rsi_7", 50.0))
-    rsi14 = float(indicators.get("rsi_14", 50.0))
-    stoch = float(indicators.get("stoch_k", 50.0))
-    stoch_d = float(indicators.get("stoch_d", 50.0))
-    cci = float(indicators.get("cci_14", 0.0))
-    cmo = float(indicators.get("cmo_14", 0.0))
-    wr = float(indicators.get("williams_r_14", -50.0))
-    roc = float(indicators.get("roc_14", 0.0))
-    roc3 = float(indicators.get("roc_3", roc))
-    bb_pct = float(indicators.get("bollinger_pct_b", 0.5))
-    bb_w = float(indicators.get("bollinger_width", 0.0))
-    kc_pct = float(indicators.get("keltner_pct_b", 0.5))
-    squeeze = float(indicators.get("squeeze", 0.0))
-    atr14 = float(indicators.get("atr_14", 0.0))
-    atr_ratio = float(indicators.get("atr_ratio", 1.0))
-    streak = float(indicators.get("streak", 0.0))
-    body_atr = float(indicators.get("body_atr", 0.0))
-    up_wick = float(indicators.get("upper_wick_atr", 0.0))
-    lo_wick = float(indicators.get("lower_wick_atr", 0.0))
-    zscore = float(indicators.get("session_zscore", 0.0))
+    close = fv.close
+    ema9 = fv.ema_8 if fv.ema_8 != 0.0 else close
+    ema5 = fv.ema_3 if fv.ema_3 != 0.0 else ema9
+    ema20 = fv.ema_15 if fv.ema_15 != 0.0 else close
+    ema50 = fv.ema_50 if fv.ema_50 != 0.0 else close
+    spread = fv.ema_15_50_spread_atr
+    sl20 = fv.ema_15_slope_atr
+    sl9 = fv.ema_8_slope_atr if fv.ema_8_slope_atr != 0.0 else sl20
+    sl50 = fv.ema_50_slope_atr
+    adx14 = fv.adx_8
+    di_diff = fv.di_diff_8
+    adx20 = fv.adx_12
+    di_diff20 = fv.di_diff_12
+    hurst = fv.hurst_24
+    er10 = fv.efficiency_ratio_8
+    dist20 = fv.distance_ema_15_atr
+    clv = fv.clv
+    macd_line = fv.macd_line
+    macd_sig = fv.macd_signal
+    hist = fv.macd_hist
+    dhist = fv.macd_hist_delta
+    rsi7 = fv.rsi_4
+    rsi14 = fv.rsi_10
+    stoch = fv.stoch_k
+    stoch_d = fv.stoch_d
+    cci = fv.cci_8
+    cmo = fv.cmo_7
+    wr = fv.williams_r_6
+    roc = fv.roc_7
+    roc3 = fv.roc_2 if fv.roc_2 != 0.0 else roc
+    bb_pct = fv.bollinger_pct_b_16
+    bb_w = fv.bollinger_width_16
+    kc_pct = fv.keltner_pct_b
+    squeeze = fv.squeeze
+    atr14 = fv.atr_8
+    atr_ratio = fv.atr_ratio
+    streak = fv.streak
+    body_atr = fv.body_atr
+    up_wick = fv.upper_wick_atr
+    lo_wick = fv.lower_wick_atr
+    zscore = fv.zscore_36
 
     spread_bias = thr["spread_atr_bias"]
     clv_strong = thr["clv_strong"]
@@ -124,9 +126,9 @@ def build_technical_narrative(
     else:
         rsi_s = "neutral"
 
-    if bb_pct > 1.0:
+    if bb_pct > thr["bollinger_overextended_upper"]:
         bb_s = "overextended above upper band"
-    elif bb_pct < 0.0:
+    elif bb_pct < thr["bollinger_overextended_lower"]:
         bb_s = "overextended below lower band"
     elif bb_pct >= thr["bollinger_near_upper"]:
         bb_s = (
@@ -147,7 +149,7 @@ def build_technical_narrative(
         if atr_ratio >= thr["atr_ratio_expanding"]
         else ("compressed" if atr_ratio <= thr["atr_ratio_compressed"] else "normal")
     )
-    squeeze_s = "on" if squeeze >= 0.5 else "off"
+    squeeze_s = "on" if squeeze >= thr["squeeze_on_threshold"] else "off"
     macro = (
         "bullish background"
         if spread > spread_bias
@@ -157,14 +159,14 @@ def build_technical_narrative(
     exh: list[str] = []
     if (
         kc_pct >= thr["kc_upper"]
-        or (bb_pct >= thr["bollinger_ext_upper"] and rsi7 >= 70.0)
-        or (streak >= 3.0 and rsi7 >= 68.0)
+        or (bb_pct >= thr["bollinger_ext_upper"] and rsi7 >= thr["rsi_fast_ext_overbought"])
+        or (streak >= thr["streak_ext_upper"] and rsi7 >= thr["rsi_fast_streak_overbought"])
     ):
         exh.append("upper extension")
     if (
         kc_pct <= thr["kc_lower"]
-        or (bb_pct <= thr["bollinger_ext_lower"] and rsi7 <= 30.0)
-        or (streak <= -3.0 and rsi7 <= 32.0)
+        or (bb_pct <= thr["bollinger_ext_lower"] and rsi7 <= thr["rsi_fast_ext_oversold"])
+        or (streak <= thr["streak_ext_lower"] and rsi7 <= thr["rsi_fast_streak_oversold"])
     ):
         exh.append("lower extension")
     if hurst <= thr["hurst_low"] and body_atr >= thr["body_atr_large_range"]:
