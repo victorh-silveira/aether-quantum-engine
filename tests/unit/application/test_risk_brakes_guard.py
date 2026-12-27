@@ -1,7 +1,7 @@
 """Testes unitarios do guarda de freios de risco integrado ao orquestrador."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -226,19 +226,26 @@ async def test_refresh_kill_switch_state_and_entry_ready():
     no_url_orch = _make_orch(brakes={"enabled": True})
     await refresh_kill_switch_state(no_url_orch)
     assert no_url_orch._kill_switch_unavailable is True
+    no_url_orch.logger = MagicMock()
+    await refresh_kill_switch_state(no_url_orch)
+    assert no_url_orch._kill_switch_unavailable is True
+    assert no_url_orch._kill_switch_error == "redis_url_ausente"
+    no_url_orch.logger.warning.assert_called_once_with("KILL_SWITCH_UNAVAILABLE | causa=redis_url_ausente")
     assert risk_brakes_block_reason(no_url_orch, now_epoch=15960.0) == "kill_switch_unavailable"
 
     reused_store = SimpleNamespace(
+        endpoint="redis://127.0.0.1:6380/0",
         read_state=AsyncMock(
             side_effect=[
                 KillSwitchState(active=False, unavailable=False),
-                KillSwitchState(active=False, unavailable=True, error="timeout"),
+                KillSwitchState(active=False, unavailable=True, account_mode="real", error="TimeoutError: timeout"),
                 KillSwitchState(active=False, unavailable=False),
             ]
         ),
         close=AsyncMock(),
     )
     url_orch = _make_orch(brakes={"enabled": True})
+    url_orch.logger = MagicMock()
     url_orch._confirmed_account_mode = "real"
     url_orch.config["infra"] = {"redis": {"url": "redis://127.0.0.1:6379/0"}}
     with patch(
@@ -248,6 +255,12 @@ async def test_refresh_kill_switch_state_and_entry_ready():
         await refresh_kill_switch_state(url_orch)
         assert url_orch._kill_switch_unavailable is False
         await refresh_kill_switch_state(url_orch)
+        url_orch.logger.warning.assert_called_once_with(
+            "KILL_SWITCH_UNAVAILABLE | redis=%s | modo=%s | causa=%s",
+            "redis://127.0.0.1:6380/0",
+            "real",
+            "TimeoutError: timeout",
+        )
         assert url_orch._kill_switch_unavailable is True
         await refresh_kill_switch_state(url_orch)
         assert url_orch._kill_switch_unavailable is False

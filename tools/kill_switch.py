@@ -7,6 +7,8 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
+
 from src.infrastructure.serialization import fast_json
 from src.infrastructure.state.kill_switch_store import KillSwitchState, kill_switch_store_from_config
 
@@ -54,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     """Ponto de entrada da CLI de kill-switch."""
+    load_dotenv(override=False)
     args = build_parser().parse_args(argv)
     reason = str(getattr(args, "reason", "") or "")
     state = asyncio.run(

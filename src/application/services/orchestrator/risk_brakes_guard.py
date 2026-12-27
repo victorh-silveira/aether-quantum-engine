@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from math import isfinite
 from typing import Any
@@ -190,13 +191,19 @@ async def refresh_kill_switch_state(orch: Any) -> None:
     if not isinstance(brakes, dict) or not bool(brakes.get("enabled", False)):
         orch._kill_switch_active = False
         orch._kill_switch_unavailable = False
+        orch._kill_switch_error = ""
         return
+    logger = orch.__dict__.get("logger")
     store = getattr(orch, "_kill_switch_store", None)
     if store is None:
         redis_cfg = (config.get("infra") or {}).get("redis") or {}
-        if not str(redis_cfg.get("url") or "").strip():
+        has_url = bool(str(redis_cfg.get("url") or "").strip() or (os.getenv("AETHER_REDIS_URL") or "").strip())
+        if not has_url:
             orch._kill_switch_active = False
             orch._kill_switch_unavailable = True
+            orch._kill_switch_error = "redis_url_ausente"
+            if callable(getattr(logger, "warning", None)):
+                logger.warning("KILL_SWITCH_UNAVAILABLE | causa=redis_url_ausente")
             return
         confirmed_mode = getattr(orch, "_confirmed_account_mode", None) or getattr(
             getattr(orch, "state", None), "account_mode", None
@@ -209,6 +216,14 @@ async def refresh_kill_switch_state(orch: Any) -> None:
     state = await store.read_state()
     orch._kill_switch_active = state.active
     orch._kill_switch_unavailable = state.unavailable
+    orch._kill_switch_error = state.error
+    if state.unavailable and callable(getattr(logger, "warning", None)):
+        logger.warning(
+            "KILL_SWITCH_UNAVAILABLE | redis=%s | modo=%s | causa=%s",
+            getattr(store, "endpoint", "n/d"),
+            state.account_mode or "n/d",
+            state.error or "desconhecida",
+        )
 
 
 async def close_kill_switch_store(orch: Any) -> None:
