@@ -1,10 +1,75 @@
 {
   "available": true,
+  "cold_start_ms": 5684.531499999139,
   "device": "cpu",
-  "max_vram_mb": 0.0,
-  "p50_ms": 6.636350000007951,
-  "p95_ms": 7.756749999964541,
-  "p99_ms": 7.893189999906554,
+  "device_name": "cpu",
+  "fallback_decision": {
+    "allow_execution": true,
+    "device": "cpu",
+    "p99_ms": 5388.92172399861,
+    "reason": "fallback_cpu_dentro_da_janela",
+    "window_ms": 15000.0
+  },
+  "fits_15s_window": true,
+  "full_decision": {
+    "max_ms": 5392.587999998796,
+    "p50_ms": 5230.89710000022,
+    "p95_ms": 5374.256619997868,
+    "p99_ms": 5388.92172399861
+  },
+  "max_ms": 5392.587999998796,
+  "measurement_type": "real_laya_checkpoint",
+  "model_id": "convaiinnovations/laya",
+  "model_revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+  "p50_ms": 5230.89710000022,
+  "p95_ms": 5374.256619997868,
+  "p99_ms": 5388.92172399861,
   "precision": "fp32",
-  "runs": 10
+  "ram_rss_mb": 0.0,
+  "rubric_version": "05818d1990d572f5",
+  "runs": 10,
+  "score_parity": {
+    "decision_divergence_rate": 0.0,
+    "max_abs_diff": 0.005049999999999999,
+    "mean_abs_diff": 0.002340000000000053
+  },
+  "scores": [
+    [
+      0.5789500000000001,
+      0.42105000000000004
+    ],
+    [
+      0.5547,
+      0.44530000000000003
+    ],
+    [
+      0.5882000000000001,
+      0.41180000000000005
+    ],
+    [
+      0.5156499999999999,
+      0.48435
+    ],
+    [
+      0.5059,
+      0.4941
+    ]
+  ],
+  "symmetric_passes": {
+    "max_ms": 5703.720400000748,
+    "p50_ms": 5239.806999999928,
+    "p95_ms": 5514.837400000215,
+    "p99_ms": 5665.943800000641
+  },
+  "throughput_decisions_per_s": 0.19202635818313551,
+  "tokenization": {
+    "max_ms": 4.377299999759998,
+    "p50_ms": 3.9142499990703072,
+    "p95_ms": 4.2553949997454765,
+    "p99_ms": 4.352918999757094
+  },
+  "vram_allocated_mb": 0.0,
+  "vram_reserved_mb": 0.0,
+  "warmup": 2,
+  "warmup_ms": 10351.34349999862
 }

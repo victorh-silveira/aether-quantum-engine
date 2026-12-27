@@ -1,10 +1,75 @@
 {
   "available": true,
+  "cold_start_ms": 927.5326999995741,
   "device": "cuda",
-  "max_vram_mb": 14.125,
-  "p50_ms": 0.1321999999390755,
-  "p95_ms": 0.14887499982023672,
-  "p99_ms": 0.34153499989542946,
+  "device_name": "NVIDIA GeForce RTX 4060",
+  "fallback_decision": {
+    "allow_execution": true,
+    "device": "cpu",
+    "p99_ms": 100.10149999980058,
+    "reason": "fallback_cpu_dentro_da_janela",
+    "window_ms": 15000.0
+  },
+  "fits_15s_window": true,
+  "full_decision": {
+    "max_ms": 100.38139999960549,
+    "p50_ms": 95.70390000044426,
+    "p95_ms": 98.98190000058094,
+    "p99_ms": 100.10149999980058
+  },
+  "max_ms": 100.38139999960549,
+  "measurement_type": "real_laya_checkpoint",
+  "model_id": "convaiinnovations/laya",
+  "model_revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+  "p50_ms": 95.70390000044426,
+  "p95_ms": 98.98190000058094,
+  "p99_ms": 100.10149999980058,
   "precision": "fp16",
-  "runs": 20
+  "ram_rss_mb": 0.0,
+  "rubric_version": "05818d1990d572f5",
+  "runs": 10,
+  "score_parity": {
+    "decision_divergence_rate": 0.0,
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0
+  },
+  "scores": [
+    [
+      0.5771,
+      0.4229
+    ],
+    [
+      0.55725,
+      0.44275
+    ],
+    [
+      0.58625,
+      0.41375
+    ],
+    [
+      0.5206999999999999,
+      0.4793
+    ],
+    [
+      0.5056,
+      0.49440000000000006
+    ]
+  ],
+  "symmetric_passes": {
+    "max_ms": 123.08219999977155,
+    "p50_ms": 90.4776999996102,
+    "p95_ms": 110.62781999935393,
+    "p99_ms": 120.59132399968803
+  },
+  "throughput_decisions_per_s": 10.478193308028883,
+  "tokenization": {
+    "max_ms": 4.6082000008027535,
+    "p50_ms": 2.8073500016034814,
+    "p95_ms": 4.251665000265347,
+    "p99_ms": 4.536893000695272
+  },
+  "vram_allocated_mb": 2356.10498046875,
+  "vram_reserved_mb": 2538.0,
+  "warmup": 2,
+  "warmup_ms": 209.79520000037155
 }
