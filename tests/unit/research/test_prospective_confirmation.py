@@ -45,7 +45,7 @@ def _passing_metrics() -> ProspectiveMetrics:
 def test_preregistration_artifacts_exist_and_stay_pending_temporal() -> None:
     """Garante existencia do pre-registro com promocao automatica desativada."""
     raw = json.loads(repo_path("config", "protocols", "fase9_preregistration.json").read_text(encoding="utf-8"))
-    assert raw["status"] == "ARTEFATO_CONGELADO_AGUARDANDO_28D"
+    assert raw["status"] == "DISPENSADA_POR_DECISAO"
     assert raw["artifact_hash"] != "PENDENTE_CONGELAMENTO_POS_SNAPSHOT_REAL"
     assert raw["automatic_promotion"] is False
     assert raw["min_ev_margin"] == 0.02

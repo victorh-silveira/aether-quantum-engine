@@ -202,7 +202,6 @@ async def test_trading_cycle_entry_to_laya_adapter_real_integration(monkeypatch:
         laya=adapter,
         state=SimpleNamespace(balance=1000.0),
     )
-    monkeypatch.setattr(cycle, "m1_shadow", SimpleNamespace(capture=AsyncMock()))
     orig_log_decision = cycle.log_laya_cycle_decision
 
     def _capture_decision(o, snap, dec):

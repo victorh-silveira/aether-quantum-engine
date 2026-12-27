@@ -8,7 +8,6 @@ from hashlib import sha256
 from traceback import extract_tb
 from typing import Any
 
-from src.application.services.orchestrator.contract_panel import ContractPanel
 from src.application.services.orchestrator.contract_quote import prefetch_pair
 from src.application.services.orchestrator.contract_signal import Signal, _error_detail, _virtual_start, build_signal
 from src.application.services.orchestrator.engine_supervisor import spawn_background
@@ -57,7 +56,8 @@ class Observer:
         self.queue: asyncio.Queue[Signal] = asyncio.Queue(maxsize=1)
         self.market, self.broker = orch.market_ws, orch.ws
         self.authenticated = lambda: orch.trade_handler.laya_demo_account_id
-        self.panel, self.settlement = None, None
+        self._last: dict[str, Any] | None = None
+        self.settlement = None
         self._on_payout = getattr(
             getattr(getattr(orch, "business_metrics", None), "runtime", None), "record_quote_payout", None
         )
@@ -92,17 +92,16 @@ class Observer:
         """Mantém a liquidação concorrente com a próxima inferência."""
         bind_log_context(cycle_id=item.cycle, symbol="R_10", trace_id=item.trace_id)
         try:
-            if self.panel is None:
-                self.panel = ContractPanel(self.config, self.archive)
-                await self.panel.load()
-            await self.process(item, self.panel)
-            if self.settlement is None and not self.panel.last.get("done", True):
-                self.settlement = group.create_task(self._settle_safe(self.panel))
+            if self._last is None:
+                self._last = await self.archive.latest() or {}
+            await self.process(item)
+            if self.settlement is None and self._last and not self._last.get("done", True):
+                self.settlement = group.create_task(self._settle_safe())
         except Exception as exc:
             if self.settlement is not None:
                 await self.settlement
                 self.settlement = None
-            self.panel = None
+            self._last = None
             LOG.warning("SHADOW_GAP | epoch=%d | erro=%s", item.epoch, _error_detail(exc))
             cause = exc.__cause__ or exc
             origin = cause.code if isinstance(cause, ShadowQuoteDataError) else extract_tb(cause.__traceback__)[-1].name
@@ -120,17 +119,18 @@ class Observer:
         except Exception as exc:
             LOG.warning("SHADOW_GAP | epoch=%d | persistencia=%s", epoch, _error_detail(exc))
 
-    async def _settle_safe(self, panel: ContractPanel) -> None:
+    async def _settle_safe(self) -> None:
         """Recupera do banco após falha de persistência do simulador."""
         try:
-            await self.resolve(panel)
+            await self.resolve()
         except Exception as exc:
-            self.panel = None
+            self._last = None
             LOG.warning("SHADOW_GAP | liquidacao=%s", _error_detail(exc))
 
-    async def resolve(self, panel: ContractPanel) -> None:
+    async def resolve(self) -> None:
         """Recupera exatamente os ticks do intervalo congelado antes de liberar o gate."""
-        start = panel.last["start"]
+        last = self._last or {}
+        start = last["start"]
         end = start + 60
         await asyncio.sleep(max(0, end + 0.1 - time.time()))
         for _ in range(2):
@@ -145,19 +145,18 @@ class Observer:
         else:
             prices = None
             LOG.warning("SHADOW_GAP | inicio=%d | extremos_ausentes", start)
-        await panel.settle(prices)
-        self.unified_shadow.settle(int(panel.last.get("epoch", panel.last["start"])), prices)
+        p0, p1 = (list(prices[0]), list(prices[-1])) if prices else (None, None)
+        last.update({"done": True, "entry": p0, "exit": p1})
+        await self.archive.save(last)
+        self.unified_shadow.settle(int(last.get("epoch", start)), prices)
 
-    async def process(self, item: Signal, panel: ContractPanel) -> None:
+    async def process(self, item: Signal) -> None:
         """Revalida a sessão, o prazo e as duas cotações após a liquidação."""
         t = item.epoch
-        if panel.finished:
-            return
-        if self.settlement is None and not panel.last.get("done", True):
-            await self.resolve(panel)
+        if self.settlement is None and self._last and not self._last.get("done", True):
+            await self.resolve()
         raw_ind = item.indicators if isinstance(item.indicators, FeatureVector) else dict(item.indicators)
         fv = FeatureVector.from_canonical_or_legacy(raw_ind, boundary_epoch=t, feature_timestamp_epoch=float(t))
-        features = fv.to_canonical_dict()
         self._check(item)
         loop = asyncio.get_running_loop()
         t0 = loop.time()
@@ -192,9 +191,9 @@ class Observer:
             if self.settlement is not None:
                 await asyncio.wait_for(asyncio.shield(self.settlement), max(0, item.deadline - loop.time()))
                 self.settlement = None
-                if self.panel is None:
+                if self._last is None:
                     raise RuntimeError("Liquidação incompleta")
-            if not await panel.prepare(t):
+            if self._last and t <= int(self._last.get("epoch", 0)):
                 return
             self._check(item)
             try:
@@ -225,12 +224,14 @@ class Observer:
             "close": close,
             "atr": fv.atr_8,
             "features": x,
-            "indicators": features,
+            "indicators": fv.to_canonical_dict(),
             "recent": recent,
+            "done": False,
         }
         t4 = loop.time()
         row["unified_shadow"] = self.unified_shadow.observe_observer_row(row)
-        await panel.open(row, item.balance)
+        await self.archive.save(row)
+        self._last = row
         db_s = loop.time() - t4
         LOG.debug(
             "SHADOW_PAIR | epoch=%d | atraso=%.2fs | insumos=%.2fs | pair=%.2fs | db=%.2fs | coorte=%s",

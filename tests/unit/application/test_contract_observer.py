@@ -88,32 +88,29 @@ async def test_persistencia_do_diagnostico_da_lacuna():
 @pytest.mark.asyncio
 async def test_consume_error_and_settle_safe():
     obs, _ = _make_observer()
-    panel = SimpleNamespace(last={"done": False, "start": 100}, finished=False, load=AsyncMock(), settle=AsyncMock())
+    obs.archive.latest = AsyncMock(return_value={"done": False, "start": 100})
 
-    async def _fail_process(item, p):
+    async def _fail_process(item):
         raise RuntimeError("boom")
 
-    with (
-        patch("src.application.services.orchestrator.contract_observer.ContractPanel", return_value=panel),
-        patch.object(obs, "process", side_effect=_fail_process),
-    ):
+    with patch.object(obs, "process", side_effect=_fail_process):
         async with asyncio.TaskGroup() as group:
             obs.queue.put_nowait(_signal())
             await obs.queue.get()
             obs.settlement = group.create_task(asyncio.sleep(0))
             await obs.consume(_signal(), group)
-    assert obs.panel is None and obs.settlement is None
+    assert obs._last is None and obs.settlement is None
 
-    obs.panel = SimpleNamespace(last={"done": True}, finished=False)
+    obs._last = {"done": True}
     with patch.object(obs, "process", side_effect=_fail_process):
         async with asyncio.TaskGroup() as group:
             obs.queue.put_nowait(_signal())
             await obs.queue.get()
             obs.settlement = None
             await obs.consume(_signal(), group)
-    assert obs.panel is None
+    assert obs._last is None
 
-    obs.panel = SimpleNamespace(last={"done": True}, finished=False)
+    obs._last = {"done": True}
     with patch.object(obs, "process", new=AsyncMock()):
         async with asyncio.TaskGroup() as group:
             obs.queue.put_nowait(_signal())
@@ -121,25 +118,24 @@ async def test_consume_error_and_settle_safe():
             await obs.consume(_signal(), group)
     assert obs.settlement is None
 
-    obs.panel = panel
+    obs._last = {"done": False, "start": 100}
     with patch.object(obs, "resolve", side_effect=RuntimeError("settle-fail")):
-        await obs._settle_safe(panel)
-    assert obs.panel is None
+        await obs._settle_safe()
+    assert obs._last is None
 
-    obs.panel = panel
+    obs._last = {"done": False, "start": 100}
     with patch.object(obs, "resolve", new=AsyncMock()):
-        await obs._settle_safe(panel)
-    assert obs.panel is panel
+        await obs._settle_safe()
+    assert obs._last is not None
 
 
 @pytest.mark.asyncio
 async def test_consume_creates_settlement_task_and_run_loop():
     obs, _ = _make_observer()
-    panel = SimpleNamespace(last={"done": False, "start": 100}, finished=False, load=AsyncMock())
+    obs.archive.latest = AsyncMock(return_value={"done": False, "start": 100})
     obs.queue.put_nowait(_signal())
 
     with (
-        patch("src.application.services.orchestrator.contract_observer.ContractPanel", return_value=panel),
         patch.object(obs, "process", new=AsyncMock()),
         patch.object(obs, "resolve", new=AsyncMock()),
     ):
@@ -154,7 +150,7 @@ async def test_consume_creates_settlement_task_and_run_loop():
 @pytest.mark.asyncio
 async def test_resolve_branches():
     obs, _ = _make_observer()
-    panel = SimpleNamespace(last={"start": 100}, settle=AsyncMock())
+    obs._last = {"start": 100, "epoch": 100}
     with (
         patch("src.application.services.orchestrator.contract_observer.time.time", return_value=200.0),
         patch("src.application.services.orchestrator.contract_observer.asyncio.sleep", new=AsyncMock()),
@@ -163,10 +159,13 @@ async def test_resolve_branches():
             new=AsyncMock(return_value=[(101, 1.0), (160, 2.0)]),
         ),
     ):
-        await obs.resolve(panel)
-    panel.settle.assert_awaited_once_with([(101, 1.0), (160, 2.0)])
+        await obs.resolve()
+    assert obs._last["done"] is True
+    assert obs._last["entry"] == [101, 1.0]
+    assert obs._last["exit"] == [160, 2.0]
 
-    panel.settle.reset_mock()
+    obs.archive.save.reset_mock()
+    obs._last = {"start": 100}
     with (
         patch("src.application.services.orchestrator.contract_observer.time.time", return_value=200.0),
         patch("src.application.services.orchestrator.contract_observer.asyncio.sleep", new=AsyncMock()),
@@ -175,10 +174,11 @@ async def test_resolve_branches():
             new=AsyncMock(side_effect=RuntimeError("err")),
         ),
     ):
-        await obs.resolve(panel)
-    panel.settle.assert_awaited_once_with(None)
+        await obs.resolve()
+    assert obs._last["entry"] is None and obs._last["exit"] is None
 
-    panel.settle.reset_mock()
+    obs.archive.save.reset_mock()
+    obs._last = {"start": 100}
     with (
         patch("src.application.services.orchestrator.contract_observer.time.time", return_value=200.0),
         patch("src.application.services.orchestrator.contract_observer.asyncio.sleep", new=AsyncMock()),
@@ -187,8 +187,8 @@ async def test_resolve_branches():
             new=AsyncMock(return_value=[(110, 1.0), (120, 2.0)]),
         ),
     ):
-        await obs.resolve(panel)
-    panel.settle.assert_awaited_once_with(None)
+        await obs.resolve()
+    assert obs._last["entry"] is None and obs._last["exit"] is None
 
 
 @pytest.mark.asyncio
@@ -196,16 +196,11 @@ async def test_process_branches_and_check():
     obs, orch = _make_observer()
     item = _signal(epoch=1260, deadline=99999999.0)
 
-    panel_done = SimpleNamespace(finished=True, last={"done": True})
-    await obs.process(item, panel_done)
-
     pair = {
         "call": {"start": 1265, "expiry": 1325, "spot": 100.2, "spot_time": 1264, "ask": 1.0, "payout": 1.8},
         "put": {"start": 1265, "expiry": 1325, "spot": 100.2, "spot_time": 1264, "ask": 1.0, "payout": 1.8},
     }
-    panel_open = SimpleNamespace(
-        finished=False, last={"done": False, "start": 1200}, prepare=AsyncMock(return_value=False), open=AsyncMock()
-    )
+    obs._last = {"done": False, "start": 1200, "epoch": 1260}
     with (
         patch.object(obs, "resolve", new=AsyncMock()) as res_mock,
         patch("src.application.services.orchestrator.contract_observer.time.time", return_value=1265.0),
@@ -215,10 +210,10 @@ async def test_process_branches_and_check():
         ),
         patch("src.application.services.orchestrator.contract_observer.observe", new=AsyncMock(return_value=pair)),
     ):
-        await obs.process(item, panel_open)
+        await obs.process(item)
     res_mock.assert_awaited_once()
-    panel_open.open.assert_not_awaited()
-    obs.panel = None
+    obs.archive.save.assert_not_awaited()
+    obs._last = None
     async with asyncio.TaskGroup() as group:
         obs.settlement = group.create_task(asyncio.sleep(0))
         with (
@@ -230,9 +225,9 @@ async def test_process_branches_and_check():
             patch("src.application.services.orchestrator.contract_observer.observe", new=AsyncMock(return_value=pair)),
             pytest.raises(RuntimeError, match="Liquidação incompleta"),
         ):
-            await obs.process(item, panel_open)
+            await obs.process(item)
 
-    obs.panel = panel_open
+    obs._last = {"done": True, "epoch": 1260}
     async with asyncio.TaskGroup() as group:
         obs.settlement = group.create_task(asyncio.sleep(0))
         with (
@@ -243,12 +238,10 @@ async def test_process_branches_and_check():
             ),
             patch("src.application.services.orchestrator.contract_observer.observe", new=AsyncMock(return_value=pair)),
         ):
-            await obs.process(item, panel_open)
+            await obs.process(item)
     assert obs.settlement is None
 
-    obs.panel = panel_open
-    panel_open.prepare = AsyncMock(return_value=True)
-    panel_open.last = {"done": True}
+    obs._last = {"done": True, "epoch": 1200}
     obs._on_payout = MagicMock()
     with (
         patch("src.application.services.orchestrator.contract_observer.time.time", return_value=1265.0),
@@ -258,10 +251,11 @@ async def test_process_branches_and_check():
         ),
         patch("src.application.services.orchestrator.contract_observer.observe", new=AsyncMock(return_value=pair)),
     ):
-        await obs.process(item, panel_open)
-    panel_open.open.assert_awaited_once()
+        await obs.process(item)
+    obs.archive.save.assert_awaited_once()
     obs._on_payout.assert_called_once_with("R_10", 1.0, 1.8)
 
+    obs._last = {"done": True, "epoch": 1200}
     stale_pair = {"call": {**pair["call"], "spot_time": 1200}, "put": {**pair["put"], "spot_time": 1200}}
     with (
         patch("src.application.services.orchestrator.contract_observer.time.time", return_value=1265.0),
@@ -274,7 +268,7 @@ async def test_process_branches_and_check():
         ),
         pytest.raises(ValueError, match="Par de propostas inválido após recotação"),
     ):
-        await obs.process(item, panel_open)
+        await obs.process(item)
 
     orch.trade_handler.laya_demo_account_id = "OTHER"
     with pytest.raises(ValueError, match="Conta demo não confirmada"):
@@ -335,8 +329,7 @@ async def test_process_sobrepoe_cotacao_sem_abrir_antes_da_liquidacao():
         "call": {"start": 1265, "expiry": 1325, "spot": 100.2, "spot_time": 1264, "ask": 1.0, "payout": 1.8},
         "put": {"start": 1265, "expiry": 1325, "spot": 100.2, "spot_time": 1264, "ask": 1.0, "payout": 1.8},
     }
-    panel = SimpleNamespace(finished=False, last={"done": True}, prepare=AsyncMock(return_value=True), open=AsyncMock())
-    obs.panel = panel
+    obs._last = {"done": True, "epoch": 1200}
 
     async def _slow_settle():
         nonlocal settled
@@ -345,7 +338,7 @@ async def test_process_sobrepoe_cotacao_sem_abrir_antes_da_liquidacao():
 
     async def _fake_observe(_ws, _boundary):
         assert not settled
-        panel.open.assert_not_awaited()
+        obs.archive.save.assert_not_awaited()
         gate.set()
         return pair
 
@@ -363,10 +356,10 @@ async def test_process_sobrepoe_cotacao_sem_abrir_antes_da_liquidacao():
             ),
             patch("src.application.services.orchestrator.contract_observer.observe", side_effect=_fake_observe),
         ):
-            await obs.process(item, panel)
+            await obs.process(item)
 
     assert settled
-    panel.open.assert_awaited_once()
+    obs.archive.save.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -374,31 +367,28 @@ async def test_process_sobrepoe_cotacao_sem_abrir_antes_da_liquidacao():
 async def test_preparacao_recota_antes_da_abertura(fresh):
     obs, _ = _make_observer()
     now = 1265.0
-
-    async def preparar(_epoch):
-        nonlocal now
-        now = 1267.0
-        return True
-
-    panel = SimpleNamespace(finished=False, last={"done": True}, prepare=preparar, open=AsyncMock())
+    obs._last = {"done": True, "epoch": 1200}
     call = {"start": 1265, "spot": 100.2, "spot_time": 1264, "payout": 1.8}
     renewed = dict(call, start=1267, spot_time=1267) if fresh else call
     observe = AsyncMock(side_effect=[{"call": call, "put": call}, {"call": renewed, "put": renewed}])
+
+    async def _ticks(*_args):
+        nonlocal now
+        now = 1267.0
+        return [(1250, 100.0), (1255, 100.1)]
+
     with (
         patch("src.application.services.orchestrator.contract_observer.time.time", side_effect=lambda: now),
-        patch(
-            "src.application.services.orchestrator.contract_observer.ticks",
-            new=AsyncMock(return_value=[(1250, 100.0), (1255, 100.1)]),
-        ),
+        patch("src.application.services.orchestrator.contract_observer.ticks", side_effect=_ticks),
         patch("src.application.services.orchestrator.contract_observer.observe", new=observe),
     ):
         if fresh:
-            await obs.process(_signal(), panel)
-            assert panel.open.await_args.args[0]["pair"]["call"] == renewed
+            await obs.process(_signal())
+            assert obs.archive.save.await_args.args[0]["pair"]["call"] == renewed
         else:
             with pytest.raises(ValueError, match="Par de propostas inválido após recotação"):
-                await obs.process(_signal(), panel)
-            panel.open.assert_not_awaited()
+                await obs.process(_signal())
+            obs.archive.save.assert_not_awaited()
     assert observe.await_count == 2
 
 
@@ -449,7 +439,7 @@ def test_inicio_da_deriv_um_segundo_a_frente():
 @pytest.mark.parametrize("failing", ["inference", "ticks"])
 async def test_erro_dos_insumos_nao_chega_a_cotacao(failing):
     obs, _ = _make_observer()
-    panel = SimpleNamespace(finished=False, last={"done": True}, open=AsyncMock())
+    obs._last = {"done": True, "epoch": 1200}
     data = AsyncMock(return_value=[(1250, 100.0), (1255, 100.1)])
     failed = data if failing == "ticks" else obs.model.decide_contract
     failed.side_effect = ValueError("insumo")
@@ -459,7 +449,7 @@ async def test_erro_dos_insumos_nao_chega_a_cotacao(failing):
         patch("src.application.services.orchestrator.contract_observer.observe", new=AsyncMock()) as quote,
         pytest.raises(ValueError, match="insumo"),
     ):
-        await obs.process(_signal(), panel)
+        await obs.process(_signal())
     quote.assert_not_awaited()
 
 
@@ -468,7 +458,7 @@ async def test_recota_par_invalido_antes_de_abrir():
     from src.infrastructure.m1_shadow_feed import ShadowQuoteDataError
 
     obs, _ = _make_observer()
-    panel = SimpleNamespace(finished=False, last={"done": True}, prepare=AsyncMock(return_value=True), open=AsyncMock())
+    obs._last = {"done": True, "epoch": 1200}
     call = {"start": 1265, "spot": 100.2, "spot_time": 1264, "payout": 1.8}
     quotes = AsyncMock(side_effect=[ShadowQuoteDataError("janela_da_proposta"), {"call": call, "put": call}])
     with (
@@ -479,15 +469,15 @@ async def test_recota_par_invalido_antes_de_abrir():
         ),
         patch("src.application.services.orchestrator.contract_observer.observe", new=quotes),
     ):
-        await obs.process(_signal(), panel)
+        await obs.process(_signal())
     assert quotes.await_count == 2
-    panel.open.assert_awaited_once()
+    obs.archive.save.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_insumos_sao_concorrentes():
     obs, _ = _make_observer()
-    panel = SimpleNamespace(finished=False, last={"done": True}, prepare=AsyncMock(return_value=False))
+    obs._last = {"done": True, "epoch": 1200}
     market_ready = asyncio.Event()
 
     async def infer(*_args):
@@ -498,13 +488,18 @@ async def test_insumos_sao_concorrentes():
         market_ready.set()
         return [(1250, 100.0), (1255, 100.1)]
 
+    call = {"start": 1265, "spot": 100.2, "spot_time": 1264, "payout": 1.8}
     obs.model.decide_contract.side_effect = infer
     with (
         patch("src.application.services.orchestrator.contract_observer.time.time", return_value=1265.0),
         patch("src.application.services.orchestrator.contract_observer.ticks", side_effect=market),
+        patch(
+            "src.application.services.orchestrator.contract_observer.observe",
+            new=AsyncMock(return_value={"call": call, "put": call}),
+        ),
     ):
-        await asyncio.wait_for(obs.process(_signal(), panel), 1)
-    panel.prepare.assert_awaited_once()
+        await asyncio.wait_for(obs.process(_signal()), 1)
+    obs.archive.save.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -513,7 +508,7 @@ async def test_gap_preserva_codigo_da_recotacao():
     from src.infrastructure.m1_shadow_feed import ShadowQuoteDataError
 
     obs, _ = _make_observer()
-    obs.panel = SimpleNamespace()
+    obs._last = {}
 
     async def fault(*_args):
         try:
@@ -532,8 +527,7 @@ async def test_gap_preserva_codigo_da_recotacao():
 @pytest.mark.asyncio
 async def test_prazo_do_shadow_nao_cancela_liquidacao_ja_iniciada():
     obs, _ = _make_observer()
-    panel = SimpleNamespace(finished=False, last={"done": True}, open=AsyncMock())
-    obs.panel = panel
+    obs._last = {"done": True, "epoch": 1200}
     release = asyncio.Event()
     loop = asyncio.get_running_loop()
     async with asyncio.TaskGroup() as group:
@@ -549,10 +543,10 @@ async def test_prazo_do_shadow_nao_cancela_liquidacao_ja_iniciada():
                 patch("src.application.services.orchestrator.contract_observer.observe", new=AsyncMock()) as quote,
                 pytest.raises(TimeoutError),
             ):
-                await obs.process(_signal(deadline=loop.time() + 0.05), panel)
+                await obs.process(_signal(deadline=loop.time() + 0.05))
             assert not task.done()
             quote.assert_awaited_once()
-            panel.open.assert_not_awaited()
+            obs.archive.save.assert_not_awaited()
         finally:
             release.set()
 
@@ -563,8 +557,7 @@ async def test_prefetch_defasado_e_renovado_apos_liquidacao():
     obs, _ = _make_observer()
     now = 1264.0
     read = asyncio.Event()
-    panel = SimpleNamespace(finished=False, last={"done": True}, prepare=AsyncMock(return_value=True), open=AsyncMock())
-    obs.panel = panel
+    obs._last = {"done": True, "epoch": 1200}
     old = {"start": 1264, "spot_time": 1264, "spot": 100.2, "payout": 1.8}
     fresh = dict(old, start=1267, spot_time=1267)
 
@@ -589,9 +582,9 @@ async def test_prefetch_defasado_e_renovado_apos_liquidacao():
                 new=AsyncMock(return_value=[(1250, 100.0), (1255, 100.1)]),
             ),
         ):
-            await obs.process(_signal(), panel)
+            await obs.process(_signal())
     assert proposals.await_count == 2
-    assert panel.open.await_args.args[0]["pair"]["call"] == fresh
+    assert obs.archive.save.await_args.args[0]["pair"]["call"] == fresh
 
 
 @pytest.mark.asyncio

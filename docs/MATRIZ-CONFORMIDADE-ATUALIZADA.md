@@ -12,18 +12,20 @@ Data de atualização: 27/12/2026
 | PR #16 (PR 6) | MinIO/Tempo opcionais, settings tipados estritos, remoção de senha DSN, portas e teto de acoplamento | `c7da81fa` | Mergeado na `main`; CI verde | `RuntimeComposition` injetado no `Orchestrator` |
 | PR #17 (PR 7) | Benchmark real do checkpoint Laya (CPU vs RTX 4060 CUDA), fallback e decisão CPU/GPU/Rust | `7bf04f72` | Mergeado na `main`; CI verde | `cuda/fp16` p99 = `106.70 ms`; `cuda/bf16` p99 = `109.46 ms`; `cpu/fp32` p99 = `6160.84 ms`; RSS `1688–3161 MB` |
 | PR #18 (PR 8) | Formalização do adiamento do NautilusTrader (`ADR-006`) e parecer honesto | `4e36cbb6` | Mergeado na `main` (`ADIADO POR DECISAO`); CI verde | Reabertura condicionada à Fase 9 ou escopo multiativo |
-| PR #19 (Fase 9) | Pré-registro formal e avaliador determinístico dos 9 critérios da Fase 9 | `dea9f51e` | Mergeado na `main`; coleta `PENDENTE_TEMPORAL` | Requer 28 dias corridos reais sem tuning |
-| PR #20 (Fase 10) | Portão fail-closed de pré-voo, plano de interrupção e matriz atualizada | `540720ba` | Pré-voo/plano prontos; execução `BLOQUEADA_ATE_APROVACAO_FASE_9` | Requer aprovação manual da Fase 9 antes de operar |
-| Snapshot Real & Congelamento | Exportação TimescaleDB (`R10-M1-REAL-20261227`), treino offline, artefatos congelados, `rubric_hash` real e `decide_demo_ev` ligado | Branch atual | Artefatos congelados; `negative_result: true` | 207 fronteiras observadas, 206 elegíveis (`109 CALL`, `97 PUT`); `enforce_artifact_for_demo: false` até Fase 9 |
+| PR #19 (Fase 9) | Pré-registro formal e avaliador determinístico dos 9 critérios da Fase 9 | `dea9f51e` | Mergeado na `main`; `DISPENSADA_POR_DECISAO` | Coleta de 28 dias dispensada em 27/12/2026 |
+| PR #20 (Fase 10) | Portão fail-closed de pré-voo, plano de interrupção e matriz atualizada | `540720ba` | Pré-voo/plano prontos; demo com `enforce_artifact_for_demo: false` | `enforce_artifact_for_demo` mantido `false` (ligar apenas em teste curto) |
+| Snapshot Real & Congelamento | Exportação TimescaleDB (`R10-M1-REAL-20261227`), treino offline, artefatos congelados, `rubric_hash` real e `decide_demo_ev` ligado | `b1433857` | Mergeado na `main`; `negative_result: true` | 207 fronteiras observadas, 206 elegíveis (`109 CALL`, `97 PUT`); `enforce_artifact_for_demo: false` |
+| Aposentadoria Sombras Legadas | Remoção de `ContractPanel` e `--shadow-m1` / `m1_shadow`; Fase 9 dispensada | Branch atual | `ContractPanel` e `--shadow-m1` removidos; Fase 9 `DISPENSADA_POR_DECISAO` | Sombra unificada (`UnifiedShadowRuntime`) é a fonte única |
 
 ## Artefatos Congelados (`R10-M1-REAL-20261227`)
 
 - **Snapshot:** `docs/research/R10-M1-REAL-20261227/R10-M1-REAL-20261227.json` (manifesto `76cc63720924eb0f5cded4ea5675c9d2881562505aaba6f7c55e1333da2bb5b5`, 207 observadas, 206 elegíveis, 1 inelegível por `missing_label`).
 - **Artefato com Laya (`logistic_with_laya`):** `config/models/r10_m1_v1/artifact_with_laya` (digest `c119d6592e257feeedf8273e1317813aac0b2e7a21b7ce47bbd99b465201255f`, `brier_after=0.5068`, `ece=0.1276`, `negative_result=true`).
 - **Artefato baseline (`logistic` sem Laya):** `config/models/r10_m1_v1/artifact_baseline` (digest `95ad6cf80b80d5a7cd8d65ac71cc0e119db5cec9518aee96f48465ba046409e6`, `brier_after=0.5186`, `ece=0.1347`).
-- **SSOT & Pré-registro:** registrados em `config/settings.json` (`laya.unified_shadow`) e `config/protocols/fase9_preregistration.json` (`status: ARTEFATO_CONGELADO_AGUARDANDO_28D`).
+- **SSOT & Pré-registro:** registrados em `config/settings.json` (`laya.unified_shadow`, `enforce_artifact_for_demo=false`) e `config/protocols/fase9_preregistration.json` (`status: DISPENSADA_POR_DECISAO`).
 
-## Pendências Temporais e Operacionais (Não Automatizáveis)
+## Decisões Operacionais Vigentes
 
-1. Execução contínua de 28 dias corridos da confirmação prospectiva da Fase 9 a partir dos artefatos congelados em `config/models/r10_m1_v1/`, sem tuning.
-2. Aprovação manual explícita após a avaliação da Fase 9 para ativar `enforce_artifact_for_demo=true` e liberar a execução controlada da Fase 10.
+1. **Fase 9:** `DISPENSADA_POR_DECISAO` em 27/12/2026 (coleta de 28 dias dispensada; artefato atual com `negative_result=true`).
+2. **Modo final da demo:** `enforce_artifact_for_demo: false` (ligar apenas para teste curto, pois o artefato atual abstém quase todas as entradas).
+3. **Sombra unificada:** `ContractPanel` e `--shadow-m1` removidos; `UnifiedShadowRuntime` permanece ativo no `Observer`.

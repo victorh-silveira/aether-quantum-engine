@@ -2,7 +2,7 @@
 
 - **Protocolo:** `fase9-confirmacao-prospectiva-v1`
 - **Data do pré-registro:** `26/12/2026`
-- **Status da coleta:** `PENDENTE_TEMPORAL` (requer 28 dias corridos reais após artefato congelado)
+- **Status da coleta:** `DISPENSADA_POR_DECISAO` (27/12/2026 — coleta de 28 dias dispensada por decisão operacional; artefato congelado de 206 amostras manteve `negative_result=true` e `enforce_artifact_for_demo` permanece `false` no SSOT, podendo ser ligado apenas em teste curto)
 - **Especificação estruturada:** `config/protocols/fase9_preregistration.json`
 
 ## 1. Hipótese e Congelamento

@@ -59,16 +59,13 @@ def pipeline(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("period", [60, 300])
-async def test_shadow_m1_nunca_encaminha_compra(pipeline, monkeypatch, period):
-    """A comparação M1 permanece isolada do executor inclusive quando o sinal passaria."""
+async def test_shadow_m1_nunca_encaminha_compra(pipeline, period):
+    """O modo shadow nunca encaminha compra ao executor, inclusive em M1/M5."""
     orch, clock, bars = pipeline
     orch.config["data_handler"] = {"micro_granularity": period}
     orch.config["laya"]["execution_mode"] = "shadow"
     clock[0] = bars[-1].epoch + period
-    capture = AsyncMock()
-    monkeypatch.setattr("src.application.services.orchestrator.m1_shadow.capture", capture)
     assert not await _execute_laya_cycle(orch, bars)
-    assert capture.await_count == int(period == 60)
     orch.executor.execute_laya_order.assert_not_awaited()
     orch.trade_handler.fetch_proposal_snapshot.assert_not_awaited()
 

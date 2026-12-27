@@ -6,7 +6,7 @@ import asyncio
 import time
 from typing import Any
 
-from src.application.services.orchestrator import contract_observer, laya_cycle_audit, laya_study_cycle, m1_shadow
+from src.application.services.orchestrator import contract_observer, laya_cycle_audit, laya_study_cycle
 from src.application.services.orchestrator.cycle_indicators_logger import log_laya_cycle_decision, log_laya_cycle_sizing
 from src.application.services.orchestrator.laya_sizing import PreliminaryQuoteUnavailableError, quote_laya_sizing
 from src.application.services.orchestrator.laya_study_cycle import record_study_cycle, study_evidence
@@ -109,8 +109,6 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
             inst.record_cycle(str(symbol), is_execution=False, reason=verdict.reason)
         return laya_study_cycle.veto(orch, verdict.reason)
     if (mode := laya_execution.laya_execution_mode(orch.config)) == "shadow":
-        if gran == 60 and symbol == "R_10":
-            await m1_shadow.capture(orch, closed_at, snapshot, decision, balance)
         log_laya_cycle_sizing(orch, decision, 0.0, 0.0, balance)
         orch.logger.info("SKIP | %s %s | motivo=execucao_sombra", symbol, tf)
         return laya_study_cycle.veto(orch, "execucao_sombra")
