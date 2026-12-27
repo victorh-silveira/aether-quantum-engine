@@ -1,0 +1,13 @@
+{
+  "bootstrap_500_ms": 0.4160999997111503,
+  "calibration_ms": 5.532000001039705,
+  "parquet_export_ms": 97.69860000051267,
+  "python_numpy_ring_vol_10k_ms": 1.2507000010373304,
+  "rust_extension_built": false,
+  "rust_ring_vol_10k_ms": null,
+  "tabular_train_ms": {
+    "gbm": 207.77000000089174,
+    "logistic": 1437.7062000003207,
+    "naive_bayes": 2.109200000631972
+  }
+}
