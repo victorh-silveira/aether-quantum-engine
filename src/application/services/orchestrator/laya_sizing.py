@@ -43,6 +43,7 @@ async def quote_laya_sizing(
         if formal_study
         else (minimum if is_fixed_min_sizing(config) else max(minimum, bankroll_base_stake(balance, base_pct)))
     )
+    orch._last_quote_requested_at = time.time()
     quote = await orch.trade_handler.fetch_proposal_snapshot(
         decision.symbol, decision.direction, amount, {"duration": duration, "duration_unit": "m"}
     )

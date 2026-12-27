@@ -20,6 +20,7 @@ class SessionRiskBrakesConfig:
     max_quote_age_decision_seconds: float = 2.0
     max_quote_age_send_seconds: float = 3.0
     max_tick_age_seconds: float = 2.0
+    max_future_clock_skew_seconds: float = 1.0
     required_candles: int = 250
     kill_switch_active: bool = False
     kill_switch_unavailable: bool = False
@@ -46,6 +47,8 @@ class SessionRiskBrakesConfig:
             raise ValueError("max_quote_age_send_seconds nao pode ser negativo ou nao finito")
         if not (isfinite(self.max_tick_age_seconds) and self.max_tick_age_seconds >= 0.0):
             raise ValueError("max_tick_age_seconds nao pode ser negativo ou nao finito")
+        if not (isfinite(self.max_future_clock_skew_seconds) and self.max_future_clock_skew_seconds >= 0.0):
+            raise ValueError("max_future_clock_skew_seconds nao pode ser negativo ou nao finito")
         if self.required_candles < 1:
             raise ValueError("required_candles deve ser >= 1")
 

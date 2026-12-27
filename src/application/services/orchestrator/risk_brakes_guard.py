@@ -36,6 +36,7 @@ def build_risk_brakes_config(
         max_quote_age_decision_seconds=float(raw.get("max_quote_age_decision_seconds", 2.0) or 2.0),
         max_quote_age_send_seconds=float(raw.get("max_quote_age_send_seconds", 3.0) or 3.0),
         max_tick_age_seconds=float(raw.get("max_tick_age_seconds", 2.0) or 2.0),
+        max_future_clock_skew_seconds=float(raw.get("max_future_clock_skew_seconds", 1.0) or 1.0),
         required_candles=int(raw.get("required_candles", 250) or 250),
         kill_switch_active=bool(raw.get("kill_switch_active", False)) or kill_switch_active,
         kill_switch_unavailable=kill_switch_unavailable,
@@ -43,7 +44,7 @@ def build_risk_brakes_config(
 
 
 def _has_data_gap(orch: Any, cfg: SessionRiskBrakesConfig, now_epoch: float) -> bool:
-    """Verifica lacuna de dados de forma fail-closed por tick obsoleto ou velas M1."""
+    """Verifica lacuna de dados de forma fail-closed por tick e velas M1."""
     if bool(getattr(orch, "_data_gap_active", False)):
         return True
     last_tick_time = getattr(orch, "last_tick_time", None)
@@ -53,6 +54,7 @@ def _has_data_gap(orch: Any, cfg: SessionRiskBrakesConfig, now_epoch: float) -> 
         or not isfinite(last_tick_time)
         or last_tick_time <= 0.0
         or (now_epoch - float(last_tick_time)) > cfg.max_tick_age_seconds
+        or (float(last_tick_time) - now_epoch) > cfg.max_future_clock_skew_seconds
     ):
         return True
     stream = getattr(orch, "stream", None)
@@ -64,7 +66,13 @@ def _has_data_gap(orch: Any, cfg: SessionRiskBrakesConfig, now_epoch: float) -> 
     if not isinstance(candles, (list, tuple)) or len(candles) < cfg.required_candles:
         return True
     tail = candles[-cfg.required_candles :]
-    return any(int(tail[i].epoch) - int(tail[i - 1].epoch) != 60 for i in range(1, len(tail)))
+    epochs = [int(c.epoch) for c in tail]
+    if len(set(epochs)) != len(epochs):
+        return True
+    if any(epochs[i] - epochs[i - 1] != 60 for i in range(1, len(epochs))):
+        return True
+    expected_last_closed = (int(now_epoch) // 60) * 60 - 60
+    return epochs[-1] != expected_last_closed
 
 
 def _has_stale_quote(
@@ -86,6 +94,7 @@ def _has_stale_quote(
         or not isinstance(captured_at, (int, float))
         or not isfinite(captured_at)
         or captured_at <= 0.0
+        or (float(captured_at) - now_epoch) > cfg.max_future_clock_skew_seconds
     ):
         return True
     return (now_epoch - float(captured_at)) > max_age
@@ -137,7 +146,7 @@ def build_risk_snapshot(
 
 
 async def refresh_kill_switch_state(orch: Any) -> None:
-    """Atualiza o estado dinamico do kill-switch a partir do Redis com semantica fail-closed."""
+    """Atualiza o estado dinamico do kill-switch reutilizando o cliente Redis."""
     config = getattr(orch, "config", None) or {}
     brakes = (config.get("risk_management") or {}).get("brakes")
     if not isinstance(brakes, dict) or not bool(brakes.get("enabled", False)):
@@ -145,22 +154,31 @@ async def refresh_kill_switch_state(orch: Any) -> None:
         orch._kill_switch_unavailable = False
         return
     store = getattr(orch, "_kill_switch_store", None)
-    created_locally = False
     if store is None:
         redis_cfg = (config.get("infra") or {}).get("redis") or {}
         if not str(redis_cfg.get("url") or "").strip():
             orch._kill_switch_active = False
             orch._kill_switch_unavailable = True
             return
-        store = kill_switch_store_from_config(config)
+        confirmed_mode = getattr(orch, "_confirmed_account_mode", None) or getattr(
+            getattr(orch, "state", None), "account_mode", None
+        )
+        store = kill_switch_store_from_config(
+            config,
+            account_mode=str(confirmed_mode) if confirmed_mode is not None else None,
+        )
         orch._kill_switch_store = store
-        created_locally = True
     state = await store.read_state()
     orch._kill_switch_active = state.active
     orch._kill_switch_unavailable = state.unavailable
-    if created_locally:
+
+
+async def close_kill_switch_store(orch: Any) -> None:
+    """Fecha e limpa o store reutilizavel de kill-switch no encerramento."""
+    store = getattr(orch, "_kill_switch_store", None)
+    if store is not None and callable(getattr(store, "close", None)):
         await store.close()
-        orch._kill_switch_store = None
+    orch._kill_switch_store = None
 
 
 def evaluate_orchestrator_risk_brakes(

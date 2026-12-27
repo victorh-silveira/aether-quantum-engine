@@ -143,14 +143,19 @@ class KillSwitchStore:
             self._client = None
 
 
-def kill_switch_store_from_config(config: dict[str, Any]) -> KillSwitchStore:
+def kill_switch_store_from_config(
+    config: dict[str, Any],
+    *,
+    account_mode: str | None = None,
+) -> KillSwitchStore:
     """Constroi KillSwitchStore a partir do SSOT de configuracao."""
     redis_cfg = dict((config.get("infra") or {}).get("redis") or {})
     trading_cfg = dict(config.get("trading") or {})
+    effective_mode = account_mode if account_mode is not None else trading_cfg.get("mode")
     return KillSwitchStore(
         url=str(redis_cfg.get("url") or "redis://127.0.0.1:6379/0"),
         key_prefix=str(redis_cfg.get("key_prefix") or "aether").rstrip(":"),
-        account_mode=str(trading_cfg.get("mode") or ""),
+        account_mode=str(effective_mode or ""),
         socket_connect_timeout=min(1.0, float(redis_cfg.get("socket_connect_timeout_seconds") or 1.0)),
         socket_timeout=min(1.0, float(redis_cfg.get("socket_timeout_seconds") or 1.0)),
     )

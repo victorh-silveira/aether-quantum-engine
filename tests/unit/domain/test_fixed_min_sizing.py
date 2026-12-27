@@ -63,7 +63,8 @@ async def test_quote_laya_sizing_uses_stake_min_and_records_quote_time() -> None
     sizing = await quote_laya_sizing(orch, decision, mode="demo_probe", probability=0.55)
     assert sizing.stake == 1.0
     assert sizing.source == "FIXED_MIN"
-    assert getattr(orch, "_last_quote_captured_at", 0.0) > 0.0
+    assert getattr(orch, "_last_quote_requested_at", 0.0) > 0.0
+    assert getattr(orch, "_last_quote_captured_at", 0.0) >= getattr(orch, "_last_quote_requested_at", 0.0)
     mock_fetch.assert_awaited_once_with("R_10", "CALL", 1.0, {"duration": 1, "duration_unit": "m"})
 
 

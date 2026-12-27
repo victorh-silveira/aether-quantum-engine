@@ -28,7 +28,7 @@ def _parse_non_neg_int(value: Any) -> int:
 
 
 def _parse_id_set(value: Any) -> set[int]:
-    """Valida colecao de IDs inteiros sem aceitar booleanos."""
+    """Valida colecao de IDs inteiros sem aceitar booleanos ou duplicidade."""
     if not isinstance(value, (list, set, tuple)):
         raise ValueError("colecao de IDs invalida")
     result: set[int] = set()
@@ -36,6 +36,8 @@ def _parse_id_set(value: Any) -> set[int]:
         if isinstance(item, bool) or not isinstance(item, int):
             raise ValueError("ID invalido")
         result.add(int(item))
+    if isinstance(value, (list, tuple)) and len(result) != len(value):
+        raise ValueError("IDs duplicados")
     return result
 
 
@@ -219,6 +221,8 @@ class RiskManager:
             return
         if not isinstance(payload, dict):
             self.state_corrupted = True
+            if self.logger is not None:
+                self.logger.warning("RISK_RESTORE_CORRUPTED | motivo=payload_nao_dict")
             return
         try:
             initial_bankroll = _parse_finite_float(
@@ -250,8 +254,18 @@ class RiskManager:
             paroli_last_profit = _parse_finite_float(payload.get("paroli_last_profit", 0.0), non_negative=True)
             settled_ids = _parse_id_set(payload.get("settled_contract_ids", []))
             session_trades = _parse_non_neg_int(payload.get("session_trade_count", len(settled_ids)))
-        except Exception:
+            if (consecutive_losses > 0) != (last_loss_epoch is not None):
+                raise ValueError("last_loss_epoch incoerente com consecutive_losses")
+            if (
+                initial_bankroll > 0.0
+                and (daily_opened > 0 or daily_settled > 0 or daily_pnl != 0.0)
+                and daily_initial <= 0.0
+            ):
+                raise ValueError("daily_initial_bankroll obrigatoria")
+        except Exception as exc:
             self.state_corrupted = True
+            if self.logger is not None:
+                self.logger.warning("RISK_RESTORE_CORRUPTED | motivo=%s", exc)
             return
         self.initial_bankroll = initial_bankroll
         self.total_session_profit = total_profit

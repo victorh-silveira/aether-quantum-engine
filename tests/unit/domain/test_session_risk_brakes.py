@@ -47,6 +47,8 @@ def test_config_valida_limites_invalidos() -> None:
         SessionRiskBrakesConfig(max_quote_age_send_seconds=-1.0)
     with pytest.raises(ValueError, match="max_tick_age_seconds"):
         SessionRiskBrakesConfig(max_tick_age_seconds=-1.0)
+    with pytest.raises(ValueError, match="max_future_clock_skew_seconds"):
+        SessionRiskBrakesConfig(max_future_clock_skew_seconds=-1.0)
     with pytest.raises(ValueError, match="required_candles"):
         SessionRiskBrakesConfig(required_candles=0)
 
