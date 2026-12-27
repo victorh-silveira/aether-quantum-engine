@@ -6,6 +6,7 @@ import json
 import os
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 from src.shared.paths import repo_path
 
@@ -34,3 +35,25 @@ def resolve_timescale_dsn(ts_cfg: Mapping[str, Any] | None = None) -> str:
         return f"postgresql://{user}:{pg_password}@{host}:{port}/{db}"
     cfg_dsn = str((ts_cfg or {}).get("dsn") or "").strip()
     return cfg_dsn or "postgresql://localhost:5432/aether"
+
+
+def resolve_redis_url(redis_cfg: Mapping[str, Any] | None = None) -> str:
+    """Resolve URL do Redis respeitando AETHER_REDIS_URL ou REDIS_PORT do .env."""
+    env_url = (os.getenv("AETHER_REDIS_URL") or "").strip()
+    if env_url:
+        return env_url
+    url = str((redis_cfg or {}).get("url") or "redis://127.0.0.1:6379/0").strip()
+    redis_port = (os.getenv("REDIS_PORT") or "").strip()
+    if redis_port and ":6379" in url:
+        return url.replace(":6379", f":{redis_port}", 1)
+    return url
+
+
+def redact_redis_url(url: str) -> str:
+    """Formata URL do Redis para logs sem expor credenciais embutidas."""
+    parts = urlsplit(str(url or "").strip())
+    if not parts.scheme or not parts.hostname:
+        return "redis_invalido"
+    port = f":{parts.port}" if parts.port is not None else ""
+    path = parts.path or ""
+    return f"{parts.scheme}://{parts.hostname}{port}{path}"

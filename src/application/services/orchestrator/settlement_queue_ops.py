@@ -19,6 +19,7 @@ from src.presentation.terminal.settle_log import (
     SETTLE_PROCESS,
     SETTLE_READ,
 )
+from src.shared.settings_io import resolve_redis_url
 
 
 REDIS_SETTLEMENT_QUEUE_KEY = "settlement:queue:priority"
@@ -66,7 +67,7 @@ async def get_redis_client(orch: Any):
     redis_cfg = infra.get("redis") if isinstance(infra.get("redis"), dict) else root.get("redis", {})
     if not isinstance(redis_cfg, dict):
         redis_cfg = {}
-    redis_url = str(redis_cfg.get("url", "redis://127.0.0.1:6379/0"))
+    redis_url = resolve_redis_url(redis_cfg)
     connect_timeout = float(redis_cfg.get("socket_connect_timeout_seconds", 2.0))
     socket_timeout = float(redis_cfg.get("socket_timeout_seconds", 15.0))
     return aioredis.from_url(

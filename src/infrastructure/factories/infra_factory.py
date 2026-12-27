@@ -13,7 +13,7 @@ from src.infrastructure.state.json_state_store import JsonStateStore
 from src.infrastructure.state.redis_state_store import RedisStateStore
 from src.infrastructure.storage.local_model_store import LocalModelStore
 from src.infrastructure.storage.minio_model_store import MinioModelStore
-from src.shared.settings_io import resolve_timescale_dsn
+from src.shared.settings_io import resolve_redis_url, resolve_timescale_dsn
 
 
 @dataclass
@@ -29,14 +29,7 @@ class InfraServices:
 
 def _resolve_redis_url(redis_cfg: dict[str, Any]) -> str:
     """Resolve URL do Redis respeitando AETHER_REDIS_URL ou REDIS_PORT do .env."""
-    env_url = (os.getenv("AETHER_REDIS_URL") or "").strip()
-    if env_url:
-        return env_url
-    url = str(redis_cfg.get("url", "redis://127.0.0.1:6379/0"))
-    redis_port = (os.getenv("REDIS_PORT") or "").strip()
-    if redis_port and ":6379" in url:
-        return url.replace(":6379", f":{redis_port}", 1)
-    return url
+    return resolve_redis_url(redis_cfg)
 
 
 def _infra_cfg(config: dict[str, Any]) -> dict[str, Any]:

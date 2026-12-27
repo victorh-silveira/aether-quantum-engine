@@ -133,3 +133,19 @@ async def test_kill_switch_invalid_account_mode_fails_closed() -> None:
         assert state.error == "account_mode_invalido"
         with pytest.raises(ValueError, match="account_mode invalido"):
             await store.set_state(active=True, reason="teste")
+
+
+def test_resolve_and_redact_redis_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Valida resolucao de REDIS_PORT/AETHER_REDIS_URL e redacao de credenciais."""
+    from src.shared.settings_io import redact_redis_url, resolve_redis_url
+
+    monkeypatch.delenv("AETHER_REDIS_URL", raising=False)
+    monkeypatch.setenv("REDIS_PORT", "6380")
+    assert resolve_redis_url({"url": "redis://127.0.0.1:6379/0"}) == "redis://127.0.0.1:6380/0"
+    assert resolve_redis_url({"url": "redis://127.0.0.1:6385/0"}) == "redis://127.0.0.1:6385/0"
+    monkeypatch.setenv("AETHER_REDIS_URL", "redis://:secret@redis-host:6390/1")
+    assert resolve_redis_url({"url": "redis://127.0.0.1:6379/0"}) == "redis://:secret@redis-host:6390/1"
+    assert redact_redis_url("redis://user:secret@redis-host:6390/1") == "redis://redis-host:6390/1"
+    assert redact_redis_url("not-a-url") == "redis_invalido"
+    store = kill_switch_store_from_config({"trading": {"mode": "demo"}, "infra": {"redis": {}}})
+    assert store.endpoint == "redis://redis-host:6390/1"
