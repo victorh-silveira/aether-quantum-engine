@@ -10,3 +10,4 @@ alwaysApply: true
 - Preserve a direção das dependências definida em AGENTS.md. Faça a composição de adaptadores na fronteira indicada pelo projeto.
 - Relacione cada mudança de contrato a um consumidor e a um critério de aceite verificável.
 - Mantenha diagnóstico operacional nas fronteiras previstas e selecione o perfil de DevOps da stack ao alterar infraestrutura.
+- Nunca proponha, implemente ou reintroduza stop loss (por sessao, data/dia, horario, drawdown, perdas consecutivas, cooldown ou limite de trades) em codigo, SSOT ou testes.

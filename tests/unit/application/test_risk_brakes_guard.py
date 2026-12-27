@@ -65,30 +65,28 @@ def _make_orch(
 
 
 def test_build_config_defaults_and_values():
-    """Valida leitura padrao e preenchimento explicito de limites."""
+    """Valida leitura padrao e preenchimento explicito dos guardas operacionais."""
     default = build_risk_brakes_config(None)
-    assert default.stop_loss_pct == 0.0
+    assert default.max_quote_age_decision_seconds == 2.0
     assert default.kill_switch_active is False
 
     custom = build_risk_brakes_config(
         {
             "risk_management": {
                 "brakes": {
-                    "stop_loss_pct": 0.02,
-                    "max_drawdown_pct": 0.03,
-                    "max_trades_per_session": 10,
-                    "max_consecutive_losses": 2,
-                    "cooldown_seconds": 120.0,
+                    "max_quote_age_decision_seconds": 1.5,
+                    "max_quote_age_send_seconds": 2.5,
+                    "max_tick_age_seconds": 4.0,
+                    "required_candles": 200,
                     "kill_switch_active": True,
                 }
             }
         }
     )
-    assert custom.stop_loss_pct == 0.02
-    assert custom.max_drawdown_pct == 0.03
-    assert custom.max_trades_per_session == 10
-    assert custom.max_consecutive_losses == 2
-    assert custom.cooldown_seconds == 120.0
+    assert custom.max_quote_age_decision_seconds == 1.5
+    assert custom.max_quote_age_send_seconds == 2.5
+    assert custom.max_tick_age_seconds == 4.0
+    assert custom.required_candles == 200
     assert custom.kill_switch_active is True
 
 
@@ -99,25 +97,10 @@ def test_disabled_or_missing_brakes_do_not_block():
 
 
 def test_enabled_brakes_allow_and_block():
-    """Permite entrada valida e bloqueia stop-loss, drawdown, trades, cooldown e kill-switch."""
-    ok_orch = _make_orch(
-        brakes={
-            "enabled": True,
-            "stop_loss_pct": 0.02,
-            "max_drawdown_pct": 0.03,
-            "max_trades_per_session": 5,
-            "max_consecutive_losses": 3,
-            "cooldown_seconds": 300.0,
-        }
-    )
+    """Permite entrada valida (mesmo com perda acumulada) e bloqueia apenas falhas operacionais."""
+    ok_orch = _make_orch(brakes={"enabled": True}, pnl=-500.0, peak=50.0, trades=999, losses=10)
     assert risk_brakes_block_reason(ok_orch, now_epoch=15960.0) is None
     assert evaluate_orchestrator_risk_brakes(ok_orch, now_epoch=15960.0).allowed is True
-
-    stop_orch = _make_orch(brakes={"enabled": True, "stop_loss_pct": 0.02}, pnl=-20.0)
-    assert risk_brakes_block_reason(stop_orch, now_epoch=15960.0) == "risk_stop_loss"
-
-    dd_orch = _make_orch(brakes={"enabled": True, "max_drawdown_pct": 0.03}, pnl=-10.0, peak=25.0)
-    assert risk_brakes_block_reason(dd_orch, now_epoch=15960.0) == "risk_max_drawdown"
 
     kill_orch = _make_orch(brakes={"enabled": True, "kill_switch_active": True})
     assert risk_brakes_block_reason(kill_orch, now_epoch=15960.0) == "kill_switch_manual"
@@ -126,8 +109,8 @@ def test_enabled_brakes_allow_and_block():
     assert risk_brakes_block_reason(gap_orch, now_epoch=15960.0) == "data_gap"
 
     snap = build_risk_snapshot(ok_orch, now_epoch=15960.0)
-    assert snap.now_epoch == 15960.0
-    assert build_risk_snapshot(ok_orch).now_epoch > 0.0
+    assert snap.state_corrupted is False
+    assert build_risk_snapshot(ok_orch).data_gap_active is True
 
     assert trading_cycle_block_reason(kill_orch) == "kill_switch_manual"
 
@@ -197,22 +180,14 @@ def test_real_data_gap_and_stale_quote_detection():
     no_rm_orch.risk_manager = None
     assert risk_brakes_block_reason(no_rm_orch, now_epoch=now) == "risk_state_corrupted"
 
-    ensure_calls: list[float] = []
     no_rm_orch.risk_manager = SimpleNamespace(
         initial_bankroll=1000.0,
         total_session_profit=0.0,
         peak_session_profit=0.0,
         session_trade_count=0,
-        consecutive_losses=0,
-        last_loss_epoch=0.0,
-        daily_initial_bankroll=1000.0,
-        daily_realized_pnl=0.0,
-        daily_opened_trade_count=0,
         state_corrupted=False,
-        ensure_daily_window=ensure_calls.append,
     )
     assert risk_brakes_block_reason(no_rm_orch, now_epoch=now) is None
-    assert ensure_calls == [now]
 
 
 @pytest.mark.asyncio
@@ -392,12 +367,12 @@ async def test_risk_state_missing_corrupted_and_kill_switch_before_send():
     assert risk_brakes_block_reason(orch_none, now_epoch=15959.0) == "risk_state_corrupted"
 
     orch_nan = _make_orch(brakes={"enabled": True})
-    orch_nan.risk_manager.consecutive_losses = float("nan")
-    assert risk_brakes_block_reason(orch_nan, now_epoch=15959.0) == "risk_state_corrupted"
+    orch_nan.risk_manager.total_session_profit = float("nan")
+    assert risk_brakes_block_reason(orch_nan, now_epoch=15960.0) == "risk_state_corrupted"
 
     orch_bool = _make_orch(brakes={"enabled": True})
     orch_bool.risk_manager.session_trade_count = True
-    assert risk_brakes_block_reason(orch_bool, now_epoch=15959.0) == "risk_state_corrupted"
+    assert risk_brakes_block_reason(orch_bool, now_epoch=15960.0) == "risk_state_corrupted"
 
     # Kill-switch ativado entre decisao e envio bloqueia buy_with_parameters
     orch_send = _make_orch(brakes={"enabled": True})
@@ -425,14 +400,15 @@ async def test_risk_state_missing_corrupted_and_kill_switch_before_send():
     orch_send.trade_handler.buy_with_parameters.assert_not_awaited()
 
 
-def test_real_risk_manager_none_last_loss_and_tick_buffer_fallback():
-    """RiskManager real com last_loss_epoch=None e fallback para tick_buffer nao bloqueiam."""
+def test_real_risk_manager_without_stop_loss_and_tick_buffer_fallback():
+    """RiskManager real sem stop loss e fallback para tick_buffer nao bloqueiam."""
     from src.domain.risk.risk_manager import RiskManager
 
     now = 15960.0
     orch = _make_orch(brakes={"enabled": True})
     rm = RiskManager(orch.config["risk_management"])
     rm.set_initial_bankroll(1000.0)
+    rm.on_trade_settled(1, -200.0)
     orch.risk_manager = rm
     orch.last_tick_time = None
     orch.stream = SimpleNamespace(
@@ -441,15 +417,6 @@ def test_real_risk_manager_none_last_loss_and_tick_buffer_fallback():
     )
     assert risk_brakes_block_reason(orch, now_epoch=now) is None
 
-    rm.consecutive_losses = 1
-    assert risk_brakes_block_reason(orch, now_epoch=now) == "risk_state_corrupted"
-
-    rm.consecutive_losses = 0
-    for bad_loss in (-1.0, True, float("nan")):
-        rm.last_loss_epoch = bad_loss  # type: ignore[assignment]
-        assert risk_brakes_block_reason(orch, now_epoch=now) == "risk_state_corrupted"
-
-    rm.last_loss_epoch = None
     orch.stream.tick_buffer = SimpleNamespace(latest_tick_epoch=lambda _s: None)
     assert risk_brakes_block_reason(orch, now_epoch=now) == "data_gap"
     orch.stream.tick_buffer = SimpleNamespace(latest_tick_epoch=lambda _s: 15950.0)

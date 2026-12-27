@@ -19,6 +19,7 @@ from src.application.services.orchestrator.risk_brakes_guard import (
 )
 from src.application.services.orchestrator.session_persistence_barrier import session_persistence_blocks_trading_cycle
 from src.domain.models.laya_execution import laya_cycle_granularity, laya_entry_window_seconds
+from src.presentation.terminal.log_context import bind_log_context, get_log_context, restore_log_context
 
 
 def prepare_orchestrator_run_loop(orch: Any) -> None:
@@ -82,9 +83,14 @@ def close_expired_laya_cycle(orch: Any) -> bool:
     if not getattr(orch, "is_trading", False) and getattr(orch, "_last_evaluated_boundary_epoch", 0) != boundary:
         orch._last_evaluated_boundary_epoch = boundary
         reason = risk_brakes_block_reason(orch, quote_phase="pre_quote") or "atraso_vela"
-        orch.logger.info(
-            "SKIP | %s | epoch=%s | motivo=%s", orch.anchor, boundary - cycle_cadence_seconds(orch), reason
-        )
+        prev_cid, prev_sym = get_log_context()
+        bind_log_context(cycle_id=int(orch.__dict__.get("_active_cycle_id", 0) or 0), symbol=str(orch.anchor))
+        try:
+            orch.logger.info(
+                "SKIP | %s | epoch=%s | motivo=%s", orch.anchor, boundary - cycle_cadence_seconds(orch), reason
+            )
+        finally:
+            restore_log_context(prev_cid, prev_sym)
         record_study_cycle(orch, boundary, "skipped", reason=reason)
     return True
 

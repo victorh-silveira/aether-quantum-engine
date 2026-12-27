@@ -27,13 +27,6 @@ def build_risk_brakes_config(
     brakes = risk.get("brakes") if isinstance(risk, dict) else None
     raw = brakes if isinstance(brakes, dict) else {}
     return SessionRiskBrakesConfig(
-        stop_loss_pct=float(raw.get("stop_loss_pct", 0.0) or 0.0),
-        max_drawdown_pct=float(raw.get("max_drawdown_pct", 0.0) or 0.0),
-        max_trades_per_session=int(raw.get("max_trades_per_session", 0) or 0),
-        max_daily_loss_pct=float(raw.get("max_daily_loss_pct", 0.0) or 0.0),
-        max_trades_per_day=int(raw.get("max_trades_per_day", 0) or 0),
-        max_consecutive_losses=int(raw.get("max_consecutive_losses", 0) or 0),
-        cooldown_seconds=float(raw.get("cooldown_seconds", 0.0) or 0.0),
         max_quote_age_decision_seconds=float(raw.get("max_quote_age_decision_seconds", 2.0) or 2.0),
         max_quote_age_send_seconds=float(raw.get("max_quote_age_send_seconds", 3.0) or 3.0),
         max_tick_age_seconds=float(raw.get("max_tick_age_seconds", 2.0) or 2.0),
@@ -111,10 +104,6 @@ _REQUIRED_RISK_FIELDS = (
     "total_session_profit",
     "peak_session_profit",
     "session_trade_count",
-    "consecutive_losses",
-    "daily_initial_bankroll",
-    "daily_realized_pnl",
-    "daily_opened_trade_count",
 )
 
 
@@ -126,16 +115,7 @@ def _is_risk_state_invalid(risk: Any) -> bool:
         val = getattr(risk, field_name, None)
         if isinstance(val, bool) or not isinstance(val, (int, float)) or not isfinite(float(val)):
             return True
-    last_loss = getattr(risk, "last_loss_epoch", None)
-    consec = int(getattr(risk, "consecutive_losses", 0))
-    if last_loss is None:
-        return consec > 0
-    return (
-        isinstance(last_loss, bool)
-        or not isinstance(last_loss, (int, float))
-        or not isfinite(float(last_loss))
-        or float(last_loss) < 0.0
-    )
+    return False
 
 
 def build_risk_snapshot(
@@ -145,55 +125,15 @@ def build_risk_snapshot(
     cfg: SessionRiskBrakesConfig | None = None,
     quote_phase: str = "decision",
 ) -> SessionRiskSnapshot:
-    """Captura o estado instantaneo de risco da sessao e do dia sem efeitos colaterais."""
+    """Captura o estado operacional instantaneo usado pelos guardas de integridade."""
     now_ts = time.time() if now_epoch is None else float(now_epoch)
     risk = getattr(orch, "risk_manager", None)
     active_cfg = cfg if cfg is not None else build_risk_brakes_config(getattr(orch, "config", None))
-    if _is_risk_state_invalid(risk):
-        return SessionRiskSnapshot(
-            initial_balance=0.0,
-            realized_pnl=0.0,
-            peak_pnl=0.0,
-            trades_count=0,
-            consecutive_losses=0,
-            last_loss_epoch=0.0,
-            now_epoch=now_ts,
-            reconciliation_pending=bool(getattr(orch, "_reconciliation_pending", False)),
-            data_gap_active=_has_data_gap(orch, active_cfg, now_ts),
-            stale_quote=_has_stale_quote(orch, active_cfg, now_ts, quote_phase=quote_phase),
-            state_corrupted=True,
-        )
-    if callable(getattr(risk, "ensure_daily_window", None)):
-        risk.ensure_daily_window(now_ts)
-    initial_balance = float(
-        getattr(risk, "initial_bankroll", None)
-        or getattr(getattr(orch, "state", None), "initial_balance", None)
-        or getattr(getattr(orch, "state", None), "balance", 0.0)
-        or 0.0
-    )
-    realized_pnl = float(getattr(risk, "total_session_profit", 0.0) or 0.0)
-    peak_pnl = float(getattr(risk, "peak_session_profit", 0.0) or 0.0)
-    trades_count = int(getattr(risk, "session_trade_count", 0) or 0)
-    consecutive_losses = int(getattr(risk, "consecutive_losses", 0) or 0)
-    last_loss_epoch = float(getattr(risk, "last_loss_epoch", 0.0) or 0.0)
-    daily_initial_balance = float(getattr(risk, "daily_initial_bankroll", 0.0) or 0.0)
-    daily_realized_pnl = float(getattr(risk, "daily_realized_pnl", 0.0) or 0.0)
-    daily_opened_trades_count = int(getattr(risk, "daily_opened_trade_count", 0) or 0)
     return SessionRiskSnapshot(
-        initial_balance=initial_balance,
-        realized_pnl=realized_pnl,
-        peak_pnl=peak_pnl,
-        trades_count=trades_count,
-        consecutive_losses=consecutive_losses,
-        last_loss_epoch=last_loss_epoch,
-        now_epoch=now_ts,
-        daily_initial_balance=daily_initial_balance,
-        daily_realized_pnl=daily_realized_pnl,
-        daily_opened_trades_count=daily_opened_trades_count,
         reconciliation_pending=bool(getattr(orch, "_reconciliation_pending", False)),
         data_gap_active=_has_data_gap(orch, active_cfg, now_ts),
         stale_quote=_has_stale_quote(orch, active_cfg, now_ts, quote_phase=quote_phase),
-        state_corrupted=False,
+        state_corrupted=_is_risk_state_invalid(risk),
     )
 
 

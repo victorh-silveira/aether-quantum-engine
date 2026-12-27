@@ -11,16 +11,13 @@ A execução da demo controlada só pode ser iniciada após **aprovação manual
 2. Dimensionamento `fixed_min` (stake mínima fixa), com `Recovery` desligado, `Paroli` desligado e `Kelly` sem alterar a stake.
 3. Kill-switch testado antes da sessão (bloqueando novas compras sem bloquear reconciliação).
 4. Artefato congelado e hash SHA-256/digest verificado contra o pré-registro.
-5. Limites de sessão e dia ativos (`2%` / `40` operações em `America/Sao_Paulo`, `3` perdas consecutivas + cooldown `300s`).
-6. Este plano de interrupção presente e revisado.
+5. Este plano de interrupção presente e revisado.
 
 ## 2. Plano de Interrupção Imediata (`should_halt_controlled_demo`)
 
 Ao atingir **qualquer** uma das condições abaixo, o motor **encerra/pausa imediatamente novas entradas** mantendo apenas a reconciliação de contratos abertos:
 
-- Stop-loss de sessão (`stop_loss`) ou limite diário (`limite_diario`);
-- Drawdown máximo (`drawdown_maximo`) ou limite de operações (`limite_operacoes`);
-- Cooldown ativo (`cooldown_ativo`) ou kill-switch (`kill_switch_ativo`);
+- Kill-switch (`kill_switch_ativo`);
 - Falha de dados (`falha_dados`), falha de artefato (`falha_artefato`) ou falha de reconciliação (`falha_reconciliacao`).
 
 ## 3. Comparação Pareada e Relatório Final

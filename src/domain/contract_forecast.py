@@ -24,24 +24,24 @@ def contract_features(
     as_of: int,
 ) -> Features:
     """Extrai variáveis causais dos últimos ticks disponíveis na decisão."""
-    atr = indicators["atr_14"]
+    atr = indicators["atr_8"] if "atr_8" in indicators else indicators.get("atr_14", 0.0)
     recent = [(t, p) for t, p in ticks if t <= as_of][-8:]
     if not atr > 0 or len(recent) < 2 or any(a[0] >= b[0] for a, b in zip(recent, recent[1:], strict=False)):
         raise ValueError("ATR ou sequência de ticks inválida")
     speeds = [(b[1] - a[1]) / (b[0] - a[0]) / atr for a, b in zip(recent, recent[1:], strict=False)]
-    keys = (
-        "ema_spread_atr",
-        "ema20_slope",
-        "rsi_14",
-        "macd_hist_delta",
-        "di_diff_14",
-        "adx_14",
-        "atr_ratio",
-        "bollinger_pct_b",
-        "efficiency_ratio",
-        "body_atr",
-        "clv",
-        "streak",
+    key_pairs = (
+        ("ema_15_50_spread_atr", "ema_spread_atr"),
+        ("ema_15_slope_atr", "ema20_slope"),
+        ("rsi_10", "rsi_14"),
+        ("macd_hist_delta", "macd_hist_delta"),
+        ("di_diff_8", "di_diff_14"),
+        ("adx_8", "adx_14"),
+        ("atr_ratio", "atr_ratio"),
+        ("bollinger_pct_b_16", "bollinger_pct_b"),
+        ("efficiency_ratio_8", "efficiency_ratio"),
+        ("body_atr", "body_atr"),
+        ("clv", "clv"),
+        ("streak", "streak"),
     )
     features = (
         call,
@@ -54,7 +54,7 @@ def contract_features(
         speeds[-1] - speeds[0],
         pstdev(speeds),
         fmean((v > 0) - (v < 0) for v in speeds),
-        *(indicators.get(k, 0.0) for k in keys),
+        *(indicators.get(canon, indicators.get(leg, 0.0)) for canon, leg in key_pairs),
     )
     if not all(map(isfinite, features)):
         raise ValueError("Atributos não finitos")

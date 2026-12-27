@@ -27,8 +27,6 @@ def _valid_preflight() -> ControlledDemoPreflightInput:
         kill_switch_tested=True,
         artifact_digest="sha-frozen",
         expected_artifact_digest="sha-frozen",
-        session_limits_active=True,
-        daily_limits_active=True,
         interruption_plan_present=True,
     )
 
@@ -50,7 +48,6 @@ def test_controlled_demo_preflight_blocks_all_invalid_preconditions() -> None:
         (replace(base, kelly_alters_stake=True), "kelly_alterando_stake"),
         (replace(base, kill_switch_tested=False), "kill_switch_nao_testado"),
         (replace(base, artifact_digest="other"), "artefato_hash_invalido"),
-        (replace(base, session_limits_active=False), "limites_sessao_dia_inativos"),
         (replace(base, interruption_plan_present=False), "plano_interrupcao_ausente"),
     ]
     for mutated, expected_reason in cases:
@@ -63,11 +60,6 @@ def test_should_halt_controlled_demo_and_protocol_docs() -> None:
     """Cobre todos os gatilhos de interrupcao e existencia dos documentos da Fase 10."""
     assert should_halt_controlled_demo(ControlledDemoRuntimeState()) == (False, None)
     for field_name, reason in (
-        ("stop_loss_hit", "stop_loss"),
-        ("daily_limit_hit", "limite_diario"),
-        ("drawdown_hit", "drawdown_maximo"),
-        ("trade_limit_hit", "limite_operacoes"),
-        ("cooldown_active", "cooldown_ativo"),
         ("kill_switch_active", "kill_switch_ativo"),
         ("data_failure", "falha_dados"),
         ("artifact_failure", "falha_artefato"),

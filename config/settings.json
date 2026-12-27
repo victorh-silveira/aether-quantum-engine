@@ -42,7 +42,7 @@
       "enforce_artifact_for_demo": false
     },
     "virtual_loss": {
-      "enabled": true,
+      "enabled": false,
       "threshold": 2,
       "mode": "consecutive",
       "reset_on_demo_settle": true,
@@ -246,7 +246,7 @@
       "stop_win_pct": 0.02
     },
     "sizing": {
-      "mode": "fixed_min"
+      "mode": "kelly_selective"
     },
     "kelly": {
       "mode": "kelly_selective",
@@ -268,14 +268,6 @@
     },
     "brakes": {
       "enabled": true,
-      "stop_loss_pct": 0.02,
-      "max_drawdown_pct": 0.03,
-      "max_trades_per_session": 40,
-      "max_daily_loss_pct": 0.02,
-      "max_trades_per_day": 40,
-      "daily_timezone": "America/Sao_Paulo",
-      "max_consecutive_losses": 3,
-      "cooldown_seconds": 300.0,
       "max_quote_age_decision_seconds": 2.0,
       "max_quote_age_send_seconds": 3.0,
       "max_tick_age_seconds": 5.0,
