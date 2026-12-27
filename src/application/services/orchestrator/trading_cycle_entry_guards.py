@@ -81,7 +81,7 @@ def close_expired_laya_cycle(orch: Any) -> bool:
         return False
     if not getattr(orch, "is_trading", False) and getattr(orch, "_last_evaluated_boundary_epoch", 0) != boundary:
         orch._last_evaluated_boundary_epoch = boundary
-        reason = risk_brakes_block_reason(orch) or "atraso_vela"
+        reason = risk_brakes_block_reason(orch, quote_phase="pre_quote") or "atraso_vela"
         orch.logger.info(
             "SKIP | %s | epoch=%s | motivo=%s", orch.anchor, boundary - cycle_cadence_seconds(orch), reason
         )
@@ -112,8 +112,8 @@ def trading_cycle_block_reason(orch: Any) -> str | None:
     if getattr(orch, "is_trading", False):
         return "ciclo_em_andamento"
     if getattr(orch, "_reconciliation_pending", False):
-        return "reconciliacao_pendente"
-    brake_reason = risk_brakes_block_reason(orch)
+        return "reconciliation_pending"
+    brake_reason = risk_brakes_block_reason(orch, quote_phase="pre_quote")
     if brake_reason is not None:
         return brake_reason
     if api_maintenance_blocks_trading_cycle(orch):

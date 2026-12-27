@@ -11,6 +11,9 @@ import redis.asyncio as aioredis
 from src.infrastructure.serialization import fast_json
 
 
+VALID_ACCOUNT_MODES = frozenset({"demo", "real"})
+
+
 @dataclass(frozen=True, slots=True)
 class KillSwitchState:
     """Estado lido do kill-switch manual com semantica fail-closed."""
@@ -37,7 +40,8 @@ class KillSwitchStore:
     ) -> None:
         self._url = str(url)
         self._prefix = str(key_prefix or "aether").rstrip(":")
-        self._account_mode = str(account_mode or "demo").strip() or "demo"
+        self._account_mode = str(account_mode or "").strip().lower()
+        self._invalid_account_mode = self._account_mode not in VALID_ACCOUNT_MODES
         self._socket_connect_timeout = max(0.1, float(socket_connect_timeout))
         self._socket_timeout = max(0.1, float(socket_timeout))
         self.state_key = f"{self._prefix}:kill_switch:{self._account_mode}"
@@ -57,6 +61,13 @@ class KillSwitchStore:
 
     async def read_state(self) -> KillSwitchState:
         """Consulta o estado do kill-switch; retorna unavailable=True em falha."""
+        if self._invalid_account_mode:
+            return KillSwitchState(
+                active=False,
+                unavailable=True,
+                account_mode=self._account_mode,
+                error="account_mode_invalido",
+            )
         try:
             client = await self._ensure_client()
             raw = await client.get(self.state_key)
@@ -102,6 +113,8 @@ class KillSwitchStore:
         now_epoch: float | None = None,
     ) -> KillSwitchState:
         """Atualiza o kill-switch no Redis e registra evento append-only de auditoria."""
+        if self._invalid_account_mode:
+            raise ValueError(f"account_mode invalido: {self._account_mode!r}")
         ts = float(time.time() if now_epoch is None else now_epoch)
         clean_reason = str(reason).strip()
         payload = {
@@ -137,7 +150,7 @@ def kill_switch_store_from_config(config: dict[str, Any]) -> KillSwitchStore:
     return KillSwitchStore(
         url=str(redis_cfg.get("url") or "redis://127.0.0.1:6379/0"),
         key_prefix=str(redis_cfg.get("key_prefix") or "aether").rstrip(":"),
-        account_mode=str(trading_cfg.get("mode") or "demo"),
+        account_mode=str(trading_cfg.get("mode") or ""),
         socket_connect_timeout=min(1.0, float(redis_cfg.get("socket_connect_timeout_seconds") or 1.0)),
         socket_timeout=min(1.0, float(redis_cfg.get("socket_timeout_seconds") or 1.0)),
     )

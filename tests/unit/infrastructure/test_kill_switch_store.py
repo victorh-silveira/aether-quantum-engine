@@ -121,3 +121,15 @@ def test_kill_switch_cli_main_sync(tmp_path: Path) -> None:
         assert kill_switch_cli.main(["--settings", str(cfg_path), "status"]) == 0
     with patch("src.infrastructure.state.kill_switch_store.aioredis.from_url", return_value=_FakeRedis(fail=True)):
         assert kill_switch_cli.main(["--settings", str(cfg_path), "status"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_kill_switch_invalid_account_mode_fails_closed() -> None:
+    """Bloqueia leitura e recusa gravacao quando account_mode e desconhecido ou vazio."""
+    for bad_mode in ("", "staging", "paper"):
+        store = kill_switch_store_from_config({"trading": {"mode": bad_mode}, "infra": {"redis": {}}})
+        state = await store.read_state()
+        assert state.unavailable is True
+        assert state.error == "account_mode_invalido"
+        with pytest.raises(ValueError, match="account_mode invalido"):
+            await store.set_state(active=True, reason="teste")

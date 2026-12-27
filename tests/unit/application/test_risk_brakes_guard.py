@@ -19,6 +19,10 @@ from src.application.services.orchestrator.trading_cycle_entry_guards import (
 from src.infrastructure.state.kill_switch_store import KillSwitchState
 
 
+def _ok_candles(count: int = 250) -> list[SimpleNamespace]:
+    return [SimpleNamespace(epoch=1000 + i * 60) for i in range(count)]
+
+
 def _make_orch(
     *,
     brakes: dict | None = None,
@@ -33,7 +37,9 @@ def _make_orch(
 ):
     """Cria stub enxuto de orquestrador para validar os freios."""
     risk_cfg = {} if brakes is None else {"brakes": brakes}
+    candles = _ok_candles()
     return SimpleNamespace(
+        anchor="R_10",
         config={"risk_management": risk_cfg},
         state=SimpleNamespace(balance=1000.0, initial_balance=1000.0),
         risk_manager=SimpleNamespace(
@@ -43,7 +49,11 @@ def _make_orch(
             session_trade_count=trades,
             consecutive_losses=losses,
             last_loss_epoch=last_loss_epoch,
+            state_corrupted=False,
         ),
+        stream=SimpleNamespace(get_closed_candles=lambda _s, _g: candles),
+        last_tick_time=999.0,
+        _last_quote_captured_at=999.0,
         _reconciliation_pending=reconciliation_pending,
         _data_gap_active=data_gap_active,
         _stale_quote_active=stale_quote,
@@ -103,7 +113,7 @@ def test_enabled_brakes_allow_and_block():
     assert risk_brakes_block_reason(stop_orch, now_epoch=1000.0) == "risk_stop_loss"
 
     dd_orch = _make_orch(brakes={"enabled": True, "max_drawdown_pct": 0.03}, pnl=-10.0, peak=25.0)
-    assert risk_brakes_block_reason(dd_orch, now_epoch=1000.0) == "risk_drawdown"
+    assert risk_brakes_block_reason(dd_orch, now_epoch=1000.0) == "risk_max_drawdown"
 
     kill_orch = _make_orch(brakes={"enabled": True, "kill_switch_active": True})
     assert risk_brakes_block_reason(kill_orch, now_epoch=1000.0) == "kill_switch_manual"
@@ -119,46 +129,50 @@ def test_enabled_brakes_allow_and_block():
 
 
 def test_real_data_gap_and_stale_quote_detection():
-    """Detecta data_gap por tick antigo, poucas velas ou buraco, e stale_quote por idade da cotacao."""
+    """Detecta data_gap e stale_quote de forma fail-closed em todas as fases."""
+    missing_tick_orch = _make_orch(brakes={"enabled": True})
+    missing_tick_orch.last_tick_time = None
+    assert risk_brakes_block_reason(missing_tick_orch, now_epoch=1000.0) == "data_gap"
+
     stale_tick_orch = _make_orch(brakes={"enabled": True})
-    stale_tick_orch.config["orchestrator"] = {"watchdog_stale_tick_seconds": 60}
-    stale_tick_orch.last_tick_time = 900.0
+    stale_tick_orch.last_tick_time = 997.0
     assert risk_brakes_block_reason(stale_tick_orch, now_epoch=1000.0) == "data_gap"
 
+    no_stream_orch = _make_orch(brakes={"enabled": True})
+    no_stream_orch.stream = None
+    assert risk_brakes_block_reason(no_stream_orch, now_epoch=1000.0) == "data_gap"
+
     few_candles_orch = _make_orch(brakes={"enabled": True})
-    few_candles_orch.anchor = "R_10"
-    few_candles_orch.stream = SimpleNamespace(get_closed_candles=lambda _s, _g: [SimpleNamespace(epoch=100)])
+    few_candles_orch.stream = SimpleNamespace(get_closed_candles=lambda _s, _g: _ok_candles(249))
     assert risk_brakes_block_reason(few_candles_orch, now_epoch=1000.0) == "data_gap"
 
-    gap_candles = [SimpleNamespace(epoch=1000 + i * 60) for i in range(51)]
+    gap_candles = _ok_candles(250)
     gap_candles[-1] = SimpleNamespace(epoch=gap_candles[-2].epoch + 120)
     hole_orch = _make_orch(brakes={"enabled": True})
-    hole_orch.anchor = "R_10"
     hole_orch.stream = SimpleNamespace(get_closed_candles=lambda _s, _g: gap_candles)
     assert risk_brakes_block_reason(hole_orch, now_epoch=1000.0) == "data_gap"
 
-    ok_candles = [SimpleNamespace(epoch=1000 + i * 60) for i in range(51)]
-    stale_quote_orch = _make_orch(brakes={"enabled": True, "max_quote_age_seconds": 5.0})
-    stale_quote_orch.anchor = "R_10"
-    stale_quote_orch.stream = SimpleNamespace(get_closed_candles=lambda _s, _g: ok_candles)
-    stale_quote_orch._last_quote_captured_at = 990.0
-    assert risk_brakes_block_reason(stale_quote_orch, now_epoch=1000.0) == "stale_quote"
-    stale_quote_orch._last_quote_captured_at = 998.0
-    stale_quote_orch.last_tick_time = 995.0
-    stale_quote_orch.config["orchestrator"] = {"watchdog_stale_tick_seconds": 60}
-    assert risk_brakes_block_reason(stale_quote_orch, now_epoch=1000.0) is None
+    missing_quote_orch = _make_orch(brakes={"enabled": True})
+    missing_quote_orch._last_quote_captured_at = None
+    assert risk_brakes_block_reason(missing_quote_orch, now_epoch=1000.0, quote_phase="pre_quote") is None
+    assert risk_brakes_block_reason(missing_quote_orch, now_epoch=1000.0, quote_phase="decision") == "stale_quote"
 
-    stale_quote_orch._stale_quote_active = True
-    assert risk_brakes_block_reason(stale_quote_orch, now_epoch=1000.0) == "stale_quote"
+    quote_orch = _make_orch(brakes={"enabled": True})
+    quote_orch._last_quote_captured_at = 997.5
+    assert risk_brakes_block_reason(quote_orch, now_epoch=1000.0, quote_phase="decision") == "stale_quote"
+    assert risk_brakes_block_reason(quote_orch, now_epoch=1000.0, quote_phase="send") is None
+    quote_orch._last_quote_captured_at = 996.5
+    assert risk_brakes_block_reason(quote_orch, now_epoch=1000.0, quote_phase="send") == "stale_quote"
 
-    no_list_orch = _make_orch(brakes={"enabled": True})
-    no_list_orch.anchor = "R_10"
-    no_list_orch.stream = SimpleNamespace(get_closed_candles=lambda _s, _g: None)
-    no_list_orch.risk_manager = None
-    assert risk_brakes_block_reason(no_list_orch, now_epoch=1000.0) is None
+    quote_orch._stale_quote_active = True
+    assert risk_brakes_block_reason(quote_orch, now_epoch=1000.0) == "stale_quote"
+
+    no_rm_orch = _make_orch(brakes={"enabled": True})
+    no_rm_orch.risk_manager = None
+    assert risk_brakes_block_reason(no_rm_orch, now_epoch=1000.0) is None
 
     ensure_calls: list[float] = []
-    no_list_orch.risk_manager = SimpleNamespace(
+    no_rm_orch.risk_manager = SimpleNamespace(
         initial_bankroll=1000.0,
         total_session_profit=0.0,
         peak_session_profit=0.0,
@@ -168,9 +182,10 @@ def test_real_data_gap_and_stale_quote_detection():
         daily_initial_bankroll=1000.0,
         daily_realized_pnl=0.0,
         daily_opened_trade_count=0,
+        state_corrupted=False,
         ensure_daily_window=ensure_calls.append,
     )
-    assert risk_brakes_block_reason(no_list_orch, now_epoch=1000.0) is None
+    assert risk_brakes_block_reason(no_rm_orch, now_epoch=1000.0) is None
     assert ensure_calls == [1000.0]
 
 
@@ -184,6 +199,8 @@ async def test_refresh_kill_switch_state_and_entry_ready():
 
     no_url_orch = _make_orch(brakes={"enabled": True})
     await refresh_kill_switch_state(no_url_orch)
+    assert no_url_orch._kill_switch_unavailable is True
+    assert risk_brakes_block_reason(no_url_orch, now_epoch=1000.0) == "kill_switch_unavailable"
 
     local_store = SimpleNamespace(
         read_state=AsyncMock(return_value=KillSwitchState(active=False, unavailable=False)),
@@ -259,3 +276,47 @@ async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch):
     candles = [SimpleNamespace(epoch=boundary - 300, close=100)]
     assert not await cycle._execute_laya_cycle(orch, candles)
     assert orch.business_instrumentor.record_inference_radar.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_trading_cycle_entry_and_execution_orders_veto_stale_quote(monkeypatch):
+    """Veta entrada na fase decision (2s) e no envio na fase send (3s)."""
+    from unittest.mock import MagicMock
+
+    from src.application.services.orchestrator import (
+        execution_orders,
+        trading_cycle_entry as cycle,
+    )
+    from src.domain.models.laya_decision import LayaDecision
+    from src.domain.models.trade import TradeDirection
+    from src.infrastructure.inference.laya_study_evidence import LayaStudyEvidence
+
+    boundary = 1_764_000_000
+    monkeypatch.setattr("time.time", lambda: boundary + 1)
+    decision = LayaDecision("R_10", TradeDirection.CALL, 0.65, 0.65, 0.35, 0.65, 1, {})
+    snapshot = SimpleNamespace(to_dict=lambda: {}, atr_14=1)
+    monkeypatch.setattr(cycle, "compute_indicators", lambda *_: snapshot)
+    monkeypatch.setattr(cycle.laya_cycle_audit, "apply_demo_decision_policy", lambda *a: (decision, None))
+    monkeypatch.setattr(cycle, "log_laya_cycle_decision", MagicMock())
+    monkeypatch.setattr(cycle, "evaluate_laya_skip", lambda *a, **k: SimpleNamespace(should_skip=False, reason="ok"))
+    monkeypatch.setattr(cycle, "study_evidence", lambda *_: LayaStudyEvidence("estudo", "demo", "modelo", "demo_probe"))
+    monkeypatch.setattr(
+        cycle, "quote_laya_sizing", AsyncMock(return_value=SimpleNamespace(stake=1.0, edge=0.0, payout_rate=0.78))
+    )
+    orch = _make_orch(brakes={"enabled": True})
+    orch.config["laya"] = {"execution_mode": "demo_probe"}
+    orch.config["risk_management"]["params"] = {"min_payout_rate": 0.0}
+    orch.last_tick_time = boundary
+    orch._last_quote_captured_at = boundary - 10.0
+    orch.logger = MagicMock()
+    orch.laya = SimpleNamespace(decide=AsyncMock(return_value=decision))
+    orch.executor = SimpleNamespace(execute_laya_order=AsyncMock())
+    candles = [SimpleNamespace(epoch=boundary - 300, close=100)]
+    assert not await cycle._execute_laya_cycle(orch, candles)
+    orch.executor.execute_laya_order.assert_not_awaited()
+
+    orch.config["risk_management"]["sizing"] = {"mode": "fixed_min"}
+    orch.trade_handler = SimpleNamespace(buy_with_parameters=AsyncMock())
+    executor = SimpleNamespace(orch=orch)
+    assert await execution_orders.place_order(executor, "R_10", TradeDirection.CALL, 1.0, None) is None
+    orch.trade_handler.buy_with_parameters.assert_not_awaited()

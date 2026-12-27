@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from math import isfinite
 from typing import Any
 
 from src.domain.risk.session_risk_brakes import (
@@ -32,44 +33,62 @@ def build_risk_brakes_config(
         max_trades_per_day=int(raw.get("max_trades_per_day", 0) or 0),
         max_consecutive_losses=int(raw.get("max_consecutive_losses", 0) or 0),
         cooldown_seconds=float(raw.get("cooldown_seconds", 0.0) or 0.0),
-        max_quote_age_seconds=float(raw.get("max_quote_age_seconds", 5.0) or 5.0),
+        max_quote_age_decision_seconds=float(raw.get("max_quote_age_decision_seconds", 2.0) or 2.0),
+        max_quote_age_send_seconds=float(raw.get("max_quote_age_send_seconds", 3.0) or 3.0),
+        max_tick_age_seconds=float(raw.get("max_tick_age_seconds", 2.0) or 2.0),
+        required_candles=int(raw.get("required_candles", 250) or 250),
         kill_switch_active=bool(raw.get("kill_switch_active", False)) or kill_switch_active,
         kill_switch_unavailable=kill_switch_unavailable,
     )
 
 
-def _has_data_gap(orch: Any, now_epoch: float) -> bool:
-    """Verifica lacuna de dados por override, tick obsoleto ou velas M1 nao contiguas."""
+def _has_data_gap(orch: Any, cfg: SessionRiskBrakesConfig, now_epoch: float) -> bool:
+    """Verifica lacuna de dados de forma fail-closed por tick obsoleto ou velas M1."""
     if bool(getattr(orch, "_data_gap_active", False)):
         return True
     last_tick_time = getattr(orch, "last_tick_time", None)
-    if isinstance(last_tick_time, (int, float)) and last_tick_time > 0:
-        orch_cfg = (getattr(orch, "config", None) or {}).get("orchestrator") or {}
-        stale_tick_seconds = float(orch_cfg.get("watchdog_stale_tick_seconds", 60) or 60)
-        if stale_tick_seconds > 0.0 and (now_epoch - float(last_tick_time)) > stale_tick_seconds:
-            return True
+    if (
+        isinstance(last_tick_time, bool)
+        or not isinstance(last_tick_time, (int, float))
+        or not isfinite(last_tick_time)
+        or last_tick_time <= 0.0
+        or (now_epoch - float(last_tick_time)) > cfg.max_tick_age_seconds
+    ):
+        return True
     stream = getattr(orch, "stream", None)
     anchor = getattr(orch, "anchor", None)
     get_closed = getattr(stream, "get_closed_candles", None) if stream is not None else None
-    if callable(get_closed) and isinstance(anchor, str) and anchor:
-        candles = get_closed(anchor, 60)
-        if isinstance(candles, (list, tuple)):
-            if len(candles) < 51:
-                return True
-            tail = candles[-51:]
-            if any(int(tail[i].epoch) - int(tail[i - 1].epoch) != 60 for i in range(1, len(tail))):
-                return True
-    return False
+    if not (callable(get_closed) and isinstance(anchor, str) and anchor):
+        return True
+    candles = get_closed(anchor, 60)
+    if not isinstance(candles, (list, tuple)) or len(candles) < cfg.required_candles:
+        return True
+    tail = candles[-cfg.required_candles :]
+    return any(int(tail[i].epoch) - int(tail[i - 1].epoch) != 60 for i in range(1, len(tail)))
 
 
-def _has_stale_quote(orch: Any, cfg: SessionRiskBrakesConfig, now_epoch: float) -> bool:
-    """Verifica idade da ultima cotacao capturada contra max_quote_age_seconds."""
+def _has_stale_quote(
+    orch: Any,
+    cfg: SessionRiskBrakesConfig,
+    now_epoch: float,
+    *,
+    quote_phase: str = "decision",
+) -> bool:
+    """Verifica idade da ultima cotacao de forma fail-closed conforme a fase."""
     if bool(getattr(orch, "_stale_quote_active", False)):
         return True
+    if quote_phase == "pre_quote":
+        return False
+    max_age = cfg.max_quote_age_send_seconds if quote_phase == "send" else cfg.max_quote_age_decision_seconds
     captured_at = getattr(orch, "_last_quote_captured_at", None)
-    if isinstance(captured_at, (int, float)) and captured_at > 0 and cfg.max_quote_age_seconds > 0.0:
-        return (now_epoch - float(captured_at)) > cfg.max_quote_age_seconds
-    return False
+    if (
+        isinstance(captured_at, bool)
+        or not isinstance(captured_at, (int, float))
+        or not isfinite(captured_at)
+        or captured_at <= 0.0
+    ):
+        return True
+    return (now_epoch - float(captured_at)) > max_age
 
 
 def build_risk_snapshot(
@@ -77,6 +96,7 @@ def build_risk_snapshot(
     *,
     now_epoch: float | None = None,
     cfg: SessionRiskBrakesConfig | None = None,
+    quote_phase: str = "decision",
 ) -> SessionRiskSnapshot:
     """Captura o estado instantaneo de risco da sessao e do dia sem efeitos colaterais."""
     now_ts = time.time() if now_epoch is None else float(now_epoch)
@@ -110,8 +130,9 @@ def build_risk_snapshot(
         daily_realized_pnl=daily_realized_pnl,
         daily_opened_trades_count=daily_opened_trades_count,
         reconciliation_pending=bool(getattr(orch, "_reconciliation_pending", False)),
-        data_gap_active=_has_data_gap(orch, now_ts),
-        stale_quote=_has_stale_quote(orch, active_cfg, now_ts),
+        data_gap_active=_has_data_gap(orch, active_cfg, now_ts),
+        stale_quote=_has_stale_quote(orch, active_cfg, now_ts, quote_phase=quote_phase),
+        state_corrupted=bool(getattr(risk, "state_corrupted", False)),
     )
 
 
@@ -127,7 +148,9 @@ async def refresh_kill_switch_state(orch: Any) -> None:
     created_locally = False
     if store is None:
         redis_cfg = (config.get("infra") or {}).get("redis") or {}
-        if not redis_cfg.get("url"):
+        if not str(redis_cfg.get("url") or "").strip():
+            orch._kill_switch_active = False
+            orch._kill_switch_unavailable = True
             return
         store = kill_switch_store_from_config(config)
         orch._kill_switch_store = store
@@ -140,22 +163,32 @@ async def refresh_kill_switch_state(orch: Any) -> None:
         orch._kill_switch_store = None
 
 
-def evaluate_orchestrator_risk_brakes(orch: Any, *, now_epoch: float | None = None) -> RiskBrakeVerdict:
+def evaluate_orchestrator_risk_brakes(
+    orch: Any,
+    *,
+    now_epoch: float | None = None,
+    quote_phase: str = "decision",
+) -> RiskBrakeVerdict:
     """Avalia freios de perda, drawdown, cooldown e integridade antes de novas entradas."""
     cfg = build_risk_brakes_config(
         getattr(orch, "config", None),
         kill_switch_active=bool(getattr(orch, "_kill_switch_active", False)),
         kill_switch_unavailable=bool(getattr(orch, "_kill_switch_unavailable", False)),
     )
-    snap = build_risk_snapshot(orch, now_epoch=now_epoch, cfg=cfg)
+    snap = build_risk_snapshot(orch, now_epoch=now_epoch, cfg=cfg, quote_phase=quote_phase)
     return evaluate_session_risk_brakes(cfg, snap)
 
 
-def risk_brakes_block_reason(orch: Any, *, now_epoch: float | None = None) -> str | None:
+def risk_brakes_block_reason(
+    orch: Any,
+    *,
+    now_epoch: float | None = None,
+    quote_phase: str = "decision",
+) -> str | None:
     """Retorna motivo textual de bloqueio ou None quando entradas estao liberadas."""
     risk_cfg = (getattr(orch, "config", None) or {}).get("risk_management") or {}
     brakes = risk_cfg.get("brakes") if isinstance(risk_cfg, dict) else None
     if not isinstance(brakes, dict) or not bool(brakes.get("enabled", False)):
         return None
-    verdict = evaluate_orchestrator_risk_brakes(orch, now_epoch=now_epoch)
+    verdict = evaluate_orchestrator_risk_brakes(orch, now_epoch=now_epoch, quote_phase=quote_phase)
     return None if verdict.allowed else verdict.reason

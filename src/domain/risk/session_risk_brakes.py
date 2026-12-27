@@ -17,7 +17,10 @@ class SessionRiskBrakesConfig:
     max_trades_per_day: int = 40
     max_consecutive_losses: int = 3
     cooldown_seconds: float = 300.0
-    max_quote_age_seconds: float = 5.0
+    max_quote_age_decision_seconds: float = 2.0
+    max_quote_age_send_seconds: float = 3.0
+    max_tick_age_seconds: float = 2.0
+    required_candles: int = 250
     kill_switch_active: bool = False
     kill_switch_unavailable: bool = False
 
@@ -37,8 +40,14 @@ class SessionRiskBrakesConfig:
             raise ValueError("max_consecutive_losses nao pode ser negativo")
         if not (isfinite(self.cooldown_seconds) and self.cooldown_seconds >= 0.0):
             raise ValueError("cooldown_seconds nao pode ser negativo ou nao finito")
-        if not (isfinite(self.max_quote_age_seconds) and self.max_quote_age_seconds >= 0.0):
-            raise ValueError("max_quote_age_seconds nao pode ser negativo ou nao finito")
+        if not (isfinite(self.max_quote_age_decision_seconds) and self.max_quote_age_decision_seconds >= 0.0):
+            raise ValueError("max_quote_age_decision_seconds nao pode ser negativo ou nao finito")
+        if not (isfinite(self.max_quote_age_send_seconds) and self.max_quote_age_send_seconds >= 0.0):
+            raise ValueError("max_quote_age_send_seconds nao pode ser negativo ou nao finito")
+        if not (isfinite(self.max_tick_age_seconds) and self.max_tick_age_seconds >= 0.0):
+            raise ValueError("max_tick_age_seconds nao pode ser negativo ou nao finito")
+        if self.required_candles < 1:
+            raise ValueError("required_candles deve ser >= 1")
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +67,7 @@ class SessionRiskSnapshot:
     reconciliation_pending: bool = False
     data_gap_active: bool = False
     stale_quote: bool = False
+    state_corrupted: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,8 +87,10 @@ def evaluate_session_risk_brakes(
         return RiskBrakeVerdict(allowed=False, reason="kill_switch_manual")
     if config.kill_switch_unavailable:
         return RiskBrakeVerdict(allowed=False, reason="kill_switch_unavailable")
+    if snapshot.state_corrupted:
+        return RiskBrakeVerdict(allowed=False, reason="risk_state_corrupted")
     if snapshot.reconciliation_pending:
-        return RiskBrakeVerdict(allowed=False, reason="reconciliacao_pendente")
+        return RiskBrakeVerdict(allowed=False, reason="reconciliation_pending")
     if snapshot.data_gap_active:
         return RiskBrakeVerdict(allowed=False, reason="data_gap")
     if snapshot.stale_quote:
@@ -99,9 +111,9 @@ def evaluate_session_risk_brakes(
         drawdown = snapshot.peak_pnl - snapshot.realized_pnl
         dd_limit = snapshot.initial_balance * config.max_drawdown_pct
         if drawdown >= dd_limit:
-            return RiskBrakeVerdict(allowed=False, reason="risk_drawdown")
+            return RiskBrakeVerdict(allowed=False, reason="risk_max_drawdown")
     if config.max_consecutive_losses > 0 and snapshot.consecutive_losses >= config.max_consecutive_losses:
         elapsed = snapshot.now_epoch - snapshot.last_loss_epoch
         if config.cooldown_seconds <= 0.0 or elapsed < config.cooldown_seconds:
-            return RiskBrakeVerdict(allowed=False, reason="risk_cooldown")
+            return RiskBrakeVerdict(allowed=False, reason="risk_consecutive_losses_cooldown")
     return RiskBrakeVerdict(allowed=True, reason="ok")

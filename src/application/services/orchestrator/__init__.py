@@ -197,7 +197,7 @@ class Orchestrator:
             self._idle_block_reason = reason
             log = self.logger.debug if repeated else self.logger.warning
             log("WATCHDOG: ciclo ocioso ha %.2fs | motivo=%s", now - last_attempt, reason)
-            if reason == "reconciliacao_pendente" and self.ws.is_running:
+            if reason == "reconciliation_pending" and self.ws.is_running:
                 self.trade_handler.schedule_profit_table_audit(self, reason="ciclo_ocioso")
             elif reason in {"historico_m5_incompleto", "vela_m5_ausente", "historico_m1_incompleto", "vela_m1_ausente"}:
                 spawn_background(self, self.stream.reconnect_stream(self), name="idle-candle-resync")

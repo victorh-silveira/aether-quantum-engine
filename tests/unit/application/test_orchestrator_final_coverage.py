@@ -244,7 +244,7 @@ async def test_settlement_queue_ops_confirm_and_process():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("reason", ["reconciliacao_pendente", "vela_m5_ausente"])
+@pytest.mark.parametrize("reason", ["reconciliation_pending", "vela_m5_ausente"])
 async def test_idle_recovery_dispatches_only_its_dependency(reason, monkeypatch):
     now = 2000.0
     orch = SimpleNamespace(

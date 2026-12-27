@@ -12,6 +12,7 @@ from src.application.services.orchestrator.laya_sizing import PreliminaryQuoteUn
 from src.application.services.orchestrator.laya_study_cycle import record_study_cycle, study_evidence
 from src.application.services.orchestrator.orchestrator_data_signature import m5_boundary_epoch
 from src.application.services.orchestrator.orchestrator_state_restore import mark_bar_processed
+from src.application.services.orchestrator.risk_brakes_guard import risk_brakes_block_reason
 from src.application.services.orchestrator.session_persistence_barrier import session_persistence_blocks_trading_cycle
 from src.application.services.orchestrator.settlement_logic import retry_settlement_persistence
 from src.application.services.orchestrator.settlement_queue_ops import process_redis_settlement_queue
@@ -141,6 +142,9 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
         laya_cycle_audit.log_cycle_timing(
             orch, symbol, closed_at, started_age, inference_seconds, time.monotonic() - quote_started, budget
         )
+    if (brake_reason := risk_brakes_block_reason(orch, quote_phase="decision")) is not None:
+        orch.logger.info("SKIP | %s %s | dir=%s | motivo=%s", symbol, tf, decision.direction.name, brake_reason)
+        return laya_study_cycle.veto(orch, brake_reason)
     stake = sizing.stake
     stake_pct = (stake / balance) if balance > 0.0 else 0.0
     if (inst := getattr(orch, "business_instrumentor", None)) is not None:

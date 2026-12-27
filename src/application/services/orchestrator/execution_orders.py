@@ -16,6 +16,7 @@ from src.application.services.orchestrator.execution_proposal import (
 from src.application.services.orchestrator.laya_sizing import is_initial_laya_order
 from src.application.services.orchestrator.laya_study_cycle import record_study_cycle
 from src.application.services.orchestrator.purchase_intent import PurchaseIntent
+from src.application.services.orchestrator.risk_brakes_guard import risk_brakes_block_reason
 from src.application.services.orchestrator.settlement_backfill import subscribe_open_contract
 from src.domain.models.laya_execution import (
     LayaEntryWindow,
@@ -107,6 +108,9 @@ async def place_order(
         else proposal_stake_attempts(float(stake), stake_min, proposal_retry_scales(exec_cfg))
     )
     if not attempts:
+        return None
+    if (brake_reason := risk_brakes_block_reason(executor.orch, quote_phase="send")) is not None:
+        logger.info("SKIP | %s | motivo=%s", symbol, brake_reason)
         return None
     contract: Contract | None = None
     last_error: Exception | None = None

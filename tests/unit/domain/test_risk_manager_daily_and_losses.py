@@ -58,3 +58,30 @@ def test_daily_rollover_america_sao_paulo_and_state_roundtrip() -> None:
     assert restored.daily_settled_trade_count == 0
     assert restored.daily_realized_pnl == 0.0
     assert restored.daily_initial_bankroll == 999.0
+
+
+def test_reset_session_preserves_consecutive_losses_and_corrupted_restore_fails_closed() -> None:
+    """Garante que reset_session nao burla cooldown e restore invalido marca state_corrupted."""
+    rm = RiskManager({"brakes": {"daily_timezone": "America/Sao_Paulo"}})
+    rm.set_initial_bankroll(1000.0)
+    rm.register_open_contract(1, "R_10", 1.0, opened_at=1_700_000_000.0)
+    rm.on_trade_settled(1, -1.0, settled_at=1_700_000_060.0)
+    rm.reset_session(1000.0)
+    assert rm.consecutive_losses == 1
+    assert rm.last_loss_epoch == 1_700_000_060.0
+
+    for bad_payload in (
+        "invalido",
+        {"initial_bankroll": True},
+        {"initial_bankroll": -10.0},
+        {"consecutive_losses": True},
+        {"consecutive_losses": -1},
+        {"settled_contract_ids": "nao_lista"},
+        {"settled_contract_ids": [True]},
+        {"daily_timezone": ""},
+        {"daily_date": 123},
+        {"daily_date": "data-invalida"},
+    ):
+        bad_rm = RiskManager()
+        bad_rm.restore_state(bad_payload)  # type: ignore[arg-type]
+        assert bad_rm.state_corrupted is True

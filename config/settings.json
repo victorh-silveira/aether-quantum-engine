@@ -258,7 +258,10 @@
       "daily_timezone": "America/Sao_Paulo",
       "max_consecutive_losses": 3,
       "cooldown_seconds": 300.0,
-      "max_quote_age_seconds": 5.0,
+      "max_quote_age_decision_seconds": 2.0,
+      "max_quote_age_send_seconds": 3.0,
+      "max_tick_age_seconds": 2.0,
+      "required_candles": 250,
       "kill_switch_active": false
     }
   },

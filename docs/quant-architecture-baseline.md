@@ -3,7 +3,7 @@
 Data: 26/12/2026
 Baseline Git original: `main` (`10de124b3220feb8201f6226b5c44e38d961dada`)
 Baseline de remediacao: `main` (`528201c0b39e369c8e8b202c1381626e28ae5253`, PR #10)
-Hash `config/settings.json` (PR 1): `49d449befa6c1cdb070c68f5f8b7d58fba8153795a8b15cd3dbeb009e2d29372`
+Hash `config/settings.json` (PR 1): `32e8327d9b892cb89a111749a9fe832100fa3ed0b07d219c7e54176eff1a3576`
 Revisao Laya: `convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5`
 Referencias de governanca: plano quantitativo (25/12/2026) e matriz de conformidade (26/12/2026).
 Escopo ativo: **`R_10`**, velas **M1 (60s)**, contratos **Rise/Fall de 1 minuto (`CALL`/`PUT`)**, conta **demo**.
@@ -12,7 +12,7 @@ Escopo ativo: **`R_10`**, velas **M1 (60s)**, contratos **Rise/Fall de 1 minuto 
 
 | ID | Tema | Status | Definicao Ativa |
 | --- | --- | --- | --- |
-| D1 | Freios de sessao | Aprovada (PR 1) | `stop_loss_pct=0.02`, `max_drawdown_pct=0.03`, `max_trades_per_session=40`, `max_consecutive_losses=3`, `cooldown_seconds=300.0` |
+| D1 | Freios de sessao | Aprovada (PR 1) | `stop_loss_pct=0.02`, `max_drawdown_pct=0.03`, `max_trades_per_session=40`, `max_consecutive_losses=3`, `cooldown_seconds=300.0`, `max_quote_age_decision_seconds=2.0`, `max_quote_age_send_seconds=3.0`, `max_tick_age_seconds=2.0`, `required_candles=250` |
 | D2 | Freios diarios | Aprovada (PR 1) | `max_daily_loss_pct=0.02`, `max_trades_per_day=40` (contando aberturas + liquidacoes para auditoria) |
 | D3 | Fuso diario | Aprovada (PR 1) | `America/Sao_Paulo` com epochs persistidos em UTC |
 | D4 | PnL zero | Aprovada (PR 1) | `pnl == 0` preserva `consecutive_losses` e `last_loss_epoch` |

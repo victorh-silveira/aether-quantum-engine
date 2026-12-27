@@ -3,10 +3,40 @@
 from __future__ import annotations
 
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from math import isfinite
 from typing import Any
 from zoneinfo import ZoneInfo
+
+
+def _parse_finite_float(value: Any, *, non_negative: bool = False) -> float:
+    """Valida numero finito sem aceitar booleanos."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("valor float invalido")
+    parsed = float(value)
+    if not isfinite(parsed) or (non_negative and parsed < 0.0):
+        raise ValueError("valor float fora da faixa")
+    return parsed
+
+
+def _parse_non_neg_int(value: Any) -> int:
+    """Valida inteiro nao negativo sem aceitar booleanos ou floats."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError("valor inteiro invalido")
+    return int(value)
+
+
+def _parse_id_set(value: Any) -> set[int]:
+    """Valida colecao de IDs inteiros sem aceitar booleanos."""
+    if not isinstance(value, (list, set, tuple)):
+        raise ValueError("colecao de IDs invalida")
+    result: set[int] = set()
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, int):
+            raise ValueError("ID invalido")
+        result.add(int(item))
+    return result
 
 
 class RiskManager:
@@ -42,6 +72,7 @@ class RiskManager:
         self.paroli_last_stake: float = 0.0
         self.paroli_last_profit: float = 0.0
         self.settled_contract_ids: set[int] = set()
+        self.state_corrupted: bool = False
 
     def _current_daily_date(self, epoch: float) -> str:
         """Retorna a data local do dia operacional a partir de epoch UTC."""
@@ -75,8 +106,6 @@ class RiskManager:
         self.session_trade_count = 0
         self.pending_loss = 0.0
         self.recovery_losses = 0
-        self.consecutive_losses = 0
-        self.last_loss_epoch = None
         self.paroli_step = 0
         self.paroli_last_stake = 0.0
         self.paroli_last_profit = 0.0
@@ -185,27 +214,62 @@ class RiskManager:
         }
 
     def restore_state(self, payload: dict[str, Any] | None) -> None:
-        """Restaura estado financeiro minimo de sessao anterior."""
-        if not isinstance(payload, dict):
+        """Restaura estado financeiro minimo de sessao anterior com validacao estrita."""
+        if payload is None:
             return
-        self.initial_bankroll = float(payload.get("initial_bankroll", self.initial_bankroll) or 0.0)
-        self.total_session_profit = float(payload.get("total_session_profit", 0.0) or 0.0)
-        self.peak_session_profit = float(payload.get("peak_session_profit", self.total_session_profit) or 0.0)
-        self.pending_loss = max(0.0, float(payload.get("pending_loss", 0.0)))
-        self.recovery_losses = max(0, int(payload.get("recovery_losses", 0)))
-        self.consecutive_losses = max(0, int(payload.get("consecutive_losses", 0) or 0))
-        raw_last_loss = payload.get("last_loss_epoch")
-        self.last_loss_epoch = float(raw_last_loss) if raw_last_loss is not None else None
-        self.daily_timezone = str(payload.get("daily_timezone") or self.daily_timezone)
-        self.daily_date = str(payload.get("daily_date") or "")
-        self.daily_initial_bankroll = max(0.0, float(payload.get("daily_initial_bankroll", 0.0) or 0.0))
-        self.daily_realized_pnl = float(payload.get("daily_realized_pnl", 0.0) or 0.0)
-        self.daily_opened_trade_count = max(0, int(payload.get("daily_opened_trade_count", 0) or 0))
-        self.daily_settled_trade_count = max(0, int(payload.get("daily_settled_trade_count", 0) or 0))
-        self.opened_contract_ids = {int(cid) for cid in payload.get("opened_contract_ids", [])}
-        self.paroli_step = max(0, int(payload.get("paroli_step", 0) or 0))
-        self.paroli_last_stake = max(0.0, float(payload.get("paroli_last_stake", 0.0) or 0.0))
-        self.paroli_last_profit = max(0.0, float(payload.get("paroli_last_profit", 0.0) or 0.0))
-        self.settled_contract_ids = {int(cid) for cid in payload.get("settled_contract_ids", [])}
-        self.session_trade_count = int(payload.get("session_trade_count", len(self.settled_contract_ids)))
-        self.peak_session_profit = max(0.0, self.total_session_profit, self.peak_session_profit)
+        if not isinstance(payload, dict):
+            self.state_corrupted = True
+            return
+        try:
+            initial_bankroll = _parse_finite_float(
+                payload.get("initial_bankroll", self.initial_bankroll), non_negative=True
+            )
+            total_profit = _parse_finite_float(payload.get("total_session_profit", 0.0))
+            peak_profit = _parse_finite_float(payload.get("peak_session_profit", total_profit))
+            pending_loss = _parse_finite_float(payload.get("pending_loss", 0.0), non_negative=True)
+            recovery_losses = _parse_non_neg_int(payload.get("recovery_losses", 0))
+            consecutive_losses = _parse_non_neg_int(payload.get("consecutive_losses", 0))
+            raw_last_loss = payload.get("last_loss_epoch")
+            last_loss_epoch = None if raw_last_loss is None else _parse_finite_float(raw_last_loss, non_negative=True)
+            raw_tz = payload.get("daily_timezone", self.daily_timezone)
+            if not isinstance(raw_tz, str) or not raw_tz.strip():
+                raise ValueError("daily_timezone invalido")
+            ZoneInfo(raw_tz)
+            raw_date = payload.get("daily_date", "")
+            if not isinstance(raw_date, str):
+                raise ValueError("daily_date invalido")
+            if raw_date:
+                date.fromisoformat(raw_date)
+            daily_initial = _parse_finite_float(payload.get("daily_initial_bankroll", 0.0), non_negative=True)
+            daily_pnl = _parse_finite_float(payload.get("daily_realized_pnl", 0.0))
+            daily_opened = _parse_non_neg_int(payload.get("daily_opened_trade_count", 0))
+            daily_settled = _parse_non_neg_int(payload.get("daily_settled_trade_count", 0))
+            opened_ids = _parse_id_set(payload.get("opened_contract_ids", []))
+            paroli_step = _parse_non_neg_int(payload.get("paroli_step", 0))
+            paroli_last_stake = _parse_finite_float(payload.get("paroli_last_stake", 0.0), non_negative=True)
+            paroli_last_profit = _parse_finite_float(payload.get("paroli_last_profit", 0.0), non_negative=True)
+            settled_ids = _parse_id_set(payload.get("settled_contract_ids", []))
+            session_trades = _parse_non_neg_int(payload.get("session_trade_count", len(settled_ids)))
+        except Exception:
+            self.state_corrupted = True
+            return
+        self.initial_bankroll = initial_bankroll
+        self.total_session_profit = total_profit
+        self.peak_session_profit = max(0.0, total_profit, peak_profit)
+        self.pending_loss = pending_loss
+        self.recovery_losses = recovery_losses
+        self.consecutive_losses = consecutive_losses
+        self.last_loss_epoch = last_loss_epoch
+        self.daily_timezone = raw_tz
+        self.daily_date = raw_date
+        self.daily_initial_bankroll = daily_initial
+        self.daily_realized_pnl = daily_pnl
+        self.daily_opened_trade_count = daily_opened
+        self.daily_settled_trade_count = daily_settled
+        self.opened_contract_ids = opened_ids
+        self.paroli_step = paroli_step
+        self.paroli_last_stake = paroli_last_stake
+        self.paroli_last_profit = paroli_last_profit
+        self.settled_contract_ids = settled_ids
+        self.session_trade_count = session_trades
+        self.state_corrupted = False
