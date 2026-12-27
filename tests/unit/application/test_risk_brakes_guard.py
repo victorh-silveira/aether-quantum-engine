@@ -286,6 +286,7 @@ async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch):
     from unittest.mock import MagicMock
 
     from src.application.services.orchestrator import trading_cycle_entry as cycle
+    from src.domain.features.schema import LEGACY_TO_SEMANTIC
     from src.domain.models.laya_decision import LayaDecision
     from src.domain.models.trade import TradeDirection
     from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
@@ -294,7 +295,7 @@ async def test_trading_cycle_entry_without_runtime_instrumentor(monkeypatch):
     boundary = 1_764_000_000
     monkeypatch.setattr("time.time", lambda: boundary + 1)
     decision = LayaDecision("R_10", TradeDirection.CALL, 0.65, 0.65, 0.35, 0.65, 1, {})
-    snapshot = SimpleNamespace(to_dict=lambda: {}, atr_14=1)
+    snapshot = SimpleNamespace(to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0), atr_14=1)
     monkeypatch.setattr(cycle, "compute_indicators", lambda *_: snapshot)
     monkeypatch.setattr(cycle.laya_cycle_audit, "apply_demo_decision_policy", lambda *a: (decision, None))
     monkeypatch.setattr(cycle, "log_laya_cycle_decision", MagicMock())
@@ -327,6 +328,7 @@ async def test_trading_cycle_entry_and_execution_orders_veto_stale_quote(monkeyp
         execution_orders,
         trading_cycle_entry as cycle,
     )
+    from src.domain.features.schema import LEGACY_TO_SEMANTIC
     from src.domain.models.laya_decision import LayaDecision
     from src.domain.models.trade import TradeDirection
     from src.infrastructure.inference.laya_study_evidence import LayaStudyEvidence
@@ -334,7 +336,7 @@ async def test_trading_cycle_entry_and_execution_orders_veto_stale_quote(monkeyp
     boundary = 1_764_000_000
     monkeypatch.setattr("time.time", lambda: boundary + 1)
     decision = LayaDecision("R_10", TradeDirection.CALL, 0.65, 0.65, 0.35, 0.65, 1, {})
-    snapshot = SimpleNamespace(to_dict=lambda: {}, atr_14=1)
+    snapshot = SimpleNamespace(to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0), atr_14=1)
     monkeypatch.setattr(cycle, "compute_indicators", lambda *_: snapshot)
     monkeypatch.setattr(cycle.laya_cycle_audit, "apply_demo_decision_policy", lambda *a: (decision, None))
     monkeypatch.setattr(cycle, "log_laya_cycle_decision", MagicMock())
@@ -354,6 +356,7 @@ async def test_trading_cycle_entry_and_execution_orders_veto_stale_quote(monkeyp
     orch.executor = SimpleNamespace(execute_laya_order=AsyncMock())
     candles = [SimpleNamespace(epoch=boundary - 300, close=100)]
     assert not await cycle._execute_laya_cycle(orch, candles)
+    assert orch._laya_veto_reason == "stale_quote"
     orch.executor.execute_laya_order.assert_not_awaited()
 
     orch.config["risk_management"]["sizing"] = {"mode": "fixed_min"}

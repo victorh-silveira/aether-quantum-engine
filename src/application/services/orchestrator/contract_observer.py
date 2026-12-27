@@ -14,6 +14,7 @@ from src.application.services.orchestrator.contract_signal import Signal, _error
 from src.application.services.orchestrator.engine_supervisor import spawn_background
 from src.application.services.orchestrator.laya_sizing import snapshot_demo_sizing
 from src.domain.contract_forecast import contract_features
+from src.domain.features.feature_vector import FeatureVector
 from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.market_data import Candle
 from src.infrastructure.inference.laya_context import rubric_version
@@ -149,13 +150,15 @@ class Observer:
             return
         if self.settlement is None and not panel.last.get("done", True):
             await self.resolve(panel)
-        features = dict(item.indicators)
+        raw_ind = item.indicators if isinstance(item.indicators, FeatureVector) else dict(item.indicators)
+        fv = FeatureVector.from_canonical_or_legacy(raw_ind, boundary_epoch=t, feature_timestamp_epoch=float(t))
+        features = fv.to_canonical_dict()
         self._check(item)
         loop = asyncio.get_running_loop()
         t0 = loop.time()
         async with asyncio.timeout_at(item.deadline):
             alt, recent = await asyncio.gather(
-                self.model.decide_contract("R_10", list(item.candles), features, self.config),
+                self.model.decide_contract("R_10", list(item.candles), fv, self.config),
                 ticks(self.market, t - 20, t),
                 return_exceptions=True,
             )
@@ -215,7 +218,7 @@ class Observer:
             "latency": now - t,
             "pair": pair,
             "close": close,
-            "atr": features["atr_14"],
+            "atr": fv.atr_8,
             "features": x,
             "indicators": features,
             "recent": recent,
@@ -249,7 +252,7 @@ class Observer:
 def submit(
     orch: Any,
     candles: list[Candle],
-    indicators: dict[str, float],
+    indicators: FeatureVector | dict[str, float],
     decision: LayaDecision,
     *,
     reference_veto: str | None = None,
@@ -270,12 +273,15 @@ def submit(
             spawn_background(orch, worker.run(), name="laya-contract-shadow")
             orch._contract_observer = worker
         deadline = asyncio.get_running_loop().time() + epoch + cfg["entry_window_seconds"] - time.time()
+        serialized_ind: FeatureVector | tuple[tuple[str, float], ...] = (
+            indicators if isinstance(indicators, FeatureVector) else tuple(indicators.items())
+        )
         worker.queue.put_nowait(
             Signal(
                 epoch,
                 orch._active_cycle_id,
                 tuple(candles),
-                tuple(indicators.items()),
+                serialized_ind,
                 (decision.prob_call, decision.prob_put),
                 decision.direction.name,
                 decision.signal_signature,

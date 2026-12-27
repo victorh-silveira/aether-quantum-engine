@@ -26,6 +26,7 @@ from src.application.services.orchestrator.trading_cycle_entry_guards import (
     prepare_orchestrator_run_loop,
     trading_cycle_entry_allowed,
 )
+from src.domain.features.feature_vector import FeatureSchemaError, FeatureVector
 from src.domain.indicators.technical_indicators import compute_indicators
 from src.domain.models import laya_execution
 from src.domain.services.laya_skip_policy import evaluate_laya_skip
@@ -58,10 +59,14 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     inference_started = time.monotonic()
     snapshot = compute_indicators(candles, orch.config)
     try:
-        decision = await orch.laya.decide(symbol, candles, snapshot.to_dict(), orch.config)
-    except ValueError as exc:
-        orch.logger.warning("SKIP | %s %s | motivo=inferencia_invalida | detalhe=%s", symbol, tf, exc)
-        return laya_study_cycle.veto(orch, "inferencia_invalida")
+        fv = FeatureVector.from_legacy_snapshot(
+            snapshot.to_dict(), strict=True, boundary_epoch=int(closed_at), feature_timestamp_epoch=float(closed_at)
+        )
+        decision = await orch.laya.decide(symbol, candles, fv, orch.config)
+    except (FeatureSchemaError, ValueError) as exc:
+        reason = "feature_schema_invalido" if isinstance(exc, FeatureSchemaError) else "inferencia_invalida"
+        orch.logger.warning("SKIP | %s %s | motivo=%s | detalhe=%s", symbol, tf, reason, exc)
+        return laya_study_cycle.veto(orch, reason)
     inference_seconds = time.monotonic() - inference_started
     original = decision
     decision, threshold = laya_cycle_audit.apply_demo_decision_policy(
@@ -69,7 +74,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     )
     if decision is None:
         reason = orch._laya_veto_reason or "politica_direcional"
-        contract_observer.submit(orch, candles, snapshot.to_dict(), original, reference_veto=reason)
+        contract_observer.submit(orch, candles, fv, original, reference_veto=reason)
         return laya_study_cycle.veto(orch, reason)
     log_laya_cycle_decision(orch, snapshot, decision)
     laya_cycle_audit.record_inference(orch, decision, symbol, gran)
@@ -79,7 +84,7 @@ async def _execute_laya_cycle(orch: Any, candles: list[Any]) -> bool:
     entry_delay = max(0.0, time.time() - closed_at)
     verdict = evaluate_laya_skip(decision, snapshot, orch.config, entry_delay_seconds=entry_delay)
     contract_observer.submit(
-        orch, candles, snapshot.to_dict(), decision, reference_veto=verdict.reason if verdict.should_skip else None
+        orch, candles, fv, decision, reference_veto=verdict.reason if verdict.should_skip else None
     )
     if threshold is not None:
         laya_cycle_audit.log_shadow_decision(
@@ -262,16 +267,13 @@ async def run_trading_cycle_if_ready(orch: Any) -> bool:
         orch._active_cycle_id = orch._cycle_seq
         bind_log_context(cycle_id=orch._active_cycle_id, symbol=orch.anchor)
         mark_boundary_cycle_evaluated(orch)
-        with trace_span(
-            "aether.trading_cycle",
-            attributes={
-                "cycle_id": orch._active_cycle_id,
-                "symbol": orch.anchor,
-                "period_seconds": gran,
-                "candle_epoch": candles[-1].epoch,
-            },
-            new_root=True,
-        ):
+        attrs = {
+            "cycle_id": orch._active_cycle_id,
+            "symbol": orch.anchor,
+            "period_seconds": gran,
+            "candle_epoch": candles[-1].epoch,
+        }
+        with trace_span("aether.trading_cycle", attributes=attrs, new_root=True):
             orch._laya_veto_reason = "persistencia_virtual_pendente"
             previous_virtual_loss = vars(orch).get("_virtual_loss_state")
             laya_study_cycle.settle_pending_virtual_loss(orch, candles[-1])

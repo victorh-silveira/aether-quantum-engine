@@ -166,7 +166,7 @@ async def test_real_stream_m5_snapshot_survives_inference_and_reconnect(pipeline
     async def advancing_model(symbol, candles, indicators, config):
         """Simula uma nova vela recebida durante a inferencia."""
         assert candles[-1] == bars[-1]
-        assert indicators["close"] == bars[-1].close
+        assert indicators.close == bars[-1].close
         orch.stream.micro_candles["R_10"].append(replace(bars[-1], epoch=clock[0]))
         clock[0] += 300
         return original

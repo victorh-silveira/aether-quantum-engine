@@ -17,6 +17,10 @@ class ShadowBoundaryEvent:
     payout_net_call: float
     payout_net_put: float
     probabilities_by_policy: Mapping[str, CalibratedProbabilities]
+    feature_version: str = ""
+    rubric_version: str = ""
+    feature_hash: str = ""
+    rubric_hash: str = ""
 
 
 @dataclass(slots=True)

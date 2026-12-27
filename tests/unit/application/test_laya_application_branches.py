@@ -93,6 +93,7 @@ async def test_reconexao_sem_logger_preserva_liberacao_do_ciclo():
 @pytest.mark.parametrize("outcome", ["atraso", "filtro", "cotacao", "payout", "stake", "expirou"])
 async def test_vetos_do_ciclo_funcionam_sem_instrumentador(monkeypatch, outcome):
     """Cada veto deve encerrar a decisão mesmo com telemetria opcional ausente."""
+    from src.domain.features.schema import LEGACY_TO_SEMANTIC
     from src.domain.models.laya_decision import LayaDecision
     from src.domain.models.trade import TradeDirection
     from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
@@ -101,7 +102,7 @@ async def test_vetos_do_ciclo_funcionam_sem_instrumentador(monkeypatch, outcome)
     boundary = 1_764_000_000
     monkeypatch.setattr("time.time", lambda: boundary + (16 if outcome == "atraso" else 1))
     decision = LayaDecision("R_10", TradeDirection.CALL, 0.65, 0.65, 0.35, 0.65, 1, {})
-    snapshot = SimpleNamespace(to_dict=lambda: {}, atr_14=1)
+    snapshot = SimpleNamespace(to_dict=lambda: dict.fromkeys(LEGACY_TO_SEMANTIC, 1.0), atr_14=1)
     monkeypatch.setattr(cycle, "compute_indicators", lambda *_: snapshot)
     monkeypatch.setattr(cycle.laya_cycle_audit, "apply_demo_decision_policy", lambda *a: (decision, None))
     monkeypatch.setattr(cycle, "log_laya_cycle_decision", MagicMock())

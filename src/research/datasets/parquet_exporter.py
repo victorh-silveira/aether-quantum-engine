@@ -12,7 +12,30 @@ from typing import Any
 
 import polars as pl
 
+from src.domain.features.feature_vector import FeatureVector
 from src.domain.research.dataset_manifest import DatasetManifest, build_dataset_manifest
+
+
+def feature_vectors_to_rows(
+    vectors: Sequence[FeatureVector],
+    *,
+    rubric_version: str,
+    rubric_hash: str,
+) -> list[dict[str, Any]]:
+    """Converte FeatureVectors para linhas canonicas de Parquet com versao e hashes."""
+    rows: list[dict[str, Any]] = []
+    for fv in vectors:
+        row: dict[str, Any] = {
+            "boundary_epoch": fv.boundary_epoch if fv.boundary_epoch is not None else 0,
+            "feature_timestamp_epoch": fv.feature_timestamp_epoch if fv.feature_timestamp_epoch is not None else 0.0,
+            "feature_version": fv.feature_version,
+            "feature_hash": fv.feature_hash(),
+            "rubric_version": rubric_version,
+            "rubric_hash": rubric_hash,
+        }
+        row.update(fv.to_canonical_dict())
+        rows.append(row)
+    return rows
 
 
 def _partition_date(epoch: int) -> str:

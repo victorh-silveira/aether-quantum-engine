@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from src.domain.features.feature_vector import FEATURE_VERSION
 from src.domain.models.trade import TradeDirection
 
 
@@ -21,6 +22,10 @@ class LayaDecision:
     indicators: dict[str, float]
     model_version: str = "convaiinnovations/laya"
     signal_signature: str = ""
+    feature_version: str = FEATURE_VERSION
+    rubric_version: str = ""
+    feature_hash: str = ""
+    rubric_hash: str = ""
 
     def __post_init__(self) -> None:
         """Valida que a direcao e estritamente binaria (CALL ou PUT)."""

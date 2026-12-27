@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from src.domain.features.feature_vector import FeatureVector
 from src.domain.models.market_data import Candle
 
 
@@ -12,7 +13,7 @@ class Signal:
     epoch: int
     cycle: int
     candles: tuple[Candle, ...]
-    indicators: tuple[tuple[str, float], ...]
+    indicators: FeatureVector | tuple[tuple[str, float], ...]
     scores: tuple[float, float]
     direction: str
     signature: str

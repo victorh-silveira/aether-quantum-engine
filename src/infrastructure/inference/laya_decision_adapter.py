@@ -11,20 +11,25 @@ import time
 import warnings
 from typing import Any
 
+from src.domain.features.feature_vector import FeatureVector
 from src.domain.models.laya_decision import LayaDecision
-from src.domain.models.laya_execution import laya_contract_duration_seconds, laya_cycle_granularity
+from src.domain.models.laya_execution import laya_cycle_granularity
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
 from src.infrastructure.inference.laya_context import (
-    _INFRA_SETTINGS_KEYS,
     encode_laya_context,
     rubric_version,
     sanitize_settings_context,
     validate_laya_usage,
 )
 from src.infrastructure.inference.laya_fingerprint import laya_model_version
-from src.infrastructure.inference.laya_narrative import build_technical_narrative
-from src.infrastructure.inference.laya_rubric import contract_questions, laya_questions, neutral_analysis
+from src.infrastructure.inference.laya_rubric import contract_questions, laya_questions
+from src.infrastructure.inference.laya_state_builder import (
+    build_laya_state,
+    compact_trading_settings as _compact_trading_settings,
+    format_candles_summary as _format_candles_summary,
+)
+from src.infrastructure.inference.rubric_config import load_rubric_config
 
 
 def _finite_probability(value: Any, default: float = 0.5) -> float:
@@ -42,46 +47,15 @@ def _finite_probability(value: Any, default: float = 0.5) -> float:
 _LAYA_QUESTIONS = laya_questions(60)
 
 
-def _compact_trading_settings(config: dict[str, Any]) -> dict[str, Any]:
-    """Mantem apenas parametros minimos de trading no contexto Laya."""
-    cfg = sanitize_settings_context({k: v for k, v in (config or {}).items() if k not in _INFRA_SETTINGS_KEYS})
-    return {
-        "duration_m": laya_contract_duration_seconds(cfg) // 60,
-        "signal_period_seconds": laya_cycle_granularity(config),
-    }
-
-
-def _format_candles_summary(candles: list[Candle], limit: int = 8) -> list[dict[str, float | str]]:
-    """Formata fechamentos, deltas e pavios das ultimas velas fechadas."""
-    tail = candles[-max(1, limit) :]
-    total = len(tail)
-    return [
-        {
-            "t": f"t-{total - 1 - idx}" if idx < total - 1 else "t0",
-            "c": round(bar.close, 3),
-            "d": round(bar.close - bar.open, 3),
-            "u": round(bar.high - max(bar.open, bar.close), 3),
-            "l": round(min(bar.open, bar.close) - bar.low, 3),
-            "clv": round(((bar.close - bar.low) - (bar.high - bar.close)) / (bar.high - bar.low), 2)
-            if (bar.high - bar.low) > 1e-12
-            else 0.0,
-        }
-        for idx, bar in enumerate(tail)
-    ]
-
-
-def build_laya_state(
-    symbol: str, candles: list[Candle], indicators: dict, settings: dict, limit: int = 8, *, contract: bool = False
-) -> dict:
-    """Monta a entrada causal comum ao dataset e ao motor de execucao."""
-    tail = candles[-max(1, limit) :]
-    return {
-        "analysis": neutral_analysis(indicators)
-        if contract
-        else build_technical_narrative(symbol, indicators, tail, config=settings),
-        "recent_candles": _format_candles_summary(candles, limit),
-        "settings": _compact_trading_settings(settings),
-    }
+__all__ = (
+    "LayaDecisionAdapter",
+    "_compact_trading_settings",
+    "_format_candles_summary",
+    "average_symmetric_probs",
+    "build_laya_state",
+    "reverse_direction_questions",
+    "sanitize_settings_context",
+)
 
 
 def _extract_choice_probs(
@@ -114,9 +88,9 @@ def _extract_choice_probs(
         raw_conf = conf_map.get("direction") if isinstance(conf_map, dict) else None
     conf = _finite_probability(raw_conf, max(p_call, p_put)) if raw_conf is not None else max(p_call, p_put)
     if p_call == p_put:
-        ema20 = float(indicators.get("ema_20", 0.0))
+        ema_mid = float(indicators.get("ema_15", indicators.get("ema_20", 0.0)))
         ema50 = float(indicators.get("ema_50", 0.0))
-        direction = TradeDirection.CALL if ema20 >= ema50 else TradeDirection.PUT
+        direction = TradeDirection.CALL if ema_mid >= ema50 else TradeDirection.PUT
     else:
         direction = TradeDirection.CALL if p_call > p_put else TradeDirection.PUT
     return direction, p_call, p_put, conf
@@ -160,7 +134,7 @@ def average_symmetric_probs(
     if p_call == p_put:
         direction = (
             TradeDirection.CALL
-            if float(indicators.get("ema_20", 0.0)) >= float(indicators.get("ema_50", 0.0))
+            if float(indicators.get("ema_15", indicators.get("ema_20", 0.0))) >= float(indicators.get("ema_50", 0.0))
             else TradeDirection.PUT
         )
     else:
@@ -210,18 +184,21 @@ class LayaDecisionAdapter:
         self,
         symbol: str,
         candles: list[Candle],
-        indicators: dict[str, float],
+        indicators: FeatureVector | dict[str, float],
         settings_context: dict[str, Any],
         *,
         contract: bool = False,
     ) -> LayaDecision:
         """Executa inferencia simetrica (CALL/PUT + PUT/CALL) para eliminar vies posicional."""
         agent = self._ensure_agent()
-        state = build_laya_state(symbol, candles, indicators, settings_context, self.context_candles, contract=contract)
+        fv = FeatureVector.from_canonical_or_legacy(indicators, strict_canonical=True, strict_legacy=False)
+        raw_ind = dict(fv.to_canonical_dict())
+        state = build_laya_state(symbol, candles, fv, settings_context, self.context_candles, contract=contract)
         period = laya_cycle_granularity(settings_context)
         questions = contract_questions() if contract else laya_questions(period)
         reversed_questions = reverse_direction_questions(questions)
         rubric = rubric_version(questions, reversed_questions)
+        rubric_cfg = load_rubric_config()
         context, max_len_cp, signature = encode_laya_context(agent, state, questions)
         version = laya_model_version(self.model_id, self.revision, settings_context, rubric)
         _, max_len_pc, _ = encode_laya_context(agent, state, reversed_questions)
@@ -233,8 +210,8 @@ class LayaDecisionAdapter:
         usage = validate_laya_usage(raw_cp)
         validate_laya_usage(raw_pc)
         if contract:
-            gap = abs(_extract_choice_probs(raw_cp, indicators)[1] - _extract_choice_probs(raw_pc, indicators)[1])
-            indicators = {**indicators, "order_gap": gap}
+            gap = abs(_extract_choice_probs(raw_cp, raw_ind)[1] - _extract_choice_probs(raw_pc, raw_ind)[1])
+            raw_ind = {**raw_ind, "order_gap": gap}
         else:
             self.model_version = version
             self.last_context_tokens = int(usage.get("state_tokens") or 0)
@@ -251,7 +228,7 @@ class LayaDecisionAdapter:
             usage.get("state_tokens_dropped", 0),
             max_len,
         )
-        direction, p_call, p_put, conf = average_symmetric_probs(raw_cp, raw_pc, indicators)
+        direction, p_call, p_put, conf = average_symmetric_probs(raw_cp, raw_pc, raw_ind)
         win_prob = p_call if direction is TradeDirection.CALL else p_put
         return LayaDecision(
             symbol=symbol,
@@ -261,13 +238,21 @@ class LayaDecisionAdapter:
             prob_put=p_put,
             confidence=conf,
             latency_ms=latency_ms,
-            indicators=dict(indicators),
+            indicators=raw_ind,
             model_version=version,
             signal_signature=signature,
+            feature_version=fv.feature_version,
+            rubric_version=rubric,
+            feature_hash=fv.feature_hash(),
+            rubric_hash=rubric_cfg.rubric_hash,
         )
 
     async def decide_contract(
-        self, symbol: str, candles: list[Candle], indicators: dict[str, float], settings_context: dict[str, Any]
+        self,
+        symbol: str,
+        candles: list[Candle],
+        indicators: FeatureVector | dict[str, float],
+        settings_context: dict[str, Any],
     ) -> LayaDecision:
         """Avalia a rubrica contratual fora do caminho de compras."""
         return await asyncio.to_thread(self._predict_sync, symbol, candles, indicators, settings_context, contract=True)
@@ -276,7 +261,7 @@ class LayaDecisionAdapter:
         self,
         symbol: str,
         candles: list[Candle],
-        indicators: dict[str, float],
+        indicators: FeatureVector | dict[str, float],
         settings_context: dict[str, Any],
     ) -> LayaDecision:
         """Executa decisao do Laya fora do event loop asyncio."""
