@@ -60,7 +60,7 @@ RESET  := \033[0m
 
 .DEFAULT_GOAL := help
 
-.PHONY: help app-install app-run app-lint app-validate app-security app-test app-build app-clean \
+.PHONY: help app-install app-run app-infra-check app-lint app-validate app-security app-test app-build app-clean \
         app-setup app-setup-wsl app-pre-commit app-pre-commit-run app-commit \
         app-workflows-lint app-rust-lint app-rust-validate app-rust-security app-rust-test app-rust-build \
         app-cuda-install app-cuda-check app-cuda-runtime-check \
@@ -115,7 +115,10 @@ app-install:
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
 
-app-run: app-cuda-runtime-check
+app-infra-check:
+	@$(PYTHON) -B -m tools.kill_switch status >/dev/null || (echo "ERRO: Redis/kill-switch indisponivel. Execute 'make docker-up' antes de 'make app-run'." >&2; exit 1)
+
+app-run: app-cuda-runtime-check app-infra-check
 	$(PYTHON) -B run.py
 
 app-setup: app-install app-pre-commit
