@@ -5,10 +5,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from math import isfinite
+from pathlib import Path
 from typing import Any, Literal
 
-from src.domain.decision.ev_policy import CalibratedProbabilities
+import numpy as np
+
+from src.domain.decision.ev_policy import CalibratedProbabilities, wilson_lower_bound
+from src.domain.features.feature_vector import FEATURE_VERSION, FeatureVector
 from src.domain.research.dataset_manifest import ContractLabel
+from src.domain.research.dataset_schema import DATASET_SCHEMA_VERSION
+from src.research.training.artifact_store import LoadedModelArtifact, load_model_artifact
 
 
 PolicyKind = Literal["abstain", "calibrated_ev", "reference_raw"]
@@ -23,6 +29,10 @@ class ShadowBoundaryEvent:
     payout_net_call: float
     payout_net_put: float
     probabilities_by_policy: Mapping[str, CalibratedProbabilities]
+    feature_version: str = ""
+    rubric_version: str = ""
+    feature_hash: str = ""
+    rubric_hash: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,3 +167,108 @@ def common_precheck_reason(inp: ParallelBoundaryInput, max_quote_age_seconds: fl
     ):
         return "payout_invalido"
     return None
+
+
+@dataclass(slots=True)
+class ShadowArtifactBundle:
+    """Conjunto validado de artefatos (baseline sem Laya e modelo com Laya)."""
+
+    baseline_artifact: LoadedModelArtifact | None
+    model_artifact: LoadedModelArtifact | None
+    errors: dict[str, str]
+    digests: dict[str, str]
+    feature_version: str
+    schema_version: str
+
+
+def _load_one_artifact(
+    raw_dir: str,
+    *,
+    expected_feature_version: str,
+    expected_schema_version: str,
+) -> tuple[LoadedModelArtifact | None, str | None]:
+    """Carrega artefato validado em modo fail-closed."""
+    cleaned = raw_dir.strip()
+    if not cleaned:
+        return None, "artefato_ausente"
+    try:
+        loaded = load_model_artifact(
+            Path(cleaned),
+            expected_feature_version=expected_feature_version,
+            expected_schema_version=expected_schema_version,
+        )
+        return loaded, None
+    except Exception as exc:
+        return None, f"artefato_invalido:{type(exc).__name__}"
+
+
+def load_shadow_artifacts(config: Mapping[str, Any]) -> ShadowArtifactBundle:
+    """Carrega artefatos de sombra e demo a partir do SSOT."""
+    us_cfg = dict((config.get("laya") or {}).get("unified_shadow") or {})
+    schema_ver = str(us_cfg.get("schema_version") or DATASET_SCHEMA_VERSION)
+    feature_ver = str(us_cfg.get("feature_version") or FEATURE_VERSION)
+    loaded_map: dict[str, LoadedModelArtifact | None] = {}
+    errors: dict[str, str] = {}
+    digests: dict[str, str] = {}
+    for policy, key in (("baseline_without_laya", "baseline_artifact_dir"), ("model_with_laya", "model_artifact_dir")):
+        art, err = _load_one_artifact(
+            str(us_cfg.get(key) or ""),
+            expected_feature_version=feature_ver,
+            expected_schema_version=schema_ver,
+        )
+        loaded_map[policy] = art
+        if err is not None:
+            errors[policy] = err
+        else:
+            digests[policy] = art.manifest.digest  # type: ignore[union-attr]
+    return ShadowArtifactBundle(
+        baseline_artifact=loaded_map["baseline_without_laya"],
+        model_artifact=loaded_map["model_with_laya"],
+        errors=errors,
+        digests=digests,
+        feature_version=feature_ver,
+        schema_version=schema_ver,
+    )
+
+
+def build_feature_vector_and_hash(indicators: FeatureVector | Mapping[str, float]) -> tuple[FeatureVector, str]:
+    """Converte indicadores em FeatureVector canonico e calcula hash deterministico."""
+    fv = FeatureVector.from_canonical_or_legacy(indicators, strict_canonical=True, strict_legacy=False)
+    return fv, fv.feature_hash()
+
+
+def _conservative_prob_lower(p_cal: float, support: int, *, z: float = 1.96, min_support: int = 30) -> float:
+    """Aplica piso amostral de Wilson sobre probabilidade calibrada com suporte minimo."""
+    if support < min_support or support <= 0:
+        return 0.0
+    wins = int(round(p_cal * support))
+    return min(float(p_cal), wilson_lower_bound(wins, support, z=z))
+
+
+def predict_calibrated_from_artifact(
+    artifact: LoadedModelArtifact,
+    fv: FeatureVector,
+    *,
+    score_call: float,
+    score_put: float,
+) -> CalibratedProbabilities:
+    """Prediz probabilidades calibradas CALL/PUT/EMPATE na ordem exata do artefato."""
+    fv_map = fv.to_dict()
+    fv_map["score_call"] = float(score_call)
+    fv_map["score_put"] = float(score_put)
+    row = [float(fv_map[col]) for col in artifact.manifest.feature_order]
+    probs = artifact.predict_proba(np.asarray([row], dtype=np.float64))[0]
+    p_call, p_put, p_tie = float(probs[0]), float(probs[1]), float(probs[2])
+    total = p_call + p_put + p_tie
+    p_call /= total
+    p_put /= total
+    p_tie /= total
+    support = int(artifact.manifest.min_support)
+    return CalibratedProbabilities(
+        p_call=p_call,
+        p_put=p_put,
+        p_tie=p_tie,
+        p_call_lower=_conservative_prob_lower(p_call, support, min_support=support),
+        p_put_lower=_conservative_prob_lower(p_put, support, min_support=support),
+        artifact_version=artifact.manifest.artifact_version,
+    )

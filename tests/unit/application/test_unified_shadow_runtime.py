@@ -16,9 +16,11 @@ from src.application.services.orchestrator.unified_shadow_engine import (
 )
 from src.application.services.orchestrator.unified_shadow_runtime import (
     UnifiedShadowRuntime,
+    build_feature_vector_and_hash,
     load_shadow_artifacts,
 )
 from src.domain.features.feature_vector import CANONICAL_FEATURE_ORDER, FEATURE_VERSION
+from src.domain.research.dataset_schema import DATASET_SCHEMA_VERSION
 from src.infrastructure.market.unified_shadow_store import UnifiedShadowStore
 from src.research.calibration.multiclass_calibrator import TemperatureCalibrator
 from src.research.reports.unified_shadow_report import generate_unified_shadow_report
@@ -27,7 +29,7 @@ from src.research.training.models import build_candidate_estimator
 from tools import generate_unified_shadow_report as report_cli
 
 
-_SCHEMA_VERSION = "ds-m1-v1"
+_SCHEMA_VERSION = DATASET_SCHEMA_VERSION
 
 
 def _save_test_artifact(target_dir: Path, feature_cols: list[str], *, min_support: int = 30) -> None:
@@ -423,3 +425,42 @@ def test_ev_margin_and_observer_row_and_report_cli(tmp_path: Path) -> None:
         "unsettled-rep",
     )
     assert unsettled_rep["policies"]["model_with_laya_gate_0"]["brier"] is None
+
+    canon_payload = dict.fromkeys(CANONICAL_FEATURE_ORDER, 1.5)
+    canon_payload["rsi_4"] = 77.0
+    fv_canon, hash_canon = build_feature_vector_and_hash(canon_payload)
+    assert fv_canon.rsi_4 == 77.0
+    assert hash_canon == fv_canon.feature_hash()
+    fv_same, hash_same = build_feature_vector_and_hash(fv_canon)
+    assert fv_same is fv_canon and hash_same == hash_canon
+
+    gap_recs = runtime.record_gap(1_764_000_999, "extremos_ausentes")
+    assert gap_recs and all(r["gap_reason"] == "extremos_ausentes" and r["action"] == "ABSTAIN" for r in gap_recs)
+    stored_gaps = [r for r in runtime.store.load_records() if r["boundary_epoch"] == 1_764_000_999]
+    assert len(stored_gaps) == len(gap_recs)
+
+
+@pytest.mark.asyncio
+async def test_observer_record_gap_propagates_to_unified_shadow(tmp_path: Path) -> None:
+    """Garante que Observer.record_gap propaga lacunas para UnifiedShadowRuntime."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from src.application.services.orchestrator.contract_observer import Observer
+
+    obs = Observer.__new__(Observer)
+    obs.archive = MagicMock(record_gap=AsyncMock())
+    obs.unified_shadow = UnifiedShadowRuntime.from_config(
+        _runtime_config(tmp_path, "", ""),
+        rubric_version="contract-m1-v1",
+        rubric_hash="rh",
+        store_path=tmp_path / "obs_gap.jsonl",
+    )
+    await obs.record_gap(1_764_001_000, "TimeoutError:process")
+    obs.archive.record_gap.assert_awaited_once_with(1_764_001_000, "TimeoutError:process")
+    stored = obs.unified_shadow.store.load_records()
+    assert stored and all(r["gap_reason"] == "TimeoutError:process" for r in stored)
+
+    obs_no_us = Observer.__new__(Observer)
+    obs_no_us.archive = MagicMock(record_gap=AsyncMock())
+    await obs_no_us.record_gap(1_764_001_001, "QueueFull")
+    obs_no_us.archive.record_gap.assert_awaited_once_with(1_764_001_001, "QueueFull")

@@ -10,7 +10,7 @@ from typing import Any
 
 from src.application.services.orchestrator.contract_panel import ContractPanel
 from src.application.services.orchestrator.contract_quote import prefetch_pair
-from src.application.services.orchestrator.contract_signal import Signal, _error_detail, _virtual_start
+from src.application.services.orchestrator.contract_signal import Signal, _error_detail, _virtual_start, build_signal
 from src.application.services.orchestrator.engine_supervisor import spawn_background
 from src.application.services.orchestrator.laya_sizing import snapshot_demo_sizing
 from src.application.services.orchestrator.unified_shadow_runtime import UnifiedShadowRuntime
@@ -62,7 +62,7 @@ class Observer:
         self.panel: ContractPanel | None = None
         self.settlement: asyncio.Task[None] | None = None
         bm = getattr(orch, "business_metrics", None)
-        self._on_payout = bm.runtime.record_quote_payout if bm is not None and hasattr(bm, "runtime") else None
+        self._on_payout = getattr(getattr(bm, "runtime", None), "record_quote_payout", None)
         self.unified_shadow = UnifiedShadowRuntime.from_config(cfg, rubric_version=rubric, rubric_hash=rubric)
 
     async def bind(self, epoch: int, contract_id: int) -> None:
@@ -114,6 +114,8 @@ class Observer:
 
     async def record_gap(self, epoch: int, reason: str) -> None:
         """Preserva o diagnóstico mesmo sem uma amostra negociável."""
+        if (us := getattr(self, "unified_shadow", None)) is not None:
+            us.record_gap(epoch, reason)
         try:
             await self.archive.record_gap(epoch, reason)
         except Exception as exc:
@@ -278,24 +280,17 @@ def submit(
             spawn_background(orch, worker.run(), name="laya-contract-shadow")
             orch._contract_observer = worker
         deadline = asyncio.get_running_loop().time() + epoch + cfg["entry_window_seconds"] - time.time()
-        serialized_ind: FeatureVector | tuple[tuple[str, float], ...] = (
-            indicators if isinstance(indicators, FeatureVector) else tuple(indicators.items())
-        )
         worker.queue.put_nowait(
-            Signal(
-                epoch,
-                orch._active_cycle_id,
-                tuple(candles),
-                serialized_ind,
-                (decision.prob_call, decision.prob_put),
-                decision.direction.name,
-                decision.signal_signature,
-                float(orch.state.balance),
-                deadline,
-                reference_veto,
-                getattr(vars(orch).get("_virtual_loss_state"), "losses", 0),
-                snapshot_demo_sizing(orch),
-                current_trace_id() or "",
+            build_signal(
+                orch,
+                candles,
+                indicators,
+                decision,
+                epoch=epoch,
+                deadline=deadline,
+                reference_veto=reference_veto,
+                sizing=snapshot_demo_sizing(orch),
+                trace_id=current_trace_id() or "",
             )
         )
     except asyncio.QueueFull:

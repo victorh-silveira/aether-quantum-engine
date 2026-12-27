@@ -55,8 +55,6 @@ class TemperatureCalibrator:
 
     def fit(self, probs: Sequence[Sequence[float]], y_true: Sequence[int]) -> TemperatureCalibrator:
         """Ajusta temperatura minima de log-loss via scipy.optimize.minimize."""
-        from scipy.optimize import minimize  # noqa: PLC0415
-
         p = np.clip(np.asarray(probs, dtype=np.float64), 1e-12, 1.0)
         y = np.asarray(y_true, dtype=np.int64)
         if p.ndim != 2 or p.shape[1] != 3 or len(y) != p.shape[0] or len(y) == 0:

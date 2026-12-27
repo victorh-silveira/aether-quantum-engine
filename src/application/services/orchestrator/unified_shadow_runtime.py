@@ -2,135 +2,22 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from hashlib import sha256
 from math import isfinite
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
-from src.application.services.orchestrator.unified_shadow_engine import (
-    ParallelBoundaryInput,
-    UnifiedShadowEngine,
+from src.application.services.orchestrator.unified_shadow_engine import ParallelBoundaryInput, UnifiedShadowEngine
+from src.application.services.orchestrator.unified_shadow_models import (
+    ShadowArtifactBundle,
+    build_feature_vector_and_hash,
+    load_shadow_artifacts,
+    predict_calibrated_from_artifact,
 )
-from src.domain.decision.ev_policy import (
-    CalibratedProbabilities,
-    EvDecision,
-    decide_by_conservative_ev,
-    wilson_lower_bound,
-)
-from src.domain.features.feature_vector import FEATURE_VERSION, FeatureVector
+from src.domain.decision.ev_policy import CalibratedProbabilities, EvDecision, decide_by_conservative_ev
+from src.domain.features.feature_vector import FeatureVector
 from src.infrastructure.market.unified_shadow_store import UnifiedShadowStore
-from src.research.training.artifact_store import LoadedModelArtifact, load_model_artifact
-
-
-@dataclass(slots=True)
-class ShadowArtifactBundle:
-    """Conjunto validado de artefatos (baseline sem Laya e modelo com Laya)."""
-
-    baseline_artifact: LoadedModelArtifact | None
-    model_artifact: LoadedModelArtifact | None
-    errors: dict[str, str]
-    digests: dict[str, str]
-    feature_version: str
-    schema_version: str
-
-
-def _load_one_artifact(
-    raw_dir: str,
-    *,
-    expected_feature_version: str,
-    expected_schema_version: str,
-) -> tuple[LoadedModelArtifact | None, str | None]:
-    """Carrega artefato validado em modo fail-closed."""
-    cleaned = raw_dir.strip()
-    if not cleaned:
-        return None, "artefato_ausente"
-    try:
-        loaded = load_model_artifact(
-            Path(cleaned),
-            expected_feature_version=expected_feature_version,
-            expected_schema_version=expected_schema_version,
-        )
-        return loaded, None
-    except Exception as exc:
-        return None, f"artefato_invalido:{type(exc).__name__}"
-
-
-def load_shadow_artifacts(config: Mapping[str, Any]) -> ShadowArtifactBundle:
-    """Carrega artefatos de sombra e demo a partir do SSOT."""
-    us_cfg = dict((config.get("laya") or {}).get("unified_shadow") or {})
-    schema_ver = str(us_cfg.get("schema_version") or "ds-m1-v1")
-    feature_ver = str(us_cfg.get("feature_version") or FEATURE_VERSION)
-    loaded_map: dict[str, LoadedModelArtifact | None] = {}
-    errors: dict[str, str] = {}
-    digests: dict[str, str] = {}
-    for policy, key in (("baseline_without_laya", "baseline_artifact_dir"), ("model_with_laya", "model_artifact_dir")):
-        art, err = _load_one_artifact(
-            str(us_cfg.get(key) or ""),
-            expected_feature_version=feature_ver,
-            expected_schema_version=schema_ver,
-        )
-        loaded_map[policy] = art
-        if err is not None:
-            errors[policy] = err
-        else:
-            digests[policy] = art.manifest.digest  # type: ignore[union-attr]
-    return ShadowArtifactBundle(
-        baseline_artifact=loaded_map["baseline_without_laya"],
-        model_artifact=loaded_map["model_with_laya"],
-        errors=errors,
-        digests=digests,
-        feature_version=feature_ver,
-        schema_version=schema_ver,
-    )
-
-
-def build_feature_vector_and_hash(indicators: Mapping[str, float]) -> tuple[FeatureVector, str]:
-    """Converte indicadores legados em FeatureVector canonico e calcula hash."""
-    fv = FeatureVector.from_legacy_snapshot(indicators)
-    payload = json.dumps(fv.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False)
-    return fv, sha256(payload.encode("utf-8")).hexdigest()
-
-
-def _conservative_prob_lower(p_cal: float, support: int, *, z: float = 1.96, min_support: int = 30) -> float:
-    """Aplica piso amostral de Wilson sobre probabilidade calibrada com suporte minimo."""
-    if support < min_support or support <= 0:
-        return 0.0
-    wins = int(round(p_cal * support))
-    return min(float(p_cal), wilson_lower_bound(wins, support, z=z))
-
-
-def predict_calibrated_from_artifact(
-    artifact: LoadedModelArtifact,
-    fv: FeatureVector,
-    *,
-    score_call: float,
-    score_put: float,
-) -> CalibratedProbabilities:
-    """Prediz probabilidades calibradas CALL/PUT/EMPATE na ordem exata do artefato."""
-    fv_map = fv.to_dict()
-    fv_map["score_call"] = float(score_call)
-    fv_map["score_put"] = float(score_put)
-    row = [float(fv_map[col]) for col in artifact.manifest.feature_order]
-    probs = artifact.predict_proba(np.asarray([row], dtype=np.float64))[0]
-    p_call, p_put, p_tie = float(probs[0]), float(probs[1]), float(probs[2])
-    total = p_call + p_put + p_tie
-    p_call /= total
-    p_put /= total
-    p_tie /= total
-    support = int(artifact.manifest.min_support)
-    return CalibratedProbabilities(
-        p_call=p_call,
-        p_put=p_put,
-        p_tie=p_tie,
-        p_call_lower=_conservative_prob_lower(p_call, support, min_support=support),
-        p_put_lower=_conservative_prob_lower(p_put, support, min_support=support),
-        artifact_version=artifact.manifest.artifact_version,
-    )
+from src.research.training.artifact_store import LoadedModelArtifact
 
 
 class UnifiedShadowRuntime:
@@ -200,7 +87,7 @@ class UnifiedShadowRuntime:
         *,
         boundary_epoch: int,
         symbol: str,
-        indicators: Mapping[str, float],
+        indicators: FeatureVector | Mapping[str, float],
         score_call: float,
         score_put: float,
         payout_net_call: float,
@@ -265,10 +152,33 @@ class UnifiedShadowRuntime:
         """Persiste vinculo de contrato oficial para reconciliacao posterior."""
         self.store.record_official_link(boundary_epoch, contract_id)
 
+    def record_gap(self, boundary_epoch: int, reason: str, *, symbol: str = "R_10") -> list[dict[str, Any]]:
+        """Registra e persiste fronteira com lacuna ou erro para contabilidade honesta."""
+        inp = ParallelBoundaryInput(
+            boundary_epoch=boundary_epoch,
+            symbol=symbol,
+            payout_net_call=0.0,
+            payout_net_put=0.0,
+            quote_age_seconds=0.0,
+            raw_score_call=0.5,
+            raw_score_put=0.5,
+            calibrated_by_policy={"baseline_without_laya": None, "model_with_laya": None},
+            artifact_errors=dict(self.bundle.errors),
+            artifact_digests=dict(self.bundle.digests),
+            feature_version=self.bundle.feature_version,
+            feature_hash="",
+            rubric_version=self.rubric_version,
+            rubric_hash=self.rubric_hash,
+            data_gap_reason=reason,
+        )
+        records = self.engine.evaluate_parallel_boundary(inp, max_quote_age_seconds=self.max_quote_age_seconds)
+        self.store.upsert_records(records)
+        return [r.to_dict() for r in records]
+
     def decide_demo_ev(
         self,
         *,
-        indicators: Mapping[str, float],
+        indicators: FeatureVector | Mapping[str, float],
         score_call: float,
         score_put: float,
         payout_net_call: float,
