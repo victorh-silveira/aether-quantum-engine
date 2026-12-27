@@ -128,7 +128,7 @@ flowchart LR
 
 A comparação offline das três rubricas em quatro semanas do histórico R_10 M5 usa o histórico público e contabiliza as cotações conciliadas. [Protocolo e reprodução](docs/validacao-rubrica-laya.md)
 
-Para comparar Laya, Laya calibrado, regressão logística e Naive Bayes sem compras, execute `python -B run.py --shadow-m1` no ambiente do projeto. A opção vale apenas para o processo. [Protocolo e limites da simulação](docs/validacao-rubrica-laya.md#comparador-m1-integrado)
+Para comparar Laya, Laya calibrado, regressão logística e Naive Bayes sem compras, configure `laya.execution_mode` como `"shadow"` em `config/settings.json` e execute `make app-run` (avaliado pelo `UnifiedShadowRuntime` e consolidado via `tools.generate_unified_shadow_report`). [Protocolo e limites da simulação](docs/validacao-rubrica-laya.md#comparador-m1-integrado)
 
 A pergunta direcional do Laya compara o próximo fechamento M1 com o último fechamento já encerrado. O contexto separa tendência, variação entre fechamentos e extensão da faixa.
 

@@ -35,7 +35,7 @@ A proposta preliminar consulta a base percentual quando configurada. A proposta 
 
 Na inicializacao, apos preparar os workers, o motor agenda a auditoria do `profit_table` que tambem roda apos reconexao. Ela concilia compras persistidas que ficaram pendentes durante a troca de sessao.
 
-Em `--shadow-m1`, o ciclo consulta as duas propostas pela sessão demo verificada antes do retorno de sombra. Os resultados vencidos vêm do canal público. O painel separado nunca encaminha a decisão ao executor.
+Em `laya.execution_mode = "shadow"`, o ciclo consulta as duas propostas pela sessão demo verificada antes do retorno de sombra, enquanto o `Observer` avalia e persiste a fronteira no `UnifiedShadowRuntime`. Os resultados vencidos vêm do canal público e nenhuma decisão de sombra é encaminhada ao executor.
 
 No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras.
 

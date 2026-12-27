@@ -6,7 +6,7 @@ Este documento conserva o protocolo e os resultados dos estudos anteriores. Os e
 
 ### Comparador M1 integrado
 
-Com o ambiente do motor ativo, execute `python -B run.py --shadow-m1`. O argumento seleciona sombra só para o processo. O comando comum continua seguindo o SSOT. A sessão requer conta demo USD e propostas simultâneas CALL e PUT de US$ 1 no R_10. O painel fica em memória e recomeça após reinício. Não há agendamento nem promoção automática.
+Com o ambiente do motor ativo, configure `laya.execution_mode` como `"shadow"` em `config/settings.json` e execute `make app-run` (o comparador legado `--shadow-m1` foi aposentado conforme `ADR-005` em favor do `UnifiedShadowRuntime`). A sessão requer conta demo USD e propostas simultâneas CALL e PUT de US$ 1 no R_10, persistindo os registros em `artifacts/unified_shadow/records.jsonl` sem agendamento nem promoção automática.
 
 O comparador registra a decisão original e usa os dois escores, a distância entre médias em ATR, RSI normalizado, eficiência e corpo direcional em ATR. Reserva os primeiros 28 dias para ajustar os modelos, elimina sobreposição com a última liquidação e congela os parâmetros. O Laya calibrado preserva o lado original e ajusta a probabilidade por regressão logística multinomial com os dois escores. Só participa em faixas de cinco pontos percentuais com pelo menos 200 exemplos em 14 dias UTC por lado. A regressão logística L2 e o Naive Bayes gaussiano usam o vetor completo. Empate é uma terceira classe e perde nos dois lados.
 

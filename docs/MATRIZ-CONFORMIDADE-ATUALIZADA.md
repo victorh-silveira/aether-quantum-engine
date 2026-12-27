@@ -15,7 +15,8 @@ Data de atualização: 27/12/2026
 | PR #19 (Fase 9) | Pré-registro formal e avaliador determinístico dos 9 critérios da Fase 9 | `dea9f51e` | Mergeado na `main`; `DISPENSADA_POR_DECISAO` | Coleta de 28 dias dispensada em 27/12/2026 |
 | PR #20 (Fase 10) | Portão fail-closed de pré-voo, plano de interrupção e matriz atualizada | `540720ba` | Pré-voo/plano prontos; demo com `enforce_artifact_for_demo: false` | `enforce_artifact_for_demo` mantido `false` (ligar apenas em teste curto) |
 | Snapshot Real & Congelamento | Exportação TimescaleDB (`R10-M1-REAL-20261227`), treino offline, artefatos congelados, `rubric_hash` real e `decide_demo_ev` ligado | `b1433857` | Mergeado na `main`; `negative_result: true` | 207 fronteiras observadas, 206 elegíveis (`109 CALL`, `97 PUT`); `enforce_artifact_for_demo: false` |
-| Aposentadoria Sombras Legadas | Remoção de `ContractPanel` e `--shadow-m1` / `m1_shadow`; Fase 9 dispensada | Branch atual | `ContractPanel` e `--shadow-m1` removidos; Fase 9 `DISPENSADA_POR_DECISAO` | Sombra unificada (`UnifiedShadowRuntime`) é a fonte única |
+| Aposentadoria Sombras Legadas (PR #22) | Remoção de `ContractPanel` e `--shadow-m1` / `m1_shadow`; Fase 9 dispensada | `c3424ab4` | Mergeado na `main`; CI verde; Fase 9 `DISPENSADA_POR_DECISAO` | Sombra unificada (`UnifiedShadowRuntime`) é a fonte única |
+| Kill-switch `REDIS_PORT` & Log (PR #23) | Resolução centralizada de `REDIS_PORT`/`AETHER_REDIS_URL` e log `KILL_SWITCH_UNAVAILABLE` com causa | `f2acdc1a` | Mergeado na `main`; CI verde | `tools.kill_switch` e `refresh_kill_switch_state` detalham causa Redis |
 
 ## Artefatos Congelados (`R10-M1-REAL-20261227`)
 

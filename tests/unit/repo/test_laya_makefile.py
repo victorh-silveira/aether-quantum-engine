@@ -34,4 +34,7 @@ def test_make_routes_commands_and_preserves_paths_with_spaces(target, expected):
     if target == "app-cuda-check":
         assert '--settings "config/meu settings.json"' in result.stdout
     if target == "app-run":
-        assert result.stdout.index("laya_cuda_check --mode runtime") < result.stdout.index(expected)
+        cuda_idx = result.stdout.index("laya_cuda_check --mode runtime")
+        infra_idx = result.stdout.index("tools.kill_switch status")
+        run_idx = result.stdout.index(expected)
+        assert cuda_idx < infra_idx < run_idx
