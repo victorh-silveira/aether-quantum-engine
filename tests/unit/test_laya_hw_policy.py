@@ -67,9 +67,37 @@ def test_real_benchmark_json_artifacts_match_contract() -> None:
         assert data["measurement_type"] == "real_laya_checkpoint"
         assert data["model_id"] == "convaiinnovations/laya"
         assert data["p99_ms"] > 0.0
+        assert data["ram_rss_mb"] > 0.0
+        env = data["environment"]
+        assert env["python_version"] and env["torch_version"] and env["laya_version"]
         assert "fits_15s_window" in data
         assert "score_parity" in data
 
     pipe_data = json.loads((bench_dir / "pipeline_and_rust_benchmark.json").read_text(encoding="utf-8"))
     assert set(pipe_data["tabular_train_ms"]) == {"logistic", "naive_bayes", "gbm"}
     assert pipe_data["python_numpy_ring_vol_10k_ms"] > 0.0
+
+
+def test_laya_adapter_enforces_cpu_fallback_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Garante que LayaDecisionAdapter._ensure_agent bloqueia fallback CPU acima da janela."""
+    import sys
+    from types import SimpleNamespace
+
+    from src.infrastructure.inference.laya_decision_adapter import LayaDecisionAdapter
+
+    load_calls: list[tuple[str, str]] = []
+    fake_laya = SimpleNamespace(
+        load=lambda model_id, device, **_kw: load_calls.append((model_id, device)) or SimpleNamespace()
+    )
+    fake_torch = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False))
+    monkeypatch.setitem(sys.modules, "laya", fake_laya)
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    blocked = LayaDecisionAdapter(device="auto", cpu_fallback_p99_ms=14000.0, entry_window_seconds=15.0)
+    with pytest.raises(RuntimeError, match="fallback_cpu_excede_janela"):
+        blocked._ensure_agent()
+    assert load_calls == []
+
+    allowed = LayaDecisionAdapter(device="auto", cpu_fallback_p99_ms=5000.0, entry_window_seconds=15.0)
+    allowed._ensure_agent()
+    assert load_calls == [("convaiinnovations/laya", "cpu")]

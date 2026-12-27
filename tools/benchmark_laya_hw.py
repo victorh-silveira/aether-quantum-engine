@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import ctypes.wintypes
 import gc
 import importlib
 import json
+import platform
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -14,6 +18,7 @@ from collections import deque
 from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -43,11 +48,16 @@ DEFAULT_FIXTURE_PATH = repo_path("docs", "benchmarks", "fixture_r10_m1_contexts.
 def _process_rss_mb() -> float:
     """Mede memoria RSS do processo atual em MB sem depender de pacotes externos."""
     if sys.platform == "win32":
+        wt = ctypes.wintypes
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = wt.HANDLE
+        k32.K32GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.c_void_p, wt.DWORD]
+        k32.K32GetProcessMemoryInfo.restype = wt.BOOL
 
         class _Counters(ctypes.Structure):
             _fields_ = [
-                ("cb", ctypes.c_ulong),
-                ("PageFaultCount", ctypes.c_ulong),
+                ("cb", wt.DWORD),
+                ("PageFaultCount", wt.DWORD),
                 ("PeakWorkingSetSize", ctypes.c_size_t),
                 ("WorkingSetSize", ctypes.c_size_t),
                 ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
@@ -60,8 +70,7 @@ def _process_rss_mb() -> float:
 
         counters = _Counters()
         counters.cb = ctypes.sizeof(_Counters)
-        handle = ctypes.windll.kernel32.GetCurrentProcess()
-        if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+        if k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
             return float(counters.WorkingSetSize / (1024**2))
     status = Path("/proc/self/status")
     if status.is_file():
@@ -69,6 +78,34 @@ def _process_rss_mb() -> float:
             if line.startswith("VmRSS:"):
                 return float(line.split()[1]) / 1024.0
     return 0.0
+
+
+def _collect_environment_info() -> dict[str, str]:
+    """Coleta versoes reais de Python, PyTorch, CUDA, Laya e driver NVIDIA."""
+    try:
+        laya_ver = version("laya")
+    except PackageNotFoundError:
+        laya_ver = "unknown"
+    gpu_driver = ""
+    nvidia_smi = shutil.which("nvidia-smi")
+    if nvidia_smi:
+        try:
+            out = subprocess.check_output(  # noqa: S603
+                [nvidia_smi, "--query-gpu=driver_version", "--format=csv,noheader"],
+                text=True,
+                timeout=5,
+            )
+            gpu_driver = out.strip().splitlines()[0].strip() if out.strip() else ""
+        except Exception:
+            gpu_driver = ""
+    return {
+        "python_version": platform.python_version(),
+        "torch_version": str(torch.__version__),
+        "cuda_runtime": str(torch.version.cuda or ""),
+        "laya_version": laya_ver,
+        "platform": platform.platform(),
+        "gpu_driver": gpu_driver,
+    }
 
 
 def build_representative_fixture(output_path: Path = DEFAULT_FIXTURE_PATH) -> dict[str, Any]:
@@ -258,6 +295,7 @@ def run_benchmark(
         "vram_reserved_mb": vram_res,
         "fits_15s_window": full_stats["p99_ms"] <= float(laya_cfg["entry_window_seconds"]) * 1000.0,
         "fallback_decision": asdict(fb),
+        "environment": _collect_environment_info(),
         "scores": [list(pair) for pair in scores],
     }
     del adapter, agent
@@ -307,6 +345,7 @@ def run_pipeline_and_rust_benchmark() -> dict[str, Any]:
             model_revision="bench",
             expected_boundaries=300,
             observed_boundaries=300,
+            validate_schema=False,
         )
         parquet_ms = (time.perf_counter() - t_parq) * 1000.0
 
@@ -350,6 +389,7 @@ def main() -> None:
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--precision", default="fp32", choices=["fp32", "fp16", "bf16"])
     parser.add_argument("--runs", type=int, default=10)
+    parser.add_argument("--cpu-runs", type=int, default=None)
     parser.add_argument("--warmup", type=int, default=2)
     parser.add_argument("--suite", choices=["single", "all"], default="single")
     parser.add_argument("--output", type=Path, default=None)
@@ -363,8 +403,12 @@ def main() -> None:
             ("cuda", "bf16", out_dir / "laya_hw_cuda_bf16.json"),
             ("cpu", "fp32", out_dir / "laya_hw_cpu_fp32.json"),
         ]
+        cpu_runs = args.cpu_runs if args.cpu_runs is not None else args.runs
         results = {
-            f"{d}_{p}": run_benchmark(device=d, precision=p, runs=args.runs, warmup=args.warmup) for d, p, _ in specs
+            f"{d}_{p}": run_benchmark(
+                device=d, precision=p, runs=(cpu_runs if d == "cpu" else args.runs), warmup=args.warmup
+            )
+            for d, p, _ in specs
         }
         ref_scores = [tuple(x) for x in results["cuda_fp32"].get("scores", [])]
         for d, p, path in specs:

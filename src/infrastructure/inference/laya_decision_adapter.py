@@ -23,6 +23,7 @@ from src.infrastructure.inference.laya_context import (
     validate_laya_usage,
 )
 from src.infrastructure.inference.laya_fingerprint import laya_model_version
+from src.infrastructure.inference.laya_hw_policy import evaluate_cpu_fallback
 from src.infrastructure.inference.laya_rubric import contract_questions, laya_questions
 from src.infrastructure.inference.laya_state_builder import (
     build_laya_state,
@@ -152,6 +153,8 @@ class LayaDecisionAdapter:
         context_candles: int = 8,
         agent: Any | None = None,
         revision: str | None = None,
+        cpu_fallback_p99_ms: float | None = None,
+        entry_window_seconds: float = 15.0,
     ) -> None:
         self.model_id = model_id
         self.revision = revision
@@ -159,6 +162,8 @@ class LayaDecisionAdapter:
         self.context_candles = max(1, int(context_candles))
         self._agent = agent
         self.model_version = model_id
+        self.cpu_fallback_p99_ms = cpu_fallback_p99_ms
+        self.entry_window_seconds = float(entry_window_seconds)
 
     def _ensure_agent(self) -> Any:
         """Carrega o modelo Laya pre-treinado sob demanda com suporte a CUDA."""
@@ -175,6 +180,10 @@ class LayaDecisionAdapter:
         import torch  # noqa: PLC0415
 
         resolved_device = ("cuda" if torch.cuda.is_available() else "cpu") if self.device == "auto" else self.device
+        if self.device == "auto" and resolved_device == "cpu" and self.cpu_fallback_p99_ms is not None:
+            fb = evaluate_cpu_fallback(self.cpu_fallback_p99_ms, entry_window_seconds=self.entry_window_seconds)
+            if not fb.allow_execution:
+                raise RuntimeError(fb.reason)
         self.model_version = self.model_id
         revision_kwargs = {"revision": self.revision} if self.revision else {}
         self._agent = laya.load(self.model_id, device=resolved_device, vegaml=False, **revision_kwargs)

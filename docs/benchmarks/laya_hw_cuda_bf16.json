@@ -1,33 +1,41 @@
 {
   "available": true,
-  "cold_start_ms": 924.2801999971562,
+  "cold_start_ms": 1089.8036999997203,
   "device": "cuda",
   "device_name": "NVIDIA GeForce RTX 4060",
+  "environment": {
+    "cuda_runtime": "13.2",
+    "gpu_driver": "621.47",
+    "laya_version": "0.5.5",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.13.18",
+    "torch_version": "2.15.0+cu132"
+  },
   "fallback_decision": {
     "allow_execution": true,
     "device": "cpu",
-    "p99_ms": 95.85169200185192,
+    "p99_ms": 109.46486000011646,
     "reason": "fallback_cpu_dentro_da_janela",
     "window_ms": 15000.0
   },
   "fits_15s_window": true,
   "full_decision": {
-    "max_ms": 95.86440000202856,
-    "p50_ms": 95.50225000020873,
-    "p95_ms": 95.80086000114534,
-    "p99_ms": 95.85169200185192
+    "max_ms": 110.30750000008993,
+    "p50_ms": 97.07960000014282,
+    "p95_ms": 106.57364000016969,
+    "p99_ms": 109.46486000011646
   },
-  "max_ms": 95.86440000202856,
+  "max_ms": 110.30750000008993,
   "measurement_type": "real_laya_checkpoint",
   "model_id": "convaiinnovations/laya",
   "model_revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
-  "p50_ms": 95.50225000020873,
-  "p95_ms": 95.80086000114534,
-  "p99_ms": 95.85169200185192,
+  "p50_ms": 97.07960000014282,
+  "p95_ms": 106.57364000016969,
+  "p99_ms": 109.46486000011646,
   "precision": "bf16",
-  "ram_rss_mb": 0.0,
+  "ram_rss_mb": 1823.8125,
   "rubric_version": "05818d1990d572f5",
-  "runs": 10,
+  "runs": 25,
   "score_parity": {
     "decision_divergence_rate": 0.0,
     "max_abs_diff": 0.0,
@@ -56,20 +64,20 @@
     ]
   ],
   "symmetric_passes": {
-    "max_ms": 90.79529999871738,
-    "p50_ms": 90.3280000002269,
-    "p95_ms": 90.77653499989538,
-    "p99_ms": 90.79154699895298
+    "max_ms": 98.40020000046934,
+    "p50_ms": 91.47930000017368,
+    "p95_ms": 96.07967999982066,
+    "p99_ms": 97.90311200034921
   },
-  "throughput_decisions_per_s": 10.467118176245577,
+  "throughput_decisions_per_s": 10.089347223261754,
   "tokenization": {
-    "max_ms": 2.7520000003278255,
-    "p50_ms": 2.725000000282307,
-    "p95_ms": 2.7514150007846183,
-    "p99_ms": 2.751883000419184
+    "max_ms": 3.0962999999246676,
+    "p50_ms": 2.7090000003227033,
+    "p95_ms": 2.9093000001012115,
+    "p99_ms": 3.0527879999499414
   },
   "vram_allocated_mb": 2356.10498046875,
   "vram_reserved_mb": 2538.0,
   "warmup": 2,
-  "warmup_ms": 201.830300000438
+  "warmup_ms": 195.81470000048284
 }
