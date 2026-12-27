@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from math import isfinite
@@ -68,6 +69,7 @@ class TemperatureCalibrator:
             calibrated = _softmax(log_p / temp)
             return multiclass_log_loss(calibrated, y)
 
+        minimize = importlib.import_module("scipy.optimize").minimize
         res = minimize(_nll, x0=np.array([1.0]), bounds=[(0.1, 10.0)], method="L-BFGS-B")
         self.temperature = float(res.x[0])
         return self
