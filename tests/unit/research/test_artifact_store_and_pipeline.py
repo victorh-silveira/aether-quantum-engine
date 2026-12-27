@@ -229,10 +229,23 @@ def test_offline_pipeline_end_to_end_and_cli(tmp_path: Path) -> None:
     assert rc == 0
     details = json.loads((out_dir / "exp-offline-1_details.json").read_text(encoding="utf-8"))
     assert details["parity_ok"] is True
+    assert details["selection_policy"] == "cal_log_loss_confirm_isolated"
+    assert details["artifacts"]["champion"]["parity_ok"] is True
+    assert details["artifacts"]["baseline"]["parity_ok"] is True
+    assert details["artifacts"]["with_laya"]["parity_ok"] is True
+    assert "dataset_coverage" in details and details["dataset_coverage"]["eligible_rows"] == len(decisions)
+    assert "label_source_breakdown" in details
+    assert "gap_as_loss_sensitivity" in details
+    assert all("ece" in cal_info for cal_info in details["calibration"].values())
     assert "bootstrap_vs_abstain" in details
     assert "bootstrap_vs_without_laya" in details
     assert (out_dir / "exp-offline-1.md").is_file()
+    report_data = json.loads((out_dir / "exp-offline-1.json").read_text(encoding="utf-8"))
+    policy_names = {row["policy_name"] for row in report_data["evaluations"]}
+    assert any(name.startswith("leave_out_") for name in policy_names)
     assert (out_dir / "artifact" / "manifest.json").is_file()
+    assert (out_dir / "artifact_baseline" / "manifest.json").is_file()
+    assert (out_dir / "artifact_with_laya" / "manifest.json").is_file()
 
     no_feat_dir = tmp_path / "no_feat"
     write_dataset_snapshot(
@@ -257,6 +270,7 @@ def test_offline_pipeline_end_to_end_and_cli(tmp_path: Path) -> None:
         model_revision="rev1",
         expected_boundaries=20,
         observed_boundaries=20,
+        validate_schema=False,
     )
     with pytest.raises(ValueError, match="feature canonica"):
         run_offline_pipeline(no_feat_dir, "exp-empty", tmp_path / "out_empty")
@@ -288,11 +302,36 @@ def test_offline_pipeline_end_to_end_and_cli(tmp_path: Path) -> None:
         model_revision="rev1",
         expected_boundaries=len(epochs),
         observed_boundaries=len(epochs),
+        validate_schema=False,
     )
     partial_res = run_offline_pipeline(
         partial_feat_dir, "exp-partial", tmp_path / "out_partial", min_support=5, bootstrap_replicas=10
     )
     assert partial_res["parity_ok"] is True
+
+    from src.research.training.offline_pipeline_helpers import load_joined_dataset
+
+    dup_dir = tmp_path / "dup_join"
+    write_dataset_snapshot(
+        root_dir=dup_dir,
+        experiment_id="exp-dup",
+        symbol="R_10",
+        tables={"decisions": partial_decs, "quotes": [*quotes, quotes[0]], "labels": [*labels, labels[0]]},
+        start_epoch_utc=epochs[0],
+        end_epoch_utc=epochs[-1],
+        source="fixture",
+        schema_version=_SCHEMA_VERSION,
+        code_commit="abc",
+        config_hash="cfg",
+        feature_version=FEATURE_VERSION,
+        rubric_version="contract-m1-v1",
+        model_revision="rev1",
+        expected_boundaries=len(epochs),
+        observed_boundaries=len(epochs),
+        validate_schema=False,
+        allow_duplicates=True,
+    )
+    assert load_joined_dataset(dup_dir).total_rows == len(epochs)
 
 
 def test_artifact_edge_branches() -> None:

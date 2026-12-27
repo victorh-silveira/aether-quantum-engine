@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from math import isfinite
 
 import numpy as np
-from scipy.optimize import minimize
 
 from src.domain.decision.ev_policy import CalibratedProbabilities, wilson_lower_bound
 from src.research.training.models import multiclass_brier_score, multiclass_log_loss
@@ -34,6 +33,7 @@ class CalibrationSummary:
     log_loss_before: float
     log_loss_after: float
     bins: tuple[CalibrationBin, ...]
+    ece: float = 0.0
 
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
@@ -54,6 +54,8 @@ class TemperatureCalibrator:
 
     def fit(self, probs: Sequence[Sequence[float]], y_true: Sequence[int]) -> TemperatureCalibrator:
         """Ajusta temperatura minima de log-loss via scipy.optimize.minimize."""
+        from scipy.optimize import minimize  # noqa: PLC0415
+
         p = np.clip(np.asarray(probs, dtype=np.float64), 1e-12, 1.0)
         y = np.asarray(y_true, dtype=np.int64)
         if p.ndim != 2 or p.shape[1] != 3 or len(y) != p.shape[0] or len(y) == 0:
@@ -115,15 +117,19 @@ def summarize_calibration(
     raw_probs: Sequence[Sequence[float]],
     y_true: Sequence[int],
 ) -> CalibrationSummary:
-    """Resume Brier, log-loss e faixas antes e depois da calibracao."""
+    """Resume Brier, log-loss, ECE e faixas antes e depois da calibracao."""
     cal_probs = calibrator.transform(raw_probs)
+    bins = compute_reliability_bins(cal_probs, y_true)
+    total = sum(b.count for b in bins)
+    ece = sum((b.count / total) * abs(b.mean_pred - b.empirical_rate) for b in bins) if total > 0 else 0.0
     return CalibrationSummary(
         temperature=calibrator.temperature,
         brier_before=multiclass_brier_score(raw_probs, y_true),
         brier_after=multiclass_brier_score(cal_probs, y_true),
         log_loss_before=multiclass_log_loss(raw_probs, y_true),
         log_loss_after=multiclass_log_loss(cal_probs, y_true),
-        bins=compute_reliability_bins(cal_probs, y_true),
+        bins=bins,
+        ece=ece,
     )
 
 

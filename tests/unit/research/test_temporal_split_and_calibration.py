@@ -59,6 +59,7 @@ def test_temperature_calibrator_and_conservative_lower_bound() -> None:
     summary = summarize_calibration(cal, raw_probs, y_true)
     assert summary.brier_after >= 0.0
     assert summary.log_loss_after >= 0.0
+    assert 0.0 <= summary.ece <= 1.0
     assert len(summary.bins) >= 1
 
     assert conservative_prob_lower(0.65, 10, min_support=30) == 0.0
@@ -87,6 +88,23 @@ def test_extended_baselines_and_virtual_gates() -> None:
     ev = evaluate_policy_actions("laya_raw", actions, labels, payouts)  # type: ignore[arg-type]
     assert ev.max_loss_streak == 1 and ev.abstentions == 1
     assert per_cycle_returns(actions, labels, payouts) == [0.78, -1.0, 0.0]  # type: ignore[arg-type]
+
+    ev_asym = evaluate_policy_actions(
+        "asym",
+        ["CALL", "PUT"],
+        ["CALL", "PUT"],
+        [0.78, 0.78],
+        payout_put_rates=[0.60, 0.60],
+    )
+    assert ev_asym.pnl_units == pytest.approx(1.38)
+    assert per_cycle_returns(["CALL", "PUT"], ["CALL", "PUT"], [0.78, 0.78], payout_put_rates=[0.60, 0.60]) == [
+        0.78,
+        0.60,
+    ]
+    with pytest.raises(ValueError, match="payout_put_rates"):
+        evaluate_policy_actions("asym", ["CALL"], ["CALL"], [0.78], payout_put_rates=[0.60, 0.60])
+    with pytest.raises(ValueError, match="payout_put_rates"):
+        per_cycle_returns(["CALL"], ["CALL"], [0.78], payout_put_rates=[0.60, 0.60])
 
     gated0 = apply_virtual_gate_actions(["CALL", "PUT", "CALL"], ["PUT", "CALL", "CALL"], threshold=0)  # type: ignore[arg-type]
     assert gated0 == ["CALL", "PUT", "CALL"]

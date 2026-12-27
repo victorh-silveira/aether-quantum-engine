@@ -37,11 +37,15 @@ def evaluate_policy_actions(
     actions: Sequence[Action],
     labels: Sequence[ContractLabel],
     payout_rates: Sequence[float],
+    *,
+    payout_put_rates: Sequence[float] | None = None,
 ) -> PolicyEvaluation:
     """Calcula retorno por ciclo, por stake, cobertura, sequencia de perdas e drawdown."""
     n = len(labels)
     if len(actions) != n or len(payout_rates) != n:
         raise ValueError("actions, labels e payout_rates devem ter o mesmo tamanho")
+    if payout_put_rates is not None and len(payout_put_rates) != n:
+        raise ValueError("payout_put_rates deve ter o mesmo tamanho de labels")
     if n == 0:
         return PolicyEvaluation(policy_name, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0)
     pnl = 0.0
@@ -54,11 +58,13 @@ def evaluate_policy_actions(
     abstentions = 0
     cur_loss_streak = 0
     max_loss_streak = 0
-    for action, label, payout_rate in zip(actions, labels, payout_rates, strict=True):
+    put_rates = payout_rates if payout_put_rates is None else payout_put_rates
+    for action, label, call_rate, put_rate in zip(actions, labels, payout_rates, put_rates, strict=True):
         if action == "ABSTAIN":
             abstentions += 1
             continue
         trades += 1
+        eff_rate = put_rate if action == "PUT" else call_rate
         if label == "EMPATE":
             ties += 1
             losses += 1
@@ -67,7 +73,7 @@ def evaluate_policy_actions(
             max_loss_streak = max(max_loss_streak, cur_loss_streak)
         elif action == label:
             wins += 1
-            pnl += float(payout_rate)
+            pnl += float(eff_rate)
             cur_loss_streak = 0
         else:
             losses += 1
@@ -169,16 +175,21 @@ def per_cycle_returns(
     actions: Sequence[Action],
     labels: Sequence[ContractLabel],
     payout_rates: Sequence[float],
+    *,
+    payout_put_rates: Sequence[float] | None = None,
 ) -> list[float]:
     """Calcula retorno unitario por ciclo para bootstrap pareado em blocos diarios."""
     if len(actions) != len(labels) or len(actions) != len(payout_rates):
         raise ValueError("actions, labels e payout_rates devem ter o mesmo tamanho")
+    if payout_put_rates is not None and len(payout_put_rates) != len(labels):
+        raise ValueError("payout_put_rates deve ter o mesmo tamanho de labels")
+    put_rates = payout_rates if payout_put_rates is None else payout_put_rates
     out: list[float] = []
-    for action, label, rate in zip(actions, labels, payout_rates, strict=True):
+    for action, label, call_rate, put_rate in zip(actions, labels, payout_rates, put_rates, strict=True):
         if action == "ABSTAIN":
             out.append(0.0)
         elif action == label:
-            out.append(float(rate))
+            out.append(float(put_rate if action == "PUT" else call_rate))
         else:
             out.append(-1.0)
     return out
