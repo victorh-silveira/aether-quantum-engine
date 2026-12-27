@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from hashlib import sha256
+from pathlib import Path
 from typing import Literal
 
 
@@ -41,6 +42,10 @@ class DatasetManifest:
     observed_boundaries: int
     missing_boundaries: int
     file_hashes: tuple[tuple[str, str], ...]
+    duplicate_boundaries: int = 0
+    ineligible_boundaries: int = 0
+    artifact_version: str = ""
+    table_row_counts: tuple[tuple[str, int], ...] = ()
     tie_rule: str = "tie_loses_both_sides"
     digest: str = ""
 
@@ -56,6 +61,7 @@ class DatasetManifest:
         raw = asdict(self)
         raw.pop("digest", None)
         raw["file_hashes"] = [list(pair) for pair in self.file_hashes]
+        raw["table_row_counts"] = [list(pair) for pair in self.table_row_counts]
         return raw
 
 
@@ -81,15 +87,26 @@ def build_dataset_manifest(
     expected_boundaries: int,
     observed_boundaries: int,
     file_hashes: dict[str, str],
+    duplicate_boundaries: int = 0,
+    ineligible_boundaries: int = 0,
+    artifact_version: str = "",
+    table_row_counts: dict[str, int] | None = None,
 ) -> DatasetManifest:
     """Constroi manifesto imutavel com invariantes de tempo, cobertura e digest SHA-256."""
     if not experiment_id.strip():
         raise ValueError("experiment_id obrigatorio")
     if end_epoch_utc <= start_epoch_utc:
         raise ValueError("end_epoch_utc deve ser maior que start_epoch_utc")
-    if expected_boundaries < 0 or observed_boundaries < 0 or observed_boundaries > expected_boundaries:
+    if (
+        expected_boundaries < 0
+        or observed_boundaries < 0
+        or observed_boundaries > expected_boundaries
+        or duplicate_boundaries < 0
+        or ineligible_boundaries < 0
+    ):
         raise ValueError("Contagem de fronteiras invalida")
     sorted_hashes = tuple(sorted((str(k), str(v)) for k, v in file_hashes.items()))
+    sorted_counts = tuple(sorted((str(k), int(v)) for k, v in (table_row_counts or {}).items()))
     base = DatasetManifest(
         experiment_id=experiment_id.strip(),
         symbol=symbol.strip(),
@@ -106,6 +123,10 @@ def build_dataset_manifest(
         observed_boundaries=observed_boundaries,
         missing_boundaries=expected_boundaries - observed_boundaries,
         file_hashes=sorted_hashes,
+        duplicate_boundaries=duplicate_boundaries,
+        ineligible_boundaries=ineligible_boundaries,
+        artifact_version=artifact_version.strip(),
+        table_row_counts=sorted_counts,
     )
     digest = compute_manifest_digest(base)
     return DatasetManifest(**{**asdict(base), "digest": digest})
@@ -114,3 +135,16 @@ def build_dataset_manifest(
 def verify_manifest_integrity(manifest: DatasetManifest) -> bool:
     """Confere se o digest gravado corresponde exatamente aos campos atuais."""
     return bool(manifest.digest) and manifest.digest == compute_manifest_digest(manifest)
+
+
+def verify_snapshot_files(manifest: DatasetManifest, root_dir: Path) -> bool:
+    """Verifica digest do manifesto e hashes SHA-256 de todos os arquivos Parquet no disco."""
+    if not verify_manifest_integrity(manifest):
+        return False
+    for rel_path, expected_hash in manifest.file_hashes:
+        target = root_dir / rel_path
+        if not target.is_file():
+            return False
+        if sha256(target.read_bytes()).hexdigest() != expected_hash:
+            return False
+    return True

@@ -34,6 +34,7 @@ def test_export_empty_and_partitioned_snapshot(tmp_path: Path):
         model_revision="rev1",
         expected_boundaries=2,
         observed_boundaries=2,
+        validate_schema=False,
     )
     assert manifest.coverage_ratio == 1.0
     assert len(manifest.file_hashes) == 2

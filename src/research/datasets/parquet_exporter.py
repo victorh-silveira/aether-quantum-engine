@@ -14,6 +14,7 @@ import polars as pl
 
 from src.domain.features.feature_vector import FeatureVector
 from src.domain.research.dataset_manifest import DatasetManifest, build_dataset_manifest
+from src.domain.research.dataset_schema import validate_table_rows
 
 
 def feature_vectors_to_rows(
@@ -83,10 +84,21 @@ def write_dataset_snapshot(
     model_revision: str,
     expected_boundaries: int,
     observed_boundaries: int,
+    duplicate_boundaries: int = 0,
+    ineligible_boundaries: int = 0,
+    artifact_version: str = "",
+    validate_schema: bool = True,
+    allow_duplicates: bool = False,
 ) -> DatasetManifest:
     """Exporta todas as tabelas Parquet e persiste manifesto JSON verificavel."""
+    if not allow_duplicates and duplicate_boundaries > 0:
+        raise ValueError(f"Duplicidades inexplicadas detectadas: {duplicate_boundaries}")
     file_hashes: dict[str, str] = {}
+    table_row_counts: dict[str, int] = {}
     for table_name, rows in tables.items():
+        if validate_schema:
+            validate_table_rows(table_name, rows, allow_duplicates=allow_duplicates)
+        table_row_counts[table_name] = len(rows)
         written = export_partitioned_parquet(rows, root_dir, table_name)
         for rel_name, path in written.items():
             file_hashes[rel_name] = sha256(path.read_bytes()).hexdigest()
@@ -105,11 +117,16 @@ def write_dataset_snapshot(
         expected_boundaries=expected_boundaries,
         observed_boundaries=observed_boundaries,
         file_hashes=file_hashes,
+        duplicate_boundaries=duplicate_boundaries,
+        ineligible_boundaries=ineligible_boundaries,
+        artifact_version=artifact_version,
+        table_row_counts=table_row_counts,
     )
     manifest_path = root_dir / "manifests" / f"{experiment_id}.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     payload = asdict(manifest)
     payload["file_hashes"] = dict(manifest.file_hashes)
+    payload["table_row_counts"] = dict(manifest.table_row_counts)
     payload["coverage_ratio"] = manifest.coverage_ratio
     manifest_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
     return manifest
