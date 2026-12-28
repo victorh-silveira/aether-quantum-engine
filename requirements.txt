@@ -17,7 +17,7 @@ asyncpg==0.32.0                # Driver de conexão assíncrono de alta performa
 minio==7.2.20                  # SDK para armazenamento de objetos S3 quando profile storage estiver ativo
 
 # ---- DEEP LEARNING & INFERENCIA ----
-torch==2.16.0                  # Host/CI; variante NVIDIA em requirements-cuda.txt
+torch==2.16.0+cu132                  # Host/CI; variante NVIDIA em requirements-cuda.txt
 laya==0.5.5                    # Motor System 1 nao-autoregressivo para decisao binaria calibrada CALL/PUT
 
 # ---- OBSERVABILIDADE & OPENTELEMETRY ----
