@@ -42,8 +42,8 @@
       "enforce_artifact_for_demo": false
     },
     "virtual_loss": {
-      "enabled": false,
-      "threshold": 2,
+      "enabled": true,
+      "threshold": 1,
       "mode": "consecutive",
       "reset_on_demo_settle": true,
       "demo_min_probability": 0.51
@@ -257,7 +257,7 @@
       "min_edge": 0.0
     },
     "recovery": {
-      "enabled": false,
+      "enabled": true,
       "method": "loss_plus_win",
       "max_stake_pct": 0.01,
       "reference_commit": "460c4f41"
