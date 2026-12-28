@@ -10,6 +10,7 @@ def test_gate_e_recuperacao() -> None:
     """Mantém gatilho após veto, reinicia em lacuna e recupera perda com ganho."""
     config = json.loads(Path("config/settings.json").read_text())
     config["laya"]["virtual_loss"]["enabled"] = True
+    config["laya"]["virtual_loss"]["threshold"] = 2
     book = ShadowBook(config, 1000)
     for t, score in [(0, 0.6), (60, 0.6), (120, 0.50), (240, 0.6), (300, 0.6), (360, 0.52)]:
         assert book.step(t, 100, "PUT", score, 0.9, won=True) == 0

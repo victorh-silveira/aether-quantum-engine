@@ -31,15 +31,15 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     )
     assert (params["duration"], params["duration_unit"]) == (1, "m")
     assert kelly["mode"] == "kelly_selective"
-    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is False
+    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is True
     assert risk["paroli"] == {"enabled": False, "max_steps": 2}
     assert laya_execution_mode(settings) == "demo_probe"
     assert laya_entry_window_seconds(settings) == 15
     assert settings["laya"]["context_candles"] == 6
     assert settings["laya"]["indicators"]["bars_window"] == 250
     assert settings["laya"]["virtual_loss"] == {
-        "enabled": False,
-        "threshold": 2,
+        "enabled": True,
+        "threshold": 1,
         "mode": "consecutive",
         "reset_on_demo_settle": True,
         "demo_min_probability": 0.51,
@@ -65,6 +65,8 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     first = sizing_from_config(10_000, 0.65, 0.78, 0, risk, initial=True)
     assert first.stake == round(10_000 * kelly["base_pct"], 2)
     assert first.source == "BASE"
+    rec = sizing_from_config(10_000, 0.58, 0.78, 50.63, risk)
+    assert rec.source == "RECOVERY" and first.stake < rec.stake <= 10_000 * risk["recovery"]["max_stake_pct"]
     base_only = sizing_from_config(10_000, 0.532, 0.78, 50.63, risk)
     assert base_only.source == "SKIP" and base_only.stake == 0
     assert kelly["min_edge"] == 0.0

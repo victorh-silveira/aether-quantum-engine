@@ -10,6 +10,7 @@ from src.shared.paths import repo_path
 
 CONFIG = json.loads(repo_path("config", "settings.json").read_text())
 CONFIG["risk_management"]["sizing"] = {"mode": "kelly_selective"}
+CONFIG["laya"]["virtual_loss"]["threshold"] = 2
 
 
 def book(*, candidate=True, fixed=False):
