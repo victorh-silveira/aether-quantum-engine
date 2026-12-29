@@ -23,6 +23,8 @@ from tools.train_mt5_forex import fetch_candles, fetch_candles_mt5
 
 
 PUBLIC_WS_URL = "wss://api.derivws.com/trading/v1/options/ws/public"
+KELLY_QUARTER_PCT = 0.0418
+MAX_STAKE_PCT = 0.05
 
 _MT5_INDEX_FALLBACK: dict[str, str] = {
     "OTC_NDX": "US Tech 100",
@@ -161,9 +163,23 @@ async def _send_buy(ws_url: str, proposal_id: str, ask_price: float) -> tuple[st
 def _compute_paroli_stake(balance: float, base_pct: float, win_streak: int) -> tuple[float, float]:
     """Calcula stake Paroli 3x respeitando teto absoluto de 5% da banca."""
     mult = min(3.0, 1.0 + 0.5 * max(0, win_streak))
-    cap = round(balance * 0.05, 2)
+    cap = round(balance * MAX_STAKE_PCT, 2)
     raw = max(1.0, round(balance * base_pct * mult, 2))
     return min(cap, raw), mult
+
+
+def _compute_binary_stake(
+    balance: float,
+    base_pct: float,
+    win_streak: int,
+    sizing_mode: str = "paroli",
+) -> tuple[float, float]:
+    """Seleciona stake entre Paroli 3x ou 1/4 Kelly fixo respeitando teto de 5%."""
+    if sizing_mode == "kelly_quarter":
+        cap = round(balance * MAX_STAKE_PCT, 2)
+        raw = max(1.0, round(balance * KELLY_QUARTER_PCT, 2))
+        return min(cap, raw), 1.0
+    return _compute_paroli_stake(balance, base_pct, win_streak)
 
 
 async def run_binary_d1(
@@ -174,7 +190,8 @@ async def run_binary_d1(
     duration_days: int = 3,
     min_zscore: float = 2.0,
     min_payout: float = 0.80,
-    base_pct: float = 0.02,
+    base_pct: float = 0.025,
+    sizing_mode: str = "paroli",
     require_laya_confirm: bool = False,
     paper_balance: float = 100.0,
     poll_seconds: int = 300,
@@ -259,7 +276,7 @@ async def run_binary_d1(
                         dec.direction.value,
                     )
                     continue
-                stake, mult = _compute_paroli_stake(balance, base_pct, win_streak)
+                stake, mult = _compute_binary_stake(balance, base_pct, win_streak, sizing_mode)
                 prop_id, ask, roi, eff_days, err = await _query_proposal_with_fallback(
                     ws_url, sym, direction.value, stake, duration_days
                 )
@@ -283,12 +300,13 @@ async def run_binary_d1(
                     cid = f"paper-{cycle}-{sym}"
                 traded_epoch[sym] = last_ep
                 logger.info(
-                    "%s ORDEM    | %s | %dd | stake=$%.2f (%.2fx) | payout=%.2f%% | id=%s",
+                    "%s ORDEM    | %s | %dd | stake=$%.2f (%.2fx) | sizing=%s | payout=%.2f%% | id=%s",
                     pfx,
                     direction.value,
                     eff_days,
                     ask,
                     mult,
+                    sizing_mode,
                     roi * 100.0,
                     cid,
                 )
@@ -314,7 +332,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--duration-days", type=int, default=3)
     parser.add_argument("--min-zscore", type=float, default=2.0)
     parser.add_argument("--min-payout", type=float, default=0.80)
-    parser.add_argument("--base-pct", type=float, default=0.02)
+    parser.add_argument("--base-pct", type=float, default=0.025)
+    parser.add_argument("--sizing-mode", choices=["paroli", "kelly_quarter"], default="paroli")
     parser.add_argument("--require-laya-confirm", action="store_true")
     parser.add_argument("--paper-balance", type=float, default=100.0)
     parser.add_argument("--poll-seconds", type=int, default=300)
@@ -329,6 +348,7 @@ def main(argv: list[str] | None = None) -> int:
             min_zscore=args.min_zscore,
             min_payout=args.min_payout,
             base_pct=args.base_pct,
+            sizing_mode=args.sizing_mode,
             require_laya_confirm=args.require_laya_confirm,
             paper_balance=args.paper_balance,
             poll_seconds=args.poll_seconds,

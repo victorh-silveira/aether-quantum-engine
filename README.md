@@ -98,8 +98,8 @@ flowchart LR
 | Comando | Descricao |
 | --- | --- |
 | `make docker-up` / `make docker-reset` | Sobe a stack de infraestrutura ou recria volumes limpos |
-| `make app-binary` / `make app-binary-paper` | Inicia Opcoes Binarias D1 em Bolsas Reais via Deriv WSS (`3d`, `Paroli 3x`) ou testa 1 ciclo em `paper` |
-| `make app-forex` / `make app-forex-paper` | Inicia motor Forex D1 no Deriv MT5 (`\|Z\|>2.0`, `TP 2.0 / SL 1.0 ATR`, `Paroli 3x`) ou testa 1 ciclo em `paper` |
+| `make app-binary` / `make app-binary-paper` | Inicia Opcoes Binarias D1 em Bolsas Reais via Deriv WSS (`Paroli 2,5%->5%`, `3d`) ou testa 1 ciclo em `paper` |
+| `make app-forex` / `make app-forex-paper` | Inicia motor Forex D1 no Deriv MT5 (`\|Z\|>2.0`, `TP 2.0 / SL 1.0 ATR`, `Paroli 2,5%->5%`) ou testa 1 ciclo em `paper` |
 | `make app-forex-train` / `make app-forex-recon` | Atualiza artefatos LogL2 Forex e executa benchmark nos pares do Deriv MT5 |
 | `make app-cuda-install` / `make app-cuda-check` | Instala PyTorch com CUDA 13.2 e valida inferencia real do Laya na GPU |
 | `make docker-ps` / `make docker-logs` | Inspeciona estado e logs dos servicos da stack |

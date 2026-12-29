@@ -139,8 +139,9 @@ Todo ciclo M1 deve emitir obrigatoriamente:
 ### 6.2 Operacao via Makefile e CUDA
 - **Estrutura do Menu (`make help`):** Compacto, dividido em **App - Opcoes Binarias**, **App - Forex**, **App - Ambiente**, **Qualidade & CI/CD**, **GPU / Rust** e **Docker**. Apenas comandos e descricoes objetivas em uma frase.
 - **Frentes Operacionais Ativas:**
-  - **Opcoes Binarias (Deriv WSS · Bolsas Reais D1):** `make app-binary` (`OTC_NDX,OTC_DJI,OTC_GDAXI,OTC_N225,OTC_FTSE`, `|Z| > 2.0`, expiracao `3d` com fallback `3d..5d`, gate de payout `>= 80%`, `Paroli 3x` com teto `5%`) e `make app-binary-paper`.
-  - **Forex (Deriv MT5 · D1):** `make app-forex` (`EURUSD,USDCHF,EURGBP,CADCHF,CHFJPY,USDJPY,GBPUSD`, `|Z| > 2.0`, `TP 2.0 ATR / SL 1.0 ATR`, `Paroli 3x` com teto `5%`), `make app-forex-paper`, `make app-forex-train` e `make app-forex-recon`.
+  - **Modo Dual D1 (Recomendado · Meta 0,45%–0,50%/pregão):** execute `make app-binary` e `make app-forex` em dois terminais simultâneos (`base 2,5%` -> `Paroli 3x` até teto `5%`).
+  - **Opcoes Binarias (Deriv WSS · Bolsas Reais D1):** `make app-binary` (`OTC_NDX,OTC_DJI,OTC_GDAXI,OTC_N225,OTC_FTSE`, `|Z| > 2.0`, expiracao `3d` com fallback `3d..5d`, gate de payout `>= 80%`, `Paroli 3x` base `2,5%` com teto `5%`) e `make app-binary-paper`.
+  - **Forex (Deriv MT5 · D1):** `make app-forex` (`EURUSD,USDCHF,EURGBP,CADCHF,CHFJPY,USDJPY,GBPUSD`, `|Z| > 2.0`, `TP 2.0 ATR / SL 1.0 ATR`, `Paroli 3x` base `2,5%` com teto `5%`), `make app-forex-paper`, `make app-forex-train` e `make app-forex-recon`.
 - **Comandos CUDA:**
   - `make app-cuda-install`: Instala PyTorch com suporte CUDA.
   - `make app-cuda-check` / `make app-cuda-runtime-check`: Validam inferencia e GPU sem envio de ordens.
