@@ -20,9 +20,9 @@ O sistema e estruturado sob **Domain-Driven Design (DDD)** e **Arquitetura Hexag
 
 | Camada | Diretorio | Responsabilidade e Invariantes |
 | --- | --- | --- |
-| **Domain** | `src/domain/` | Nucleo puro sem imports de infraestrutura, `laya`, `torch`, `redis` ou `asyncpg`. Contem indicadores causais (`compute_indicators`), `kelly_recovery.py`, `laya_skip_policy.py` e modelos imutaveis. |
-| **Application** | `src/application/` | Portas `Protocol` em [`outbound.py`](src/application/ports/outbound.py) (`LayaDecisionPort`, `MarketCandlePort`, `SettlementQueuePort`) e orquestracao do ciclo M1 (`orchestrator/`), reconciliacao ativa de intencoes e sessao. |
-| **Infrastructure** | `src/infrastructure/` | Adaptadores Deriv WebSocket/REST (`api/`, `handlers/`), inferencia GPU Laya (`inference/`), buffer nativo em Rust (`native/`), estado/fila Redis ZSET (`state/`), persistencia TimescaleDB/MinIO (`market/`, `storage/`) e telemetria OpenTelemetry/Prometheus (`telemetry/`). |
+| **Domain** | `src/domain/` | Nucleo puro sem imports de infraestrutura, `laya`, `torch`, `redis` ou `asyncpg`. Contem indicadores causais (`compute_indicators`), `kelly_recovery.py`, `laya_skip_policy.py`, `decision/linear_gates.py`, `decision/linear_logl2_policy.py` e modelos imutaveis. |
+| **Application** | `src/application/` | Portas `Protocol` em [`outbound.py`](src/application/ports/outbound.py) e [`linear_broker.py`](src/application/ports/linear_broker.py), orquestracao do ciclo M1 (`orchestrator/`) e execucao D1 (`linear_runner.py`). |
+| **Infrastructure** | `src/infrastructure/` | Adaptadores Deriv WebSocket/REST (`api/`, `handlers/`), brokers lineares (`brokers/`: `MT5LinearBrokerAdapter`, `PaperLinearBrokerAdapter`), inferencia GPU Laya (`inference/`), buffer nativo em Rust (`native/`), estado/fila Redis ZSET (`state/`), persistencia TimescaleDB/MinIO (`market/`, `storage/`) e telemetria OpenTelemetry/Prometheus (`telemetry/`). |
 | **Presentation** | `src/presentation/` | Logging estruturado em terminal e arquivo com contexto por ciclo (`[cN\|SYM\|t=...]`) e formatacao padronizada em duas casas decimais. |
 
 ### Hard Gates de Engenharia
@@ -97,10 +97,11 @@ flowchart LR
 
 | Comando | Descricao |
 | --- | --- |
-| `make docker-up` | Sobe a stack de infraestrutura (`TimescaleDB`, `Redis`, `MinIO`, `Prometheus`, `Grafana`, `Tempo`) |
-| `make app-cuda-install` | Instala PyTorch com CUDA 13.2 e valida o runtime na GPU |
-| `make app-cuda-check` | Executa inferencia real do modelo base `convaiinnovations/laya` na GPU sem enviar ordens |
-| `make app-run` | Valida CUDA e inicia o motor continuo no `R_10` M1 com logs estruturados |
+| `make docker-up` / `make docker-reset` | Sobe a stack de infraestrutura ou recria volumes limpos |
+| `make app-binary` / `make app-binary-paper` | Inicia Opcoes Binarias D1 em Bolsas Reais via Deriv WSS (`3d`, `Paroli 3x`) ou testa 1 ciclo em `paper` |
+| `make app-forex` / `make app-forex-paper` | Inicia motor Forex D1 no Deriv MT5 (`\|Z\|>2.0`, `TP 2.0 / SL 1.0 ATR`, `Paroli 3x`) ou testa 1 ciclo em `paper` |
+| `make app-forex-train` / `make app-forex-recon` | Atualiza artefatos LogL2 Forex e executa benchmark nos pares do Deriv MT5 |
+| `make app-cuda-install` / `make app-cuda-check` | Instala PyTorch com CUDA 13.2 e valida inferencia real do Laya na GPU |
 | `make docker-ps` / `make docker-logs` | Inspeciona estado e logs dos servicos da stack |
 
 ### Qualidade, Testes & CI/CD

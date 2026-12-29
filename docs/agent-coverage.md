@@ -24,6 +24,7 @@ A matriz valida os nomes da seção **Skills Globais e Economia de Tokens** em [
 | Validação pareada das rubricas do Laya | [Protocolo, reprodução e coleta em sombra](validacao-rubrica-laya.md) | `aether-laya-decision.mdc` | `code-review`, `systematic-debugging` |
 | Revisao de sessao e auditoria estatistica | [llm-trading-doctrine.md](llm-trading-doctrine.md) + [sample-size-lln.md](sample-size-lln.md) | `aether-risk-sizing.mdc` + `aether-observability-telemetry.mdc` | `code-review`, `systematic-debugging` |
 | Sincronizacao obrigatoria de `.md` e `.mdc` | [engineering-surface-sync.md](engineering-surface-sync.md) | `aether-surface-sync.mdc` | `writing-plans`, `verification-before-completion` |
+| Execucao D1 (Binarias Bolsas WSS e Forex MT5) | [strategy-laya.md](strategy-laya.md) + [structure.md](structure.md) | `aether-architecture-senior.mdc` + `aether-risk-sizing.mdc` | `domain-driven-design`, `python-pro`, `verification-before-completion` |
 
 ## Rules alwaysApply
 

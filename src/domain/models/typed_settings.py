@@ -149,11 +149,14 @@ def parse_typed_settings(
     if max_slip < 0.0:
         raise ValueError("max_adverse_spot_slippage_atr nao pode ser negativo")
 
+    raw_contract_type = str(params.get("contract_type", "CALL")).strip().upper() or "CALL"
+    if raw_contract_type not in ("CALL", "PUT", "RISE_FALL"):
+        raise ValueError(f"contract_type invalido para RISE/FALL: {raw_contract_type}")
     sections = parse_sections(raw, strict=strict, reject_embedded_secrets=reject_embedded_secrets)
     return TypedSettings(
         market=MarketSettings(anchor=anchor, symbols=symbols, mode=mode, granularity_seconds=granularity),
         risk=RiskPolicySettings(
-            contract_type=str(params.get("contract_type", "CALL")).upper(),
+            contract_type=raw_contract_type,
             duration_minutes=duration_minutes,
             stake_min=stake_min,
             min_stake_pct=min_stake_pct,

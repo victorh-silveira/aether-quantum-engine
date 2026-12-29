@@ -7,7 +7,6 @@ import json
 import logging
 import math
 import os
-import time
 import warnings
 from typing import Any
 
@@ -16,14 +15,10 @@ from src.domain.models.laya_decision import LayaDecision
 from src.domain.models.laya_execution import laya_cycle_granularity
 from src.domain.models.market_data import Candle
 from src.domain.models.trade import TradeDirection
-from src.infrastructure.inference.laya_context import (
-    encode_laya_context,
-    rubric_version,
-    sanitize_settings_context,
-    validate_laya_usage,
-)
+from src.infrastructure.inference.laya_context import encode_laya_context, rubric_version, sanitize_settings_context
 from src.infrastructure.inference.laya_fingerprint import laya_model_version
 from src.infrastructure.inference.laya_hw_policy import evaluate_cpu_fallback
+from src.infrastructure.inference.laya_polarity import maybe_apply_polarity_mirror, run_symmetric_pass
 from src.infrastructure.inference.laya_rubric import contract_questions, laya_questions
 from src.infrastructure.inference.laya_state_builder import (
     build_laya_state,
@@ -204,20 +199,14 @@ class LayaDecisionAdapter:
         raw_ind = dict(fv.to_canonical_dict())
         state = build_laya_state(symbol, candles, fv, settings_context, self.context_candles, contract=contract)
         period = laya_cycle_granularity(settings_context)
-        questions = contract_questions() if contract else laya_questions(period)
+        questions = contract_questions(symbol) if contract else laya_questions(period, symbol)
         reversed_questions = reverse_direction_questions(questions)
         rubric = rubric_version(questions, reversed_questions)
         rubric_cfg = load_rubric_config()
-        context, max_len_cp, signature = encode_laya_context(agent, state, questions)
+        raw_cp, raw_pc, usage, signature, max_len, latency_ms = run_symmetric_pass(
+            agent, state, questions, reversed_questions, encode_laya_context
+        )
         version = laya_model_version(self.model_id, self.revision, settings_context, rubric)
-        _, max_len_pc, _ = encode_laya_context(agent, state, reversed_questions)
-        max_len = max(max_len_cp, max_len_pc)
-        t0 = time.perf_counter()
-        raw_cp = agent.system_one(context, questions, max_len=max_len)
-        raw_pc = agent.system_one(context, reversed_questions, max_len=max_len)
-        latency_ms = (time.perf_counter() - t0) * 1000.0
-        usage = validate_laya_usage(raw_cp)
-        validate_laya_usage(raw_pc)
         if contract:
             gap = abs(_extract_choice_probs(raw_cp, raw_ind)[1] - _extract_choice_probs(raw_pc, raw_ind)[1])
             raw_ind = {**raw_ind, "order_gap": gap}
@@ -238,6 +227,24 @@ class LayaDecisionAdapter:
             max_len,
         )
         direction, p_call, p_put, conf = average_symmetric_probs(raw_cp, raw_pc, raw_ind)
+        direction, p_call, p_put, conf, latency_ms = maybe_apply_polarity_mirror(
+            agent,
+            symbol,
+            candles,
+            settings_context,
+            self.context_candles,
+            questions,
+            reversed_questions,
+            contract=contract,
+            direction=direction,
+            p_call=p_call,
+            p_put=p_put,
+            conf=conf,
+            raw_ind=raw_ind,
+            latency_ms=latency_ms,
+            average_fn=average_symmetric_probs,
+            encode_fn=encode_laya_context,
+        )
         win_prob = p_call if direction is TradeDirection.CALL else p_put
         return LayaDecision(
             symbol=symbol,

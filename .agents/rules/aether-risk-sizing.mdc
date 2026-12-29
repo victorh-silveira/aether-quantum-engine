@@ -35,3 +35,5 @@ O modo `demo_probe` usa conta demo USD autenticada. O perfil `demo-live` aplica 
 - Use `domain-driven-design` e `python-pro` para manter o cálculo no domínio e a consulta de proposta na fronteira de aplicação.
 
 Em M1, o Recovery permanece ativo com teto de 1% do saldo por ordem de recuperação. Perdas acumuladas e queda desde o pico não interrompem compras. A base de 0,5%, o stop win de 2% e o gate 2/2 permanecem ativos.
+
+Nas frentes D1 (`make app-binary` e `make app-forex`), a gestao de capital usa o modo `anti_martingale` (Paroli 3x: `1.0x -> 1.5x -> 2.0x -> 2.5x -> 3.0x` em sequencia de WIN, resetando para `1.0x` no primeiro LOSS), sempre limitada ao teto global de `5.00%` da banca e ao gate de payout `>= 80%` nas Opcoes Binarias.

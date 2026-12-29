@@ -46,3 +46,12 @@ O [comparador M1](validacao-rubrica-laya.md#comparador-m1-integrado) conserva o 
 No perfil `demo-live` M1, `orchestrator.execution.retry_slippage_once` permite uma nova cotação no tick seguinte apenas se o score superar o equilíbrio do payout. O adaptador revalida a conta, o prazo de 15 s, o saldo, o payout, a stake e a derrapagem de 0,15 ATR antes de reservar a intenção. Um tick repetido ou ainda adverso cancela a entrada. A recotação não reenvia compras. O contexto do Laya preserva três casas decimais nos preços, corpos, pavios e variações das velas do R_10. Os logs de indicadores continuam com duas casas. Os scores direcionais não são probabilidades calibradas de vitória.
 
 Em M1, o Recovery permanece ativo com teto de 1% do saldo por ordem de recuperação. Perdas acumuladas e queda desde o pico não interrompem compras. A base de 0,5%, o stop win de 2% e o gate 2/2 permanecem ativos.
+
+---
+
+## 4. Frentes Operacionais D1 (Opcoes Binarias Bolsas Reais e Forex MT5)
+
+Com base no backtest completo de 2026 (`01/01/2026` a `29/12/2026`), o repositorio opera duas frentes D1 dedicadas com teto global de `5.00%`:
+
+1. **Opcoes Binarias Deriv WSS (`make app-binary` / `tools/run_binary_d1.py`):** opera as 5 bolsas reais `OTC_NDX, OTC_DJI, OTC_GDAXI, OTC_N225, OTC_FTSE` em velas `D1`, sinal `Mean-Reversion |Z| > 2.0`, expiracao padrao `3d` (com fallback automatico `3d..5d` para fins de semana/feriados), trava de payout ao vivo `>= 80%` e gestao **Anti-Martingale Paroli 3x** (base `2%`, teto `5%`).
+2. **Forex Deriv MT5 (`make app-forex` / `tools/run_linear.py`):** opera os 7 pares `EURUSD, USDCHF, EURGBP, CADCHF, CHFJPY, USDJPY, GBPUSD` em velas `D1`, sinal `Mean-Reversion |Z| > 2.0`, `TP = 2.0 ATR` e `SL = 1.0 ATR` (payoff `2:1`), e gestao **Anti-Martingale Paroli 3x** (base `2%`, meta diaria `10%`, teto global `5%`).

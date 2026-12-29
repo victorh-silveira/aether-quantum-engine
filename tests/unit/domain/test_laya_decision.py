@@ -1,5 +1,7 @@
 """Testes unitarios para LayaDecision."""
 
+from typing import cast
+
 import pytest
 
 from src.domain.models.laya_decision import LayaDecision
@@ -23,7 +25,7 @@ def test_laya_decision_allows_call_and_put_only():
     with pytest.raises(ValueError, match="CALL ou PUT"):
         LayaDecision(
             symbol="R_10",
-            direction=TradeDirection.MULTUP,
+            direction=cast(TradeDirection, "INVALID"),
             probability=0.6,
             prob_call=0.6,
             prob_put=0.4,

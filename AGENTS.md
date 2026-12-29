@@ -137,11 +137,14 @@ Todo ciclo M1 deve emitir obrigatoriamente:
 **Precisao Numerica:** Exibir indicadores, probabilidades, confianca, latencia, duracoes e valores monetarios com **2 casas decimais** nos logs Python. Preservar precisao integral nos calculos internos, dados de inferencia, metricas Prometheus, IDs, epochs e contagens tecnicas.
 
 ### 6.2 Operacao via Makefile e CUDA
-- **Estrutura do Menu (`make help`):** Compacto, dividido em **App**, **CI/CD** (Local, Pre-commit, Workflows) e **Docker**. Apenas comandos e descricoes objetivas em uma frase (sem metadados, caminhos ou tutoriais).
+- **Estrutura do Menu (`make help`):** Compacto, dividido em **App - Opcoes Binarias**, **App - Forex**, **App - Ambiente**, **Qualidade & CI/CD**, **GPU / Rust** e **Docker**. Apenas comandos e descricoes objetivas em uma frase.
+- **Frentes Operacionais Ativas:**
+  - **Opcoes Binarias (Deriv WSS · Bolsas Reais D1):** `make app-binary` (`OTC_NDX,OTC_DJI,OTC_GDAXI,OTC_N225,OTC_FTSE`, `|Z| > 2.0`, expiracao `3d` com fallback `3d..5d`, gate de payout `>= 80%`, `Paroli 3x` com teto `5%`) e `make app-binary-paper`.
+  - **Forex (Deriv MT5 · D1):** `make app-forex` (`EURUSD,USDCHF,EURGBP,CADCHF,CHFJPY,USDJPY,GBPUSD`, `|Z| > 2.0`, `TP 2.0 ATR / SL 1.0 ATR`, `Paroli 3x` com teto `5%`), `make app-forex-paper`, `make app-forex-train` e `make app-forex-recon`.
 - **Comandos CUDA:**
   - `make app-cuda-install`: Instala PyTorch com suporte CUDA.
   - `make app-cuda-check` / `make app-cuda-runtime-check`: Validam inferencia e GPU sem envio de ordens.
-- **Rotina Diaria:** `make docker-up` seguido de `make app-run` (valida CUDA automaticamente antes de iniciar).
+- **Rotina Diaria:** `make docker-up` (ou `make docker-reset` para start limpo) seguido de `make app-binary` ou `make app-forex` (validam CUDA automaticamente antes de iniciar).
 
 ---
 

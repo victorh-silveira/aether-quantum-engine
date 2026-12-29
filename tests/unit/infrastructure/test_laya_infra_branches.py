@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import websockets
 
-from src.domain.models.trade import TradeDirection
 from src.infrastructure.api import (
     deriv_credentials,
     deriv_pat_binding as binding,
@@ -21,22 +20,10 @@ from src.infrastructure.handlers.stream_handler import StreamHandler
 from src.infrastructure.handlers.stream_reconnect import _schedule_profit_audit, execute_stream_reconnect
 from src.infrastructure.handlers.stream_sync_start import sync_triple_candle_history
 from src.infrastructure.handlers.tick_buffer import TickBuffer
-from src.infrastructure.handlers.trade_handler_requests import build_proposal_request
 from src.infrastructure.state.json_state_store import JsonStateStore
 from src.infrastructure.state.redis_state_store import RedisStateStore
 from src.infrastructure.state.state_manager import StateManager
 from src.infrastructure.telemetry import otel_auto
-
-
-def test_payload_multiplier_omite_parametros_opcionais_ausentes():
-    """Uma proposta mínima de multiplicador não herda parâmetros de outra operação."""
-    payload = build_proposal_request("R_10", TradeDirection.CALL, 1, {"contract_type": "MULTIPLIER"})
-    assert payload["multiplier"] == 100
-    assert not {"barrier", "cancellation", "limit_order", "duration"} & payload.keys()
-    payload = build_proposal_request(
-        "R_10", TradeDirection.PUT, 1, {"contract_type": "MULTIPLIER", "cancellation": "5m"}
-    )
-    assert payload["cancellation"] == "5m" and "limit_order" not in payload
 
 
 @pytest.mark.asyncio

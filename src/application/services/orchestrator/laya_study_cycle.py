@@ -34,7 +34,12 @@ def study_evidence(orch: Any, decision: LayaDecision, window: LayaEntryWindow) -
         )
     if mode == "demo_probe":
         demo_account = str(getattr(getattr(orch, "trade_handler", None), "laya_demo_account_id", "") or "")
-        if demo_account and decision.symbol == "R_10":
+        raw_syms = list(orch.config.get("symbols") or [])
+        anchor = orch.config.get("anchor")
+        if anchor:
+            raw_syms.append(anchor)
+        allowed = {str(s).strip() for s in raw_syms if str(s).strip()} or {"R_10"}
+        if demo_account and decision.symbol in allowed:
             return LayaStudyEvidence("demo-live", demo_account, decision.model_version, "demo_probe")
     return None
 

@@ -8,41 +8,25 @@ from src.domain.models.trade import TradeDirection
 from src.infrastructure.handlers.trade_handler_errors import SignalExpiredError
 
 
-def resolve_api_contract_type(direction: TradeDirection, p_cfg: dict[str, Any]) -> str:
-    """Mapeia direcao do motor para contract_type aceito na API Deriv."""
-    raw_type = str(p_cfg.get("contract_type") or "").upper()
-    if raw_type == "MULTIPLIER":
-        return "MULTUP" if direction == TradeDirection.CALL else "MULTDOWN"
+def resolve_api_contract_type(direction: TradeDirection, _p_cfg: dict[str, Any]) -> str:
+    """Mapeia direcao do motor para contract_type RISE/FALL aceito na API Deriv."""
     return direction.value
 
 
 def build_proposal_request(
     symbol: str, direction: TradeDirection, stake: float, p_cfg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Monta payload proposal com underlying_symbol (API Deriv atual)."""
-    is_multiplier = p_cfg.get("contract_type") == "MULTIPLIER"
-    request: dict[str, Any] = {
+    """Monta payload proposal RISE/FALL com underlying_symbol (API Deriv atual)."""
+    return {
         "proposal": 1,
         "amount": round(float(stake), 2),
         "basis": "stake",
         "contract_type": resolve_api_contract_type(direction, p_cfg),
         "currency": "USD",
         "underlying_symbol": symbol,
+        "duration": int(p_cfg.get("duration", 5)),
+        "duration_unit": str(p_cfg.get("duration_unit", "m")),
     }
-
-    if is_multiplier:
-        request["multiplier"] = p_cfg.get("multiplier", 100)
-        if "barrier" in p_cfg:
-            request["barrier"] = p_cfg["barrier"]
-        if "cancellation" in p_cfg:
-            request["cancellation"] = p_cfg["cancellation"]
-        if "limit_order" in p_cfg:
-            request["limit_order"] = p_cfg["limit_order"]
-    else:
-        request["duration"] = p_cfg.get("duration", 5)
-        request["duration_unit"] = p_cfg.get("duration_unit", "m")
-
-    return request
 
 
 def _contract_duration_seconds(parameters: dict) -> int:

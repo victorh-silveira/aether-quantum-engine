@@ -13,6 +13,12 @@ inputs:
     required: true
   workflows:
     required: true
+  sast_python:
+    required: true
+  sast_rust:
+    required: true
+  provenance:
+    required: true
   release:
     required: true
   release_tag:
@@ -33,6 +39,9 @@ runs:
         RESULTADO_SHELL: ${{ inputs.shell }}
         RESULTADO_RUST: ${{ inputs.rust }}
         RESULTADO_WORKFLOWS: ${{ inputs.workflows }}
+        RESULTADO_SAST_PYTHON: ${{ inputs.sast_python }}
+        RESULTADO_SAST_RUST: ${{ inputs.sast_rust }}
+        RESULTADO_PROVENIENCIA: ${{ inputs.provenance }}
         RESULTADO_PUBLICACAO: ${{ inputs.release }}
         VERSAO_PUBLICADA: ${{ inputs.release_published }}
         VERSAO_TAG: ${{ inputs.release_tag }}
@@ -57,6 +66,9 @@ runs:
           echo "| Shell | $(traduzir "$RESULTADO_SHELL") |"
           echo "| Rust | $(traduzir "$RESULTADO_RUST") |"
           echo "| Fluxos de trabalho | $(traduzir "$RESULTADO_WORKFLOWS") |"
+          echo "| SAST (Python) | $(traduzir "$RESULTADO_SAST_PYTHON") |"
+          echo "| SAST (Rust) | $(traduzir "$RESULTADO_SAST_RUST") |"
+          echo "| Proveniência | $(traduzir "$RESULTADO_PROVENIENCIA") |"
           echo "| Publicação | $(traduzir "$RESULTADO_PUBLICACAO") |"
           echo ""
           if [ "$VERSAO_PUBLICADA" = "true" ]; then

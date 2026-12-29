@@ -78,6 +78,15 @@ def guard_laya_study_order(handler, symbol: str, stake: float, params: dict) -> 
     evidence = params.get("_laya_study")
     expected_dur = laya_contract_duration_seconds(handler.config) // 60
     stake_min = float(params.get("stake_min", 1.0) or 1.0)
+    raw_syms = list((handler.config or {}).get("symbols") or [])
+    anchor = (handler.config or {}).get("anchor")
+    if anchor:
+        raw_syms.append(anchor)
+    allowed_symbols = (
+        ({str(s).strip() for s in raw_syms if str(s).strip()} or {"R_10"})
+        if isinstance(evidence, LayaStudyEvidence) and evidence.study_id == "demo-live"
+        else {"R_10"}
+    )
     if (
         mode == "shadow"
         or not isinstance(evidence, LayaStudyEvidence)
@@ -86,7 +95,7 @@ def guard_laya_study_order(handler, symbol: str, stake: float, params: dict) -> 
         or evidence.account_id != handler.laya_demo_account_id
         or evidence.account_id != handler.deriv_account_id
         or handler.trading_transport != "ws"
-        or symbol != "R_10"
+        or symbol not in allowed_symbols
         or stake < stake_min
         or not isfinite(stake)
         or (evidence.study_id != "demo-live" and stake != 1.0)
