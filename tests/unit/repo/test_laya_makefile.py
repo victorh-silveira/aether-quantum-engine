@@ -49,7 +49,7 @@ def test_makefile_unifica_recon_sem_app_edge_scan():
 
 
 def test_makefile_define_alvos_forex_mix_top5():
-    """Garante alvos separados app-binary e app-forex no Makefile sem sintéticos no MT5."""
+    """Garante apenas app-binary e app-forex no Makefile sem aliases ou sintéticos no MT5."""
     makefile = (Path(__file__).resolve().parents[3] / "Makefile").read_text(encoding="utf-8")
     assert "app-binary:" in makefile
     assert "app-binary-paper:" in makefile
@@ -57,6 +57,15 @@ def test_makefile_define_alvos_forex_mix_top5():
     assert "app-forex-paper:" in makefile
     assert "app-forex-train:" in makefile
     assert "app-forex-recon:" in makefile
+    assert "app-binary-kelly:" not in makefile
+    assert "app-dual:" not in makefile
+    assert "app-dual-paper:" not in makefile
+    assert "app-binary-run:" not in makefile
+    assert "app-mt5-run:" not in makefile
+    assert "app-linear-run:" not in makefile
+    assert "BINARY_BASE_PCT ?= 0.025" in makefile
+    assert "BINARY_SIZING ?= paroli" in makefile
+    assert "MT5_BASE_PROFIT_PCT ?= 0.025" in makefile
     assert "MT5_SYMBOLS ?= EURUSD,USDCHF,EURGBP,CADCHF,CHFJPY,USDJPY,GBPUSD" in makefile
     assert "MT5_RECOVERY ?= anti_martingale" in makefile
     assert "mt5_1hz25v" not in makefile

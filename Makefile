@@ -60,9 +60,8 @@ RESET  := \033[0m
 
 .DEFAULT_GOAL := help
 
-.PHONY: help app-install app-binary app-binary-paper app-binary-run app-run app-recon \
+.PHONY: help app-install app-binary app-binary-paper app-run app-recon \
         app-forex app-forex-paper app-forex-train app-forex-recon \
-        app-mt5-recon app-mt5-train app-mt5-run app-mt5-forex-train app-mt5-forex-run app-linear-run \
         app-infra-check app-lint app-validate app-security app-test app-build app-clean \
         app-setup app-setup-wsl app-pre-commit app-pre-commit-run app-commit \
         app-workflows-lint app-rust-lint app-rust-validate app-rust-security app-rust-test app-rust-build \
@@ -78,7 +77,7 @@ help:
 	@printf '$(BLUE)========================================================================$(RESET)\n'
 	@printf 'Uso: $(CYAN)make <comando>$(RESET)\n'
 	@printf '\n$(YELLOW)App - Opcoes Binarias (Deriv WSS · Bolsas Reais D1):$(RESET)\n'
-	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-binary' 'Inicia Opcoes Binarias D1 em Bolsas Reais (Deriv WSS)'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-binary' 'Inicia Opcoes Binarias D1 em Bolsas Reais (Paroli 2.5%->5%)'
 	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-binary-paper' 'Testa 1 ciclo de Opcoes Binarias D1 em modo paper'
 	@printf '\n$(YELLOW)App - Forex (Deriv MT5 · D1 Mean-Reversion + Paroli 3x):$(RESET)\n'
 	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-forex' 'Inicia motor Forex D1 no Deriv MT5 (Mean-Reversion + Paroli 3x)'
@@ -141,17 +140,16 @@ BINARY_MODE ?= demo
 BINARY_DURATION_DAYS ?= 3
 BINARY_MIN_ZSCORE ?= 2.0
 BINARY_MIN_PAYOUT ?= 0.80
-BINARY_BASE_PCT ?= 0.02
+BINARY_BASE_PCT ?= 0.025
+BINARY_SIZING ?= paroli
 BINARY_POLL_SECONDS ?= 300
 BINARY_ONCE ?= 0
 
 app-binary: app-cuda-runtime-check
-	$(PYTHON) -B -m tools.run_binary_d1 --settings "$(LAYA_SETTINGS)" --symbols "$(BINARY_SYMBOLS)" --mode $(BINARY_MODE) --duration-days $(BINARY_DURATION_DAYS) --min-zscore $(BINARY_MIN_ZSCORE) --min-payout $(BINARY_MIN_PAYOUT) --base-pct $(BINARY_BASE_PCT) --poll-seconds $(BINARY_POLL_SECONDS) $(if $(filter 1 true yes,$(BINARY_ONCE)),--once,)
+	$(PYTHON) -B -m tools.run_binary_d1 --settings "$(LAYA_SETTINGS)" --symbols "$(BINARY_SYMBOLS)" --mode $(BINARY_MODE) --duration-days $(BINARY_DURATION_DAYS) --min-zscore $(BINARY_MIN_ZSCORE) --min-payout $(BINARY_MIN_PAYOUT) --base-pct $(BINARY_BASE_PCT) --sizing-mode $(BINARY_SIZING) --poll-seconds $(BINARY_POLL_SECONDS) $(if $(filter 1 true yes,$(BINARY_ONCE)),--once,)
 
 app-binary-paper: app-cuda-runtime-check
-	$(PYTHON) -B -m tools.run_binary_d1 --settings "$(LAYA_SETTINGS)" --symbols "$(BINARY_SYMBOLS)" --mode paper --duration-days $(BINARY_DURATION_DAYS) --min-zscore $(BINARY_MIN_ZSCORE) --min-payout $(BINARY_MIN_PAYOUT) --base-pct $(BINARY_BASE_PCT) --once
-
-app-binary-run: app-binary
+	$(PYTHON) -B -m tools.run_binary_d1 --settings "$(LAYA_SETTINGS)" --symbols "$(BINARY_SYMBOLS)" --mode paper --duration-days $(BINARY_DURATION_DAYS) --min-zscore $(BINARY_MIN_ZSCORE) --min-payout $(BINARY_MIN_PAYOUT) --base-pct $(BINARY_BASE_PCT) --sizing-mode $(BINARY_SIZING) --once
 
 MT5_SYMBOL ?= EURUSD
 MT5_SYMBOLS ?= EURUSD,USDCHF,EURGBP,CADCHF,CHFJPY,USDJPY,GBPUSD
@@ -168,7 +166,7 @@ MT5_MIN_ZSCORE ?= 2.0
 MT5_MAX_HOLD_HOURS ?= 360
 MT5_EMA_TREND ?= 0
 MT5_DAILY_TARGET_PCT ?= 0.10
-MT5_BASE_PROFIT_PCT ?= 0.02
+MT5_BASE_PROFIT_PCT ?= 0.025
 MT5_RISK_PCT ?= 0.05
 MT5_MIN_MARGIN ?= 0.005
 MT5_CONSENSUS_GATE ?= 1
@@ -201,13 +199,6 @@ app-forex: app-cuda-runtime-check
 
 app-forex-paper: app-cuda-runtime-check
 	$(PYTHON) -B -m tools.run_linear --settings "$(LAYA_SETTINGS)" --symbol "$(MT5_SYMBOL)" --symbols "$(MT5_SYMBOLS)" --granularity $(MT5_GRANULARITY) --broker paper $(if $(filter 1 true yes,$(MT5_GATES)),--enable-gates,) $(if $(filter 1 true yes,$(MT5_EMA_TREND)),--require-ema-trend,) --risk-pct $(MT5_RISK_PCT) --max-spread-bps $(MT5_MAX_SPREAD) --max-drift-atr $(MT5_MAX_DRIFT_ATR) --take-profit-bps $(MT5_TP_BPS) --stop-loss-bps $(MT5_SL_BPS) --tp-atr-mult $(MT5_TP_ATR) --sl-atr-mult $(MT5_SL_ATR) --min-zscore $(MT5_MIN_ZSCORE) --daily-target-pct $(MT5_DAILY_TARGET_PCT) --base-profit-pct $(MT5_BASE_PROFIT_PCT) --min-margin $(MT5_MIN_MARGIN) $(if $(filter 0 false no,$(MT5_CONSENSUS_GATE)),--no-consensus-gate,) --conflict-margin $(MT5_CONFLICT_MARGIN) --min-adx $(MT5_MIN_ADX) --max-atr-ratio $(MT5_MAX_ATR_RATIO) --min-hurst $(MT5_MIN_HURST) --exhaustion-adx $(MT5_EXHAUSTION_ADX) --recovery-mode $(MT5_RECOVERY) --consensus-model "$(MT5_CONSENSUS_MODEL)" --candles $(MT5_CANDLES) --poll-seconds $(MT5_POLL_SECONDS) --max-hold-hours $(MT5_MAX_HOLD_HOURS) --once
-
-app-mt5-recon: app-forex-recon
-app-mt5-train: app-forex-train
-app-mt5-run: app-forex
-app-mt5-forex-train: app-forex-train
-app-mt5-forex-run: app-forex
-app-linear-run: app-forex
 
 app-setup: app-install app-pre-commit
 
