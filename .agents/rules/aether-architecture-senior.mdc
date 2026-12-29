@@ -8,8 +8,8 @@ alwaysApply: true
 Regra inviolavel de design estrutural, concorrencia e higiene de codigo do **Aether Quantum Engine**.
 
 ## 1. Fronteiras DDD / Hexagonal
-- **Pureza do Dominio:** `src/domain/` deve permanecer 100% puro. Proibido importar infraestrutura ou frameworks (`laya`, `torch`, `redis`, `asyncpg`, `httpx`, `websockets`, `opentelemetry`).
-- **Inversao de Dependencia:** Toda comunicacao entre dominio e adaptadores externos ocorre exclusivamente atraves de contratos definidos em `src/application/ports/`.
+- **Pureza do Dominio:** `src/domain/` deve permanecer 100% puro (`indicators/`, `models/`, `risk/`, `services/`, `symbols/`, `decision/`). Proibido importar infraestrutura ou frameworks (`laya`, `torch`, `redis`, `asyncpg`, `httpx`, `websockets`, `opentelemetry`, `MetaTrader5`).
+- **Inversao de Dependencia:** Toda comunicacao entre dominio e adaptadores externos ocorre exclusivamente atraves de contratos definidos em `src/application/ports/` (`outbound.py` e `linear_broker.py`). Adaptadores de broker (`MT5LinearBrokerAdapter`, `PaperLinearBrokerAdapter`) residem exclusivamente em `src/infrastructure/brokers/`.
 
 ## 2. Runtime, Concorrencia e Dados
 - **Host e Event Loop:** Runtime **CPython 3.13.18** (ambiente Conda `deriv-api`) com `asyncio`. Nunca bloquear o event loop; isolar obrigatoriamente operacoes de GPU, CPU pesada ou I/O sincrono via `asyncio.to_thread`.

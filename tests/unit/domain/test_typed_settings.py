@@ -16,8 +16,9 @@ def _base_cfg() -> dict:
 
 def test_parse_typed_settings_aceita_ssot_atual() -> None:
     """Carrega config/settings.json com hash deterministico e teto global <= 5%."""
-    typed = parse_typed_settings(_base_cfg())
-    assert typed.market.anchor == "R_10"
+    raw = _base_cfg()
+    typed = parse_typed_settings(raw)
+    assert typed.market.anchor == raw["anchor"]
     assert typed.market.granularity_seconds == 60
     assert typed.risk.max_stake_pct <= 0.05
     assert typed.execution.entry_window_seconds == 15.0

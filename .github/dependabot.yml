@@ -1,7 +1,6 @@
 # Configuração do Dependabot em PT-BR.
-# Os PRs semanais de versão são separados dos PRs automáticos de segurança abertos pelo GitHub.
-# Observação: o corpo dos PRs, os comentários automáticos e o restante do título são gerados pelo GitHub;
-# apenas o prefixo de commit (chore(deps)) é controlado aqui para atender ao Commitlint.
+# Os PRs semanais agrupam atualizações minor/patch por ecossistema; majors seguem para revisão manual.
+# O prefixo chore(deps) atende ao Commitlint.
 
 version: 2
 updates:
@@ -12,12 +11,21 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      python-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
-      # Mantém atualizações semanais restritas a minor/patch; majors seguem para revisão manual.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # O CI instala torch CPU-only via --extra-index-url; CUDA é gerenciado em requirements-cuda.txt.
+      - dependency-name: "torch"
     labels:
       - "dependencies"
       - "python"
@@ -29,8 +37,16 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      rust-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -38,15 +54,23 @@ updates:
       - "dependencies"
       - "rust"
 
-  - package-ecosystem: "docker"
+  - package-ecosystem: "docker-compose"
     directory: "/infra/docker"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "09:00"
       timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      docker-compose-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -61,8 +85,16 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      github-actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

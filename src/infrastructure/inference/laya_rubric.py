@@ -8,14 +8,14 @@ from src.infrastructure.inference.rubric_config import load_rubric_config
 __all__ = ["contract_questions", "laya_questions", "load_rubric_config"]
 
 
-def laya_questions(period_seconds: int) -> dict[str, Any]:
+def laya_questions(period_seconds: int, symbol: str = "R_10") -> dict[str, Any]:
     """Monta o alvo na escala das velas que compõem a entrada."""
     timeframe = f"M{period_seconds // 60}"
     return {
         "direction": {
             "type": "choice",
             "instructions": (
-                f"Use `analysis` to compare the next R_10 {timeframe} close with the latest completed close. "
+                f"Use `analysis` to compare the next {symbol} {timeframe} close with the latest completed close. "
                 "Is the next close higher (CALL) or lower (PUT)? Weigh continuation against reversal."
             ),
             "criteria": {
@@ -26,12 +26,12 @@ def laya_questions(period_seconds: int) -> dict[str, Any]:
     }
 
 
-def contract_questions() -> dict[str, Any]:
+def contract_questions(symbol: str = "R_10") -> dict[str, Any]:
     """Compara entrada e saída contratuais, preservando a ordem reversível."""
     return {
         "direction": {
             "type": "choice",
-            "instructions": "Use analysis and recent closed candles to estimate an R_10 contract entered now. "
+            "instructions": f"Use analysis and recent closed candles to estimate an {symbol} contract entered now. "
             "Relative to the entry tick, is the exit tick after 60 seconds higher (CALL) or lower (PUT)? "
             "Do not target a candle boundary. A tie loses either side.",
             "criteria": {
@@ -42,7 +42,7 @@ def contract_questions() -> dict[str, Any]:
     }
 
 
-def neutral_analysis(indicators: dict[str, float]) -> str:
+def neutral_analysis(indicators: dict[str, float], symbol: str = "R_10") -> str:
     """Expõe medidas sem recomendações direcionais na variante contratual."""
     key_pairs = (
         ("ema_15_50_spread_atr", "ema_spread_atr"),
@@ -70,4 +70,4 @@ def neutral_analysis(indicators: dict[str, float]) -> str:
             parts.append(f"{canon}={indicators[canon]:.3f}")
         elif leg in indicators:
             parts.append(f"{leg}={indicators[leg]:.3f}")
-    return "R_10 M1 | " + " | ".join(parts)
+    return f"{symbol} M1 | " + " | ".join(parts)

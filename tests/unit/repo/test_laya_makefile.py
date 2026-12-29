@@ -12,6 +12,7 @@ import pytest
     "target,expected",
     [
         ("app-cuda-check", "laya_cuda_check --mode laya"),
+        ("app-recon", "laya_recon"),
         ("app-run", "run.py"),
     ],
 )
@@ -38,3 +39,25 @@ def test_make_routes_commands_and_preserves_paths_with_spaces(target, expected):
         infra_idx = result.stdout.index("tools.kill_switch status")
         run_idx = result.stdout.index(expected)
         assert cuda_idx < infra_idx < run_idx
+
+
+def test_makefile_unifica_recon_sem_app_edge_scan():
+    """Garante que app-edge-scan foi removido e app-recon permanece unico."""
+    makefile = (Path(__file__).resolve().parents[3] / "Makefile").read_text(encoding="utf-8")
+    assert "app-edge-scan" not in makefile
+    assert "app-recon:" in makefile
+
+
+def test_makefile_define_alvos_forex_mix_top5():
+    """Garante alvos separados app-binary e app-forex no Makefile sem sintéticos no MT5."""
+    makefile = (Path(__file__).resolve().parents[3] / "Makefile").read_text(encoding="utf-8")
+    assert "app-binary:" in makefile
+    assert "app-binary-paper:" in makefile
+    assert "app-forex:" in makefile
+    assert "app-forex-paper:" in makefile
+    assert "app-forex-train:" in makefile
+    assert "app-forex-recon:" in makefile
+    assert "MT5_SYMBOLS ?= EURUSD,USDCHF,EURGBP,CADCHF,CHFJPY,USDJPY,GBPUSD" in makefile
+    assert "MT5_RECOVERY ?= anti_martingale" in makefile
+    assert "mt5_1hz25v" not in makefile
+    assert "OTC_NDX,OTC_DJI,OTC_GDAXI,OTC_N225,OTC_FTSE" in makefile

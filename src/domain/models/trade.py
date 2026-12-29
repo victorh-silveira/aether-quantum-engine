@@ -9,8 +9,6 @@ class TradeDirection(Enum):
 
     CALL = "CALL"
     PUT = "PUT"
-    MULTUP = "MULTUP"
-    MULTDOWN = "MULTDOWN"
 
 
 class TradeStatus(Enum):

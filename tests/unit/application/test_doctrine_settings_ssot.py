@@ -9,6 +9,7 @@ from src.domain.models.laya_execution import (
     laya_execution_mode,
     validate_laya_execution_settings,
 )
+from src.domain.models.typed_settings import parse_typed_settings
 from src.domain.risk.kelly_recovery import sizing_from_config
 from src.domain.risk.laya_stake import demo_stake_sizing
 from src.domain.services.virtual_loss_gate import VirtualLossState
@@ -21,7 +22,8 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     risk = settings["risk_management"]
     params = risk["params"]
     kelly = risk["kelly"]
-    assert settings["anchor"] == "R_10" and settings["symbols"] == ["R_10"]
+    assert isinstance(settings["anchor"], str) and settings["anchor"]
+    assert settings["symbols"] == [settings["anchor"]]
     assert settings["data_handler"]["micro_granularity"] == 60
     assert settings["data_handler"]["mini_granularity"] == 60
     assert (
@@ -31,7 +33,7 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     )
     assert (params["duration"], params["duration_unit"]) == (1, "m")
     assert kelly["mode"] == "kelly_selective"
-    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is True
+    assert kelly["floor_enabled"] is False and risk["recovery"]["enabled"] is False
     assert risk["paroli"] == {"enabled": False, "max_steps": 2}
     assert laya_execution_mode(settings) == "demo_probe"
     assert laya_entry_window_seconds(settings) == 15
@@ -45,7 +47,8 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
         "demo_min_probability": 0.51,
     }
     assert settings["orchestrator"]["execution"]["retry_slippage_once"] is True
-    assert settings["orchestrator"]["execution"]["max_adverse_spot_slippage_atr"] == 0.15
+    assert settings["orchestrator"]["execution"]["max_adverse_spot_slippage_atr"] == 0.05
+    assert isinstance(settings["laya"]["unified_shadow"]["enforce_artifact_for_demo"], bool)
     assert risk["recovery"]["method"] == "loss_plus_win"
     assert "stop_loss_pct" not in params and "max_drawdown_pct" not in params
     forbidden_stop_loss_keys = {
@@ -65,7 +68,8 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     first = sizing_from_config(10_000, 0.65, 0.78, 0, risk, initial=True)
     assert first.stake == round(10_000 * kelly["base_pct"], 2)
     assert first.source == "BASE"
-    rec = sizing_from_config(10_000, 0.58, 0.78, 50.63, risk)
+    rec_enabled = {**risk, "recovery": {**risk["recovery"], "enabled": True}}
+    rec = sizing_from_config(10_000, 0.58, 0.78, 50.63, rec_enabled)
     assert rec.source == "RECOVERY" and first.stake < rec.stake <= 10_000 * risk["recovery"]["max_stake_pct"]
     base_only = sizing_from_config(10_000, 0.532, 0.78, 50.63, risk)
     assert base_only.source == "SKIP" and base_only.stake == 0
@@ -75,6 +79,10 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
     with pytest.raises(ValueError, match="min_edge"):
         sizing_from_config(10_000, 0.55, 0.78, 50.63, ungated_risk, initial=True)
     assert sizing_from_config(10_000, 0.99, 0.78, 0, risk).stake <= 10_000 * params["max_stake_pct"]
+    invalid = json.loads(json.dumps(settings))
+    invalid["risk_management"]["params"]["contract_type"] = "INVALID_CONTRACT"
+    with pytest.raises(ValueError, match="RISE/FALL"):
+        parse_typed_settings(invalid)
 
 
 @pytest.mark.parametrize(
@@ -91,6 +99,7 @@ def test_ssot_preserva_contrato_m1_e_risco_da_demo():
 def test_startup_recusa_desacordo_temporal(secao, chave, valor):
     """Impede iniciar o motor com fontes, contrato ou orçamento divergentes."""
     settings = json.loads(repo_path("config", "settings.json").read_text(encoding="utf-8"))
+    settings["risk_management"]["params"]["contract_type"] = "CALL"
     bloco = settings["risk_management"]["params"] if secao == "params" else settings[secao]
     bloco[chave] = valor
     with pytest.raises(ValueError):

@@ -74,7 +74,7 @@ jobs:
       - name: Instalar Gitleaks
         shell: bash
         run: |
-          GITLEAKS_VERSION="8.24.2"
+          GITLEAKS_VERSION="8.30.1"
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
@@ -112,7 +112,7 @@ jobs:
       - name: Instalar Gitleaks
         shell: bash
         run: |
-          GITLEAKS_VERSION="8.24.2"
+          GITLEAKS_VERSION="8.30.1"
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
@@ -368,7 +368,7 @@ jobs:
 
   pipeline-summary:
     name: CI - Resumo
-    needs: [commitlint, python, docker, shell, rust, workflows, provenance, release]
+    needs: [commitlint, python, docker, shell, rust, workflows, sast-python, sast-rust, provenance, release]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -384,6 +384,9 @@ jobs:
           shell: ${{ needs.shell.result }}
           rust: ${{ needs.rust.result }}
           workflows: ${{ needs.workflows.result }}
+          sast_python: ${{ needs.sast-python.result }}
+          sast_rust: ${{ needs.sast-rust.result }}
+          provenance: ${{ needs.provenance.result }}
           release: ${{ needs.release.result }}
           release_tag: ${{ needs.release.outputs.tag }}
           release_published: ${{ needs.release.outputs.published }}

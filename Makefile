@@ -60,7 +60,10 @@ RESET  := \033[0m
 
 .DEFAULT_GOAL := help
 
-.PHONY: help app-install app-run app-infra-check app-lint app-validate app-security app-test app-build app-clean \
+.PHONY: help app-install app-binary app-binary-paper app-binary-run app-run app-recon \
+        app-forex app-forex-paper app-forex-train app-forex-recon \
+        app-mt5-recon app-mt5-train app-mt5-run app-mt5-forex-train app-mt5-forex-run app-linear-run \
+        app-infra-check app-lint app-validate app-security app-test app-build app-clean \
         app-setup app-setup-wsl app-pre-commit app-pre-commit-run app-commit \
         app-workflows-lint app-rust-lint app-rust-validate app-rust-security app-rust-test app-rust-build \
         app-cuda-install app-cuda-check app-cuda-runtime-check \
@@ -74,9 +77,16 @@ help:
 	@printf '$(GREEN)  $(PROJECT_TITLE) - MENU DE AJUDA$(RESET)\n'
 	@printf '$(BLUE)========================================================================$(RESET)\n'
 	@printf 'Uso: $(CYAN)make <comando>$(RESET)\n'
-	@printf '\n$(YELLOW)App:$(RESET)\n'
+	@printf '\n$(YELLOW)App - Opcoes Binarias (Deriv WSS · Bolsas Reais D1):$(RESET)\n'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-binary' 'Inicia Opcoes Binarias D1 em Bolsas Reais (Deriv WSS)'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-binary-paper' 'Testa 1 ciclo de Opcoes Binarias D1 em modo paper'
+	@printf '\n$(YELLOW)App - Forex (Deriv MT5 · D1 Mean-Reversion + Paroli 3x):$(RESET)\n'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-forex' 'Inicia motor Forex D1 no Deriv MT5 (Mean-Reversion + Paroli 3x)'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-forex-paper' 'Testa 1 ciclo do motor Forex D1 em modo paper'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-forex-train' 'Treina/atualiza artefatos LogL2 Forex do Deriv MT5'
+	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-forex-recon' 'Benchmark Laya + indicadores nos pares Forex do Deriv MT5'
+	@printf '\n$(YELLOW)App - Ambiente:$(RESET)\n'
 	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-install' 'Instala dependencias no ambiente Conda'
-	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-run' 'Verifica CUDA e inicia o motor com o modelo Laya'
 	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-setup' 'Instala dependencias e configura hooks Git'
 	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-setup-wsl' 'Configura ambiente WSL do projeto'
 	@printf '  $(GREEN)%-24s$(RESET) %s\n' 'app-clean' 'Limpa caches e artefatos locais'
@@ -118,8 +128,86 @@ app-install:
 app-infra-check:
 	@$(PYTHON) -B -m tools.kill_switch status >/dev/null || (echo "ERRO: Redis/kill-switch indisponivel. Execute 'make docker-up' antes de 'make app-run'." >&2; exit 1)
 
+RECON_CANDLES ?= 1000
+RECON_SYMBOLS ?= R_10,R_25,R_50,R_75,R_100,1HZ10V,1HZ25V,1HZ50V,1HZ75V,1HZ100V
+RECON_APPLY ?= 1
+NEW_SESSION ?= 1
+
 app-run: app-cuda-runtime-check app-infra-check
-	$(PYTHON) -B run.py
+	$(if $(filter 1 true yes,$(NEW_SESSION)),AETHER_NEW_SESSION="$${AETHER_NEW_SESSION:-sess-$$(date -u +%Y%m%dT%H%M%SZ)}" ,)$(PYTHON) -B run.py
+
+BINARY_SYMBOLS ?= OTC_NDX,OTC_DJI,OTC_GDAXI,OTC_N225,OTC_FTSE
+BINARY_MODE ?= demo
+BINARY_DURATION_DAYS ?= 3
+BINARY_MIN_ZSCORE ?= 2.0
+BINARY_MIN_PAYOUT ?= 0.80
+BINARY_BASE_PCT ?= 0.02
+BINARY_POLL_SECONDS ?= 300
+BINARY_ONCE ?= 0
+
+app-binary: app-cuda-runtime-check
+	$(PYTHON) -B -m tools.run_binary_d1 --settings "$(LAYA_SETTINGS)" --symbols "$(BINARY_SYMBOLS)" --mode $(BINARY_MODE) --duration-days $(BINARY_DURATION_DAYS) --min-zscore $(BINARY_MIN_ZSCORE) --min-payout $(BINARY_MIN_PAYOUT) --base-pct $(BINARY_BASE_PCT) --poll-seconds $(BINARY_POLL_SECONDS) $(if $(filter 1 true yes,$(BINARY_ONCE)),--once,)
+
+app-binary-paper: app-cuda-runtime-check
+	$(PYTHON) -B -m tools.run_binary_d1 --settings "$(LAYA_SETTINGS)" --symbols "$(BINARY_SYMBOLS)" --mode paper --duration-days $(BINARY_DURATION_DAYS) --min-zscore $(BINARY_MIN_ZSCORE) --min-payout $(BINARY_MIN_PAYOUT) --base-pct $(BINARY_BASE_PCT) --once
+
+app-binary-run: app-binary
+
+MT5_SYMBOL ?= EURUSD
+MT5_SYMBOLS ?= EURUSD,USDCHF,EURGBP,CADCHF,CHFJPY,USDJPY,GBPUSD
+MT5_GRANULARITY ?= 86400
+MT5_BROKER ?= mt5
+MT5_GATES ?= 0
+MT5_MAX_SPREAD ?= 3.0
+MT5_MAX_DRIFT_ATR ?= 0.50
+MT5_TP_BPS ?= 30.0
+MT5_SL_BPS ?= 15.0
+MT5_TP_ATR ?= 2.0
+MT5_SL_ATR ?= 1.0
+MT5_MIN_ZSCORE ?= 2.0
+MT5_MAX_HOLD_HOURS ?= 360
+MT5_EMA_TREND ?= 0
+MT5_DAILY_TARGET_PCT ?= 0.10
+MT5_BASE_PROFIT_PCT ?= 0.02
+MT5_RISK_PCT ?= 0.05
+MT5_MIN_MARGIN ?= 0.005
+MT5_CONSENSUS_GATE ?= 1
+MT5_CONFLICT_MARGIN ?= 0.0
+MT5_MIN_ADX ?= 12.0
+MT5_MAX_ATR_RATIO ?= 2.5
+MT5_MIN_HURST ?= 0.42
+MT5_EXHAUSTION_ADX ?= 40.0
+MT5_RECOVERY ?= anti_martingale
+MT5_CONSENSUS_MODEL ?= config/models/mt5_eurusd_h1_v1.json
+MT5_CANDLES ?= 250
+MT5_RECON_BARS ?= 50
+MT5_POLL_SECONDS ?= 300
+MT5_ONCE ?= 0
+
+app-recon: app-cuda-runtime-check
+	$(PYTHON) -B -m tools.laya_recon --settings "$(LAYA_SETTINGS)" --candles $(RECON_CANDLES) --symbols "$(RECON_SYMBOLS)" $(if $(filter 1 true yes,$(RECON_APPLY)),--apply,)
+
+app-forex-recon: app-cuda-runtime-check
+	$(PYTHON) -B -m tools.mt5_recon --settings "$(LAYA_SETTINGS)" --granularity $(MT5_GRANULARITY) --window-candles $(MT5_CANDLES) --eval-bars $(MT5_RECON_BARS)
+
+app-forex-train:
+	@for sym in $$(echo "$(MT5_SYMBOLS)" | tr ',' ' '); do \
+		out="config/models/mt5_$$(echo $$sym | tr '[:upper:]' '[:lower:]')_h1_v1.json"; \
+		$(PYTHON) -B -m tools.train_mt5_forex --symbol "$$sym" --granularity $(MT5_GRANULARITY) --output "$$out" || exit 1; \
+	done
+
+app-forex: app-cuda-runtime-check
+	$(PYTHON) -B -m tools.run_linear --settings "$(LAYA_SETTINGS)" --symbol "$(MT5_SYMBOL)" --symbols "$(MT5_SYMBOLS)" --granularity $(MT5_GRANULARITY) --broker $(MT5_BROKER) $(if $(filter 1 true yes,$(MT5_GATES)),--enable-gates,) $(if $(filter 1 true yes,$(MT5_EMA_TREND)),--require-ema-trend,) --risk-pct $(MT5_RISK_PCT) --max-spread-bps $(MT5_MAX_SPREAD) --max-drift-atr $(MT5_MAX_DRIFT_ATR) --take-profit-bps $(MT5_TP_BPS) --stop-loss-bps $(MT5_SL_BPS) --tp-atr-mult $(MT5_TP_ATR) --sl-atr-mult $(MT5_SL_ATR) --min-zscore $(MT5_MIN_ZSCORE) --daily-target-pct $(MT5_DAILY_TARGET_PCT) --base-profit-pct $(MT5_BASE_PROFIT_PCT) --min-margin $(MT5_MIN_MARGIN) $(if $(filter 0 false no,$(MT5_CONSENSUS_GATE)),--no-consensus-gate,) --conflict-margin $(MT5_CONFLICT_MARGIN) --min-adx $(MT5_MIN_ADX) --max-atr-ratio $(MT5_MAX_ATR_RATIO) --min-hurst $(MT5_MIN_HURST) --exhaustion-adx $(MT5_EXHAUSTION_ADX) --recovery-mode $(MT5_RECOVERY) --consensus-model "$(MT5_CONSENSUS_MODEL)" --candles $(MT5_CANDLES) --poll-seconds $(MT5_POLL_SECONDS) --max-hold-hours $(MT5_MAX_HOLD_HOURS) $(if $(filter 1 true yes,$(MT5_ONCE)),--once,)
+
+app-forex-paper: app-cuda-runtime-check
+	$(PYTHON) -B -m tools.run_linear --settings "$(LAYA_SETTINGS)" --symbol "$(MT5_SYMBOL)" --symbols "$(MT5_SYMBOLS)" --granularity $(MT5_GRANULARITY) --broker paper $(if $(filter 1 true yes,$(MT5_GATES)),--enable-gates,) $(if $(filter 1 true yes,$(MT5_EMA_TREND)),--require-ema-trend,) --risk-pct $(MT5_RISK_PCT) --max-spread-bps $(MT5_MAX_SPREAD) --max-drift-atr $(MT5_MAX_DRIFT_ATR) --take-profit-bps $(MT5_TP_BPS) --stop-loss-bps $(MT5_SL_BPS) --tp-atr-mult $(MT5_TP_ATR) --sl-atr-mult $(MT5_SL_ATR) --min-zscore $(MT5_MIN_ZSCORE) --daily-target-pct $(MT5_DAILY_TARGET_PCT) --base-profit-pct $(MT5_BASE_PROFIT_PCT) --min-margin $(MT5_MIN_MARGIN) $(if $(filter 0 false no,$(MT5_CONSENSUS_GATE)),--no-consensus-gate,) --conflict-margin $(MT5_CONFLICT_MARGIN) --min-adx $(MT5_MIN_ADX) --max-atr-ratio $(MT5_MAX_ATR_RATIO) --min-hurst $(MT5_MIN_HURST) --exhaustion-adx $(MT5_EXHAUSTION_ADX) --recovery-mode $(MT5_RECOVERY) --consensus-model "$(MT5_CONSENSUS_MODEL)" --candles $(MT5_CANDLES) --poll-seconds $(MT5_POLL_SECONDS) --max-hold-hours $(MT5_MAX_HOLD_HOURS) --once
+
+app-mt5-recon: app-forex-recon
+app-mt5-train: app-forex-train
+app-mt5-run: app-forex
+app-mt5-forex-train: app-forex-train
+app-mt5-forex-run: app-forex
+app-linear-run: app-forex
 
 app-setup: app-install app-pre-commit
 

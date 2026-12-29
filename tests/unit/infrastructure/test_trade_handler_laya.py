@@ -113,23 +113,11 @@ async def test_rate_limit_without_intent_preserves_broker_error():
 
 
 def test_requests_and_duration_and_quote_guard_helpers():
-    assert resolve_api_contract_type(TradeDirection.CALL, {"contract_type": "MULTIPLIER"}) == "MULTUP"
-    assert resolve_api_contract_type(TradeDirection.PUT, {"contract_type": "MULTIPLIER"}) == "MULTDOWN"
     assert resolve_api_contract_type(TradeDirection.CALL, {}) == "CALL"
+    assert resolve_api_contract_type(TradeDirection.PUT, {}) == "PUT"
 
-    req = build_proposal_request(
-        "R_10",
-        TradeDirection.CALL,
-        5.0,
-        {
-            "contract_type": "MULTIPLIER",
-            "multiplier": 50,
-            "barrier": "+1",
-            "cancellation": "1h",
-            "limit_order": {"take_profit": 1},
-        },
-    )
-    assert req["contract_type"] == "MULTUP" and req["multiplier"] == 50 and "limit_order" in req
+    req = build_proposal_request("R_10", TradeDirection.CALL, 5.0, {"duration": 1, "duration_unit": "m"})
+    assert req["contract_type"] == "CALL" and req["duration"] == 1 and req["duration_unit"] == "m"
 
     assert _contract_duration_seconds({"duration": 5, "duration_unit": "m"}) == 300
     assert _contract_duration_seconds({"duration": 10, "duration_unit": "s"}) == 10
@@ -342,3 +330,46 @@ async def test_wait_for_local_candle_boundary(offset, after_wait, accepted, wait
             with pytest.raises(RuntimeError, match="Sinal expirou"):
                 await await_current_signal_candle(params)
         assert sleep.await_count == int(waited)
+
+
+@pytest.mark.asyncio
+async def test_demo_live_aceita_anchor_configurado(monkeypatch):
+    """Libera demo-live para o indice configurado em anchor/symbols."""
+    from types import SimpleNamespace
+
+    from src.application.services.orchestrator.laya_study_cycle import study_evidence
+    from src.domain.models.laya_decision import LayaDecision
+    from src.domain.models.laya_execution import LayaEntryWindow
+    from src.infrastructure.handlers.laya_study_order import guard_laya_study_order
+
+    monkeypatch.setattr("src.application.services.orchestrator.laya_study_cycle.time.time", lambda: 1025.0)
+    monkeypatch.setattr("src.infrastructure.handlers.laya_study_order.time.time", lambda: 1025.0)
+    cfg = {
+        "anchor": "1HZ75V",
+        "symbols": ["1HZ75V"],
+        "laya": {"execution_mode": "demo_probe", "entry_window_seconds": 15},
+        "data_handler": {"micro_granularity": 60},
+        "risk_management": {"params": {"duration": 1, "duration_unit": "m"}},
+    }
+    window = LayaEntryWindow(candle_epoch=960, seconds=15.0, granularity=60)
+    decision = LayaDecision("1HZ75V", TradeDirection.CALL, 0.55, 0.55, 0.45, 0.60, 10.0, {}, signal_signature="sig")
+    orch = SimpleNamespace(config=cfg, trade_handler=SimpleNamespace(laya_demo_account_id="VRTC1"))
+    ev = study_evidence(orch, decision, window)
+    assert ev is not None and ev.study_id == "demo-live"
+
+    handler = SimpleNamespace(
+        config=cfg,
+        laya_demo_account_id="VRTC1",
+        deriv_account_id="VRTC1",
+        trading_transport="ws",
+        market_writer=SimpleNamespace(persist_contract_audit=lambda *_a, **_kw: None),
+    )
+    params = {
+        "duration": 1,
+        "duration_unit": "m",
+        "stake_min": 1.0,
+        "_laya_study": ev,
+        "_laya_window": window,
+        "_purchase_intent": object(),
+    }
+    assert guard_laya_study_order(handler, "1HZ75V", 5.0, params) is ev

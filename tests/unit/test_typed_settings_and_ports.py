@@ -35,14 +35,14 @@ def test_real_settings_json_passes_strict_and_secret_checks() -> None:
     """Valida que config/settings.json real passa modo estrito sem segredos embutidos."""
     raw = _base_valid_raw()
     typed = parse_typed_settings(raw, strict=True, reject_embedded_secrets=True)
-    assert typed.market.anchor == "R_10"
+    assert typed.market.anchor == raw["anchor"]
     assert typed.infra.minio_enabled is False
     assert typed.infra.timescale_dsn == ""
     assert typed.telemetry.otlp_endpoint == ""
     assert typed.shadow.min_ev_margin == pytest.approx(0.02)
 
     cfg, ts, logger = load_typed_engine_config()
-    assert cfg["anchor"] == "R_10"
+    assert cfg["anchor"] == raw["anchor"]
     assert ts is not None and ts.config_hash == typed.config_hash
     assert logger.name == "AETH"
 
@@ -148,7 +148,7 @@ def test_real_settings_json_strict_and_nested_unknown_keys_rejected() -> None:
     """Valida config/settings.json real em modo estrito e rejeita chaves desconhecidas aninhadas."""
     real_raw = json.loads(repo_path("config", "settings.json").read_text(encoding="utf-8"))
     typed = parse_typed_settings(real_raw, strict=True, reject_embedded_secrets=True)
-    assert typed.market.anchor == "R_10"
+    assert typed.market.anchor == real_raw["anchor"]
     assert typed.shadow.schema_version == "dataset-m1-v2"
     assert parse_typed_settings({"anchor": "R_10"}, strict=True).market.anchor == "R_10"
 
@@ -202,4 +202,4 @@ async def test_run_main_injects_runtime_composition_into_orchestrator(monkeypatc
     assert len(created) == 1
     orch = created[0]
     assert orch.runtime_composition.settings.config_hash == orch.config_hash
-    assert orch.typed_settings.market.anchor == "R_10"
+    assert orch.typed_settings.market.anchor == real_raw["anchor"]

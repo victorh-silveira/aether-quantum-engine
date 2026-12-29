@@ -31,7 +31,7 @@
       },
       "id": 100,
       "panels": [],
-      "title": "KPIs da Sessao (R_10 M1)",
+      "title": "KPIs da Sessao ($symbol M1)",
       "type": "row"
     },
     {
@@ -380,7 +380,7 @@
       },
       "id": 101,
       "panels": [],
-      "title": "Decisao Laya System 1 & Kelly Selective (R_10)",
+      "title": "Decisao Laya System 1 & Kelly Selective ($symbol)",
       "type": "row"
     },
     {
@@ -434,11 +434,11 @@
       },
       "targets": [
         {
-          "expr": "last_over_time(aether_trading_direction{symbol=\"R_10\"}[6h])",
+          "expr": "last_over_time(aether_trading_direction{symbol=\"$symbol\"}[6h])",
           "refId": "A"
         }
       ],
-      "title": "Direcao Atual (R_10)",
+      "title": "Direcao Atual ($symbol)",
       "type": "stat"
     },
     {
@@ -487,7 +487,7 @@
       },
       "targets": [
         {
-          "expr": "last_over_time(aether_inference_prob{symbol=\"R_10\"}[6h]) * 100",
+          "expr": "last_over_time(aether_inference_prob{symbol=\"$symbol\"}[6h]) * 100",
           "refId": "A"
         }
       ],
@@ -540,7 +540,7 @@
       },
       "targets": [
         {
-          "expr": "last_over_time(aether_inference_payoff_edge{symbol=\"R_10\"}[6h]) * 100",
+          "expr": "last_over_time(aether_inference_payoff_edge{symbol=\"$symbol\"}[6h]) * 100",
           "refId": "A"
         }
       ],
@@ -580,7 +580,7 @@
       },
       "targets": [
         {
-          "expr": "last_over_time(aether_quote_observed_payout_rate{symbol=\"R_10\"}[6h]) * 100",
+          "expr": "last_over_time(aether_quote_observed_payout_rate{symbol=\"$symbol\"}[6h]) * 100",
           "refId": "A"
         }
       ],
@@ -629,7 +629,7 @@
       },
       "targets": [
         {
-          "expr": "last_over_time(aether_trading_stake_usd{symbol=\"R_10\"}[6h])",
+          "expr": "last_over_time(aether_trading_stake_usd{symbol=\"$symbol\"}[6h])",
           "refId": "A"
         }
       ],
@@ -770,13 +770,13 @@
       "id": 15,
       "targets": [
         {
-          "expr": "aether_trading_gate_verdicts_total{symbol=\"R_10\"}",
+          "expr": "aether_trading_gate_verdicts_total{symbol=\"$symbol\"}",
           "legendFormat": "{{verdict}} ({{reason}})",
           "refId": "A"
         },
         {
           "exemplar": true,
-          "expr": "aether_laya_trace_events_total{symbol=\"R_10\"}",
+          "expr": "aether_laya_trace_events_total{symbol=\"$symbol\"}",
           "legendFormat": "Traces Laya (Exemplars)",
           "refId": "B"
         }
@@ -844,7 +844,7 @@
       "id": 16,
       "targets": [
         {
-          "expr": "aether_inference_prob{symbol=\"R_10\"} * 100",
+          "expr": "aether_inference_prob{symbol=\"$symbol\"} * 100",
           "legendFormat": "Probabilidade Laya (%)",
           "refId": "A"
         },
@@ -877,12 +877,12 @@
       "id": 17,
       "targets": [
         {
-          "expr": "aether_inference_payoff_edge{symbol=\"R_10\"} * 100",
+          "expr": "aether_inference_payoff_edge{symbol=\"$symbol\"} * 100",
           "legendFormat": "Edge Kelly (%)",
           "refId": "A"
         },
         {
-          "expr": "aether_quote_observed_payout_rate{symbol=\"R_10\"} * 100",
+          "expr": "aether_quote_observed_payout_rate{symbol=\"$symbol\"} * 100",
           "legendFormat": "Payout Liquido (%)",
           "refId": "B"
         }
@@ -901,14 +901,38 @@
     "business"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(aether_inference_prob, symbol)",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Ativo",
+        "multi": false,
+        "name": "symbol",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(aether_inference_prob, symbol)"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
   },
   "time": {
     "from": "now-3h",
     "to": "now"
   },
   "timezone": "browser",
-  "title": "Aether | Laya System 1 - Operacao R_10 M1",
+  "title": "Aether | Laya System 1 - Operacao $symbol M1",
   "uid": "aether-laya-business-v6",
   "version": 1
 }

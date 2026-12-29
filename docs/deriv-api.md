@@ -587,13 +587,6 @@ Get a price proposal for a specific contract. Returns pricing information before
 - `date_expiry` (integer, optional): Epoch expiry time (alternative to duration)
 - `barrier` (string, optional): Contract barrier
 - `barrier2` (string, optional): Second barrier for range contracts
-- `growth_rate` (number, optional): Growth rate for accumulator (ACCU) contracts
-- `cancellation` (string, optional): Cancellation duration option (only for MULTUP and MULTDOWN contracts)
-- `limit_order` (object, optional): Add stop_loss and/or take_profit orders (for MULTUP, MULTDOWN, and ACCU contracts)
-  - `stop_loss` (number): Auto-close at specified loss
-  - `take_profit` (number): Auto-close at specified profit
-- `multiplier` (number, optional): Multiplier for non-binary options (e.g., lookbacks)
-- `payout_per_point` (number, optional): Payout per point; barrier auto-calculated from this value
 - `selected_tick` (integer, optional): Predicted tick with highest/lowest value (for TICKHIGH and TICKLOW)
 - `subscribe` (integer, optional): 1 to subscribe to price updates
 
@@ -623,10 +616,8 @@ Get a price proposal for a specific contract. Returns pricing information before
 - `date_start` (integer): Contract start time
 - `date_expiry` (integer): Contract expiry time
 - `longcode` (string): Human-readable contract description
-- `cancellation` (object, optional): Cancellation option details (ask_price, date_expiry) for MULTUP/MULTDOWN
-- `limit_order` (object, optional): Stop loss/take profit/stop out order details
-- `contract_details` (object, optional): Extra info for Accumulators (tick_size_barrier, maximum_payout, maximum_ticks, ticks_stayed_in) and barrier details
-- `validation_params` (object, optional): Min/max constraints for stake, payout, take_profit, stop_loss
+- `contract_details` (object, optional): Barrier details
+- `validation_params` (object, optional): Min/max constraints for stake and payout
 
 **Authentication:** Not required (but needed for personalized pricing)
 
@@ -1159,11 +1150,6 @@ Contract types are dynamic and may change over time. Use the `contracts_list` en
 | DIGITODD | Digits | Win if last digit is odd |
 | DIGITMATCH | Digits | Win if last digit matches specified |
 | DIGITDIFF | Digits | Win if last digit differs from specified |
-| MULTUP | Multipliers | Multiplier Up |
-| MULTDOWN | Multipliers | Multiplier Down |
-| ACCU | Accumulators | Accumulator contract |
-| VANILLALONGCALL | Vanilla | Vanilla long call option |
-| TURBOSLONG | Turbos | Turbos long contract |
 
 **Note:** For the complete and current list, call the `contracts_list` endpoint. To see which contract types are available for a specific symbol, use the `contracts_for` endpoint.
 
